@@ -14,16 +14,16 @@ import { buildTools } from '@/lib/ai/tools';
 import { loadSettings } from '@/lib/auth';
 import {
   deleteMessagesFrom,
+  finishUsage,
   loadConversation,
   loadMessages,
   persistAssistantMessage,
   persistUserMessage,
-  recordUsage,
   touchConversation,
 } from '@/lib/chat-store';
-import { CODE_MODEL, DEFAULT_MODEL, GATEWAY_PROVIDER } from '@/lib/models';
+import { CODE_MODEL, DEFAULT_MODEL, GATEWAY_PROVIDER, normalizeModelId } from '@/lib/models';
 import { builtinSkill, BUILTIN_SKILLS } from '@/lib/skills';
-import { getQuotaStatus } from '@/lib/subscription';
+import { reserveRequest } from '@/lib/subscription';
 import { createClient } from '@/lib/supabase/server';
 import type { ChatUIMessage, Project, ProjectFile, Skill } from '@/lib/types';
 import { titleFromText } from '@/lib/utils';
@@ -61,24 +61,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const quota = await getQuotaStatus(user.id, user.email);
-  if (!quota.allowed) {
-    return Response.json(
-      {
-        error: `Daily limit reached (${quota.limit} requests on the ${quota.subscription.planName} plan). Upgrade in the console billing page to raise it.`,
-        code: 'quota_exceeded',
-        limit: quota.limit,
-        used: quota.used,
-        plan: quota.subscription.planName,
-      },
-      { status: 429 },
-    );
-  }
-
   const mode = conversation.mode;
-  const modelId =
+  const modelId = normalizeModelId(
     conversation.model ||
-    (mode === 'coding' ? CODE_MODEL : settings.default_model || DEFAULT_MODEL);
+      (mode === 'coding' ? CODE_MODEL : settings.default_model || DEFAULT_MODEL),
+  );
 
   let project: Project | null = null;
   let projectFiles: ProjectFile[] = [];
@@ -175,6 +162,35 @@ export async function POST(request: Request) {
     mode,
   });
 
+  const modelMessages = await convertToModelMessages(validated);
+
+  // Claim the quota slot before the stream opens: the row is written inside a
+  // per-user advisory lock, so parallel requests cannot all pass a stale count.
+  const quota = await reserveRequest({
+    userId: user.id,
+    email: user.email,
+    conversationId: conversation.id,
+    provider: GATEWAY_PROVIDER,
+    model: modelId,
+    mode,
+    skills: conversation.enabled_skills,
+  });
+  if (!quota.ok) {
+    if (quota.reason === 'unavailable') {
+      return Response.json({ error: quota.message }, { status: 503 });
+    }
+    return Response.json(
+      {
+        error: `Daily limit reached (${quota.limit} requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`,
+        code: 'quota_exceeded',
+        limit: quota.limit,
+        used: quota.used,
+        plan: quota.subscription.planName,
+      },
+      { status: 429 },
+    );
+  }
+
   const startedAt = Date.now();
   let streamError: string | null = null;
 
@@ -185,7 +201,7 @@ export async function POST(request: Request) {
       baseUrl: gateway.baseUrl,
     }),
     system,
-    messages: await convertToModelMessages(validated),
+    messages: modelMessages,
     tools,
     stopWhen: stepCountIs(mode === 'coding' ? 24 : mode === 'agent' ? 12 : 6),
     temperature: settings.temperature,
@@ -204,35 +220,32 @@ export async function POST(request: Request) {
         return streamError;
       },
       onEnd: async ({ messages, isAborted }) => {
-        const responseMessage = messages[messages.length - 1];
-        if (!responseMessage || responseMessage.role !== 'assistant') return;
-
         const usage = await Promise.resolve(result.totalUsage).catch(() => undefined);
         const promptTokens = usage?.inputTokens ?? 0;
         const completionTokens = usage?.outputTokens ?? 0;
         const status = streamError ? 'error' : isAborted ? 'stopped' : 'complete';
+        const latencyMs = Date.now() - startedAt;
 
-        await persistAssistantMessage(conversation.id, user.id, responseMessage, {
-          provider: GATEWAY_PROVIDER,
-          model: modelId,
-          status,
-          error: streamError ?? undefined,
-          promptTokens,
-          completionTokens,
-        });
-        await recordUsage({
-          userId: user.id,
-          conversationId: conversation.id,
-          provider: GATEWAY_PROVIDER,
-          model: modelId,
-          promptTokens,
-          completionTokens,
-          latencyMs: Date.now() - startedAt,
-          agentMode: mode !== 'chat',
-          mode,
-          skills: conversation.enabled_skills,
-          status,
-        });
+        const responseMessage = messages[messages.length - 1];
+        try {
+          if (responseMessage?.role === 'assistant') {
+            await persistAssistantMessage(conversation.id, user.id, responseMessage, {
+              provider: GATEWAY_PROVIDER,
+              model: modelId,
+              status,
+              error: streamError ?? undefined,
+              promptTokens,
+              completionTokens,
+            });
+          }
+        } finally {
+          await finishUsage(quota.usageId, {
+            promptTokens,
+            completionTokens,
+            latencyMs,
+            status,
+          });
+        }
         await touchConversation(conversation.id);
       },
     }),

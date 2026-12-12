@@ -16,7 +16,7 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   - **Agent** — the model chains up to 12 tool steps and produces real files.
   - **Coding agent** — an autonomous coding loop (plan → implement → review)
     that publishes a task plan and writes complete code files as artifacts
-    (up to 24 steps). Defaults to the `MindLarp-Larp-1-Code` model.
+    (up to 24 steps). Defaults to the `larp-1-coder` model.
 - **Projects** — group chats around a goal with shared instructions, knowledge
   files (text extracted for the model) and per-project defaults.
 - **Skills** — built-in capability packs plus your own instruction packs:
@@ -26,19 +26,21 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   - HTML & visuals → self-contained pages with sandboxed preview
   - Coding agent → **code files** with download / preview
 - **One model gateway** — every user chats through the MindLarp
-  OpenAI-compatible gateway (`mindlarp.com/v1`) with a single server-side key
-  (`MINDLARP_API_KEY`). Models: `MindLarp-Larp-1`, `MindLarp-Larp-1-Code`.
+  OpenAI-compatible gateway (`api.mindlarp.com/v1`) with a single server-side
+  key (`MINDLARP_API_KEY`). Models: `larp-1` (256K context) and `larp-1-coder`
+  (512K context), matching [mindlarp.com/models](https://mindlarp.com/models).
   No per-user API keys.
-- **Subscriptions** — the plan syncs from the site billing record
-  (`public.users.billing`) by verified email and sets the daily request limit:
-  Free 50 · Pro 500 · Plus 2500 · Studio 10000. Shown on the Usage page.
+- **Subscriptions** — the plan syncs from the site billing record by verified
+  email and sets the daily request limit: Free 50 · Pro 500 · Plus 2500 ·
+  Studio 10000. Each request atomically reserves a slot before the stream
+  starts. Shown on the Usage page.
 - **Settings** — temperature / top-p / max tokens / global system prompt;
   default model and mode; response language; theme; data export and deletion.
 - **Usage** — per-request token / latency statistics, shared with the console.
-- **Sync** — one account with the MindLarp site and console. Sign-in is
+- **Sync** — one account with the MindLarp site. Sign-in is
   **Google / GitHub / Discord** via Supabase OAuth (same client ids as
-  mindlarp.com) plus email/password. One-time-token SSO from the site; shared
-  usage views. See [docs/SYNC.md](docs/SYNC.md).
+  mindlarp.com) plus email/password. Accounts are linked by verified email;
+  shared usage views. See [docs/SYNC.md](docs/SYNC.md).
 
 Design: editorial monochrome (paper / ink + one cobalt accent), Instrument
 Serif display type, Geist body/mono. Light + dark. UI language: English.
@@ -87,9 +89,10 @@ switch to Coding agent to see the task plan and code files.
 node scripts/smoke.mjs
 ```
 
-Signs in the demo user, streams a chat, verifies persistence + usage, runs an
-agent request that must produce a downloadable PDF, and tests the SSO handoff
-(including replay rejection).
+Signs in the demo user, renders the chat home page, streams a chat, verifies
+persistence + usage finalization, runs an agent request that must produce a
+downloadable PDF, and checks that artifact previews are served under a CSP
+sandbox.
 
 ## Scripts
 
@@ -124,9 +127,10 @@ agent request that must produce a downloadable PDF, and tests the SSO handoff
 1. Vercel → project → **Settings → Domains** → add `chat.mindlarp.com`.
 2. At your DNS provider add the record Vercel shows — typically
    `CNAME chat → cname.vercel-dns.com`. Wait for the certificate (automatic).
-3. Set in Vercel env: `NEXT_PUBLIC_SITE_URL=https://chat.mindlarp.com`
-   (and `AUTH_COOKIE_DOMAIN=.mindlarp.com` for a shared session with the
-   console), then redeploy.
+3. Set in Vercel env: `NEXT_PUBLIC_SITE_URL=https://chat.mindlarp.com`, then
+   redeploy. Session cookies are host-only by design — there is no shared
+   `.mindlarp.com` cookie. Set `NEXT_PUBLIC_BASE_PATH=/chat` only when the app
+   is mounted behind `mindlarp.com/chat`.
 
 ## Structure
 
@@ -135,17 +139,16 @@ src/
   app/
     (auth)/            sign-in / sign-up
     (app)/             chat, projects, skills, usage, settings (session-guarded)
-    auth/              OAuth callback, SSO handoff, sign-out
-    api/               chat streaming, artifact downloads
+    auth/              OAuth callback, sign-out
+    api/               chat streaming, artifact downloads / sandboxed previews
   components/          UI primitives + feature components
   lib/
     ai/                gateway, providers, system prompt, tools (pptx/pdf/docx/html/code)
     actions/           server actions (conversations, projects, skills, settings)
     supabase/          browser / server / admin / middleware clients
-    subscription.ts    plan sync from site billing + daily quota
+    subscription.ts    plan sync from site billing + atomic daily quota
     modes.ts           chat / agent / coding mode metadata
-    chat-store.ts      message persistence, attachments, usage recording
-    crypto.ts          handoff hashing (AES helpers retained)
+    chat-store.ts      message persistence, attachments, usage finalization
 supabase/
   migrations/          chat schema + RLS + storage + integration views + modes/gateway
   seed.sql             local demo data only
@@ -161,7 +164,14 @@ docs/SYNC.md           site / console integration guide
 - Storage buckets are private; objects live under per-user folders and are
   served through short-lived signed URLs.
 - HTML artifacts preview in a sandboxed iframe (`allow-scripts`, no
-  `allow-same-origin`).
-- SSO handoff tokens are stored hashed, single-use, and expire in 60 s.
-- Daily request quotas are enforced server-side in `/api/chat` from the synced
-  subscription plan.
+  `allow-same-origin`). Previews are served from this app's own origin with
+  `Content-Security-Policy: sandbox allow-scripts`, so "Open in new tab" also
+  gets an opaque origin instead of executing on the storage domain.
+- Daily request quotas are enforced server-side in `/api/chat`: a usage row is
+  reserved inside a per-user Postgres advisory lock before the stream opens, so
+  parallel requests cannot overshoot the limit and an aborted or crashed stream
+  is still counted. An unreachable account service fails closed (503).
+- Redirect targets supplied by the client are resolved against the app origin
+  and rejected when they leave it (including `\`-based bypasses).
+- Client-supplied message ids are written through the caller's RLS-scoped
+  client, so a guessed id cannot overwrite another user's row.

@@ -1,7 +1,6 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PROTECTED_PREFIXES = ['/overview', '/projects', '/skills', '/api-keys', '/usage', '/billing', '/settings'];
 const AUTH_PAGES = ['/sign-in', '/sign-up'];
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
@@ -100,11 +99,6 @@ export async function updateSession(request: NextRequest) {
     return redirectResponse;
   };
 
-  const isConversationRoute = pathname === '/' || /^\/[0-9a-f-]{36}$/i.test(pathname);
-  const isProtectedRoute = isConversationRoute || PROTECTED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-  );
-
   if (user && AUTH_PAGES.includes(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = appPath('/');
@@ -114,7 +108,5 @@ export async function updateSession(request: NextRequest) {
 
   // Route-level authorization remains in the app's existing server guards;
   // middleware only synchronizes and validates the Supabase session.
-  void isProtectedRoute;
-
   return response;
 }

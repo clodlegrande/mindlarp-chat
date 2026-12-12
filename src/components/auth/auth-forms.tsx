@@ -6,22 +6,17 @@ import { useRouter, useSearchParams } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/client';
 import { OAuthButtons } from '@/components/auth/oauth-buttons';
-
-function safeNext(value: string | null) {
-  return value && value.startsWith('/') && !value.startsWith('//') ? value : '/';
-}
+import { safeRelativePath } from '@/lib/utils';
 
 function AuthError() {
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
   const message =
-    error === 'sso'
-      ? 'The single sign-on link expired or was already used. Sign in below.'
-      : error === 'oauth'
-        ? (searchParams.get('message') ?? 'The OAuth sign-in failed.')
-        : error === 'auth'
-          ? 'The confirmation link is invalid or expired. Please try again.'
-          : '';
+    error === 'oauth'
+      ? (searchParams.get('message') ?? 'The OAuth sign-in failed.')
+      : error === 'auth'
+        ? 'The confirmation link is invalid or expired. Please try again.'
+        : '';
 
   if (!message) return null;
   return (
@@ -76,7 +71,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       if (authError) {
         setError(authError.message);
       } else {
-        router.replace(safeNext(searchParams.get('next')));
+        router.replace(safeRelativePath(searchParams.get('next'), window.location.origin));
         router.refresh();
       }
     }

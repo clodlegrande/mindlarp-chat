@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import type { ChatMode, ChatUIMessage, Conversation, MessageRow, MessageStatus } from '@/lib/types';
+import type { ChatUIMessage, Conversation, MessageRow, MessageStatus } from '@/lib/types';
 
 const SIGNED_URL_TTL = 3600;
 const ATTACHMENT_BUCKET = 'chat-attachments';
@@ -112,7 +112,21 @@ export async function persistUserMessage(
 
   const stored: ChatUIMessage = { ...message, parts };
 
-  const { error } = await admin.schema('chat').from('messages').upsert({
+  // The message id is supplied by the client. Write through the caller's own
+  // RLS-scoped client so a guessed id can never overwrite somebody else's row,
+  // and reject ids that already belong to a different conversation.
+  const supabase = await createClient();
+  const { data: existing } = await supabase
+    .schema('chat')
+    .from('messages')
+    .select('conversation_id, user_id')
+    .eq('id', stored.id)
+    .maybeSingle();
+  if (existing && (existing.conversation_id !== conversationId || existing.user_id !== userId)) {
+    throw new Error('This message id is already used by another conversation.');
+  }
+
+  const { error } = await supabase.schema('chat').from('messages').upsert({
     id: stored.id,
     conversation_id: conversationId,
     user_id: userId,
@@ -188,35 +202,31 @@ export async function touchConversation(conversationId: string, title?: string) 
   await supabase.schema('chat').from('conversations').update(patch).eq('id', conversationId);
 }
 
-export async function recordUsage(event: {
-  userId: string;
-  conversationId: string;
-  provider: string;
-  model: string;
-  promptTokens: number;
-  completionTokens: number;
-  latencyMs: number;
-  agentMode: boolean;
-  mode: ChatMode;
-  skills: string[];
-  status: string;
-}) {
+/**
+ * Close out a usage row reserved before the stream started. The reservation
+ * already counts against the daily quota, so a stream that never reaches this
+ * point is still billed.
+ */
+export async function finishUsage(
+  usageId: number,
+  event: {
+    promptTokens: number;
+    completionTokens: number;
+    latencyMs: number;
+    status: string;
+  },
+) {
   const admin = createAdminClient();
-  await admin
+  const { error } = await admin
     .schema('chat')
     .from('usage_events')
-    .insert({
-      user_id: event.userId,
-      conversation_id: event.conversationId,
-      provider: event.provider,
-      model: event.model,
+    .update({
       prompt_tokens: event.promptTokens,
       completion_tokens: event.completionTokens,
       total_tokens: event.promptTokens + event.completionTokens,
       latency_ms: event.latencyMs,
-      agent_mode: event.agentMode,
-      mode: event.mode,
-      skills: event.skills,
       status: event.status,
-    });
+    })
+    .eq('id', usageId);
+  if (error) throw new Error(error.message);
 }

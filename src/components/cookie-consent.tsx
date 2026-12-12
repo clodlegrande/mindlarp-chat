@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 const CONSENT_COOKIE = 'mindlarp_consent_v4';
 const CONSENT_VERSION = 'v4';
 const MAX_AGE = 60 * 60 * 24 * 180;
+const SHARED_DOMAIN = 'mindlarp.com';
 
 type Choice = 'all' | 'necessary';
 
@@ -29,25 +30,35 @@ function readConsent(): string | null {
 
 function saveConsent(choice: Choice) {
   const value = encodeURIComponent(`${CONSENT_VERSION}:${choice}`);
-  const attributes = `Max-Age=${MAX_AGE}; Path=/; SameSite=Lax; Secure`;
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  const attributes = `Max-Age=${MAX_AGE}; Path=/; SameSite=Lax${secure}`;
 
-  // Shared across the apex site and its chat subdomain. The unique v4 name
-  // avoids collisions with any older host-only consent cookie.
-  document.cookie = `${CONSENT_COOKIE}=${value}; ${attributes}; Domain=mindlarp.com`;
+  // A Domain attribute is only accepted on the domain it names, so scope the
+  // shared cookie to mindlarp.com and stay host-only on localhost / previews.
+  const host = window.location.hostname;
+  const domain =
+    host === SHARED_DOMAIN || host.endsWith(`.${SHARED_DOMAIN}`)
+      ? `; Domain=${SHARED_DOMAIN}`
+      : '';
+
+  document.cookie = `${CONSENT_COOKIE}=${value}; ${attributes}${domain}`;
+}
+
+const noopSubscribe = () => () => {};
+
+function consentMissing() {
+  return readConsent() === null;
 }
 
 export function CookieConsent() {
-  const [visible, setVisible] = useState(false);
+  const missing = useSyncExternalStore(noopSubscribe, consentMissing, () => false);
+  const [dismissed, setDismissed] = useState(false);
 
-  useEffect(() => {
-    setVisible(readConsent() === null);
-  }, []);
-
-  if (!visible) return null;
+  if (!missing || dismissed) return null;
 
   const choose = (choice: Choice) => {
     saveConsent(choice);
-    setVisible(false);
+    setDismissed(true);
   };
 
   return (

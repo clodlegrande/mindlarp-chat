@@ -9,12 +9,16 @@ export async function startCheckout(formData: FormData) {
     redirect('/billing?checkout=invalid');
   }
 
-  const result = await callMainSite<{ payUrl?: string }>({
-    action: 'checkout',
-    planId,
-  });
-  if (!result.payUrl || !/^https:\/\//.test(result.payUrl)) {
+  let payUrl: string | undefined;
+  try {
+    const result = await callMainSite<{ payUrl?: string }>({ action: 'checkout', planId });
+    payUrl = result.payUrl;
+  } catch {
     redirect('/billing?checkout=unavailable');
   }
-  redirect(result.payUrl);
+
+  if (!payUrl || !/^https:\/\//.test(payUrl)) {
+    redirect('/billing?checkout=unavailable');
+  }
+  redirect(payUrl);
 }

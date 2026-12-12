@@ -9,7 +9,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect(`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/sign-in`);
+  if (!user) redirect('/sign-in');
 
   const [conversationsResult, projectsResult] = await Promise.all([
     supabase

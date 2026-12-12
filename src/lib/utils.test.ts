@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dayBucket, formatBytes, maskKey, titleFromText, truncate } from './utils';
+import { dayBucket, formatBytes, safeRelativePath, titleFromText, truncate } from './utils';
 
 describe('truncate / titleFromText', () => {
   it('collapses whitespace and cuts with ellipsis', () => {
@@ -14,10 +14,28 @@ describe('truncate / titleFromText', () => {
   });
 });
 
-describe('maskKey', () => {
-  it('keeps only a hint of the key', () => {
-    expect(maskKey('sk-1234567890abcdef')).toBe('sk-…cdef');
-    expect(maskKey('short')).toBe('••••');
+describe('safeRelativePath', () => {
+  const origin = 'https://chat.mindlarp.com';
+
+  it('keeps same-origin paths, query and hash', () => {
+    expect(safeRelativePath('/usage?tab=tokens#top', origin)).toBe('/usage?tab=tokens#top');
+    expect(safeRelativePath('/', origin)).toBe('/');
+  });
+
+  it('rejects protocol-relative and absolute foreign targets', () => {
+    expect(safeRelativePath('//evil.com', origin)).toBe('/');
+    expect(safeRelativePath('https://evil.com/x', origin)).toBe('/');
+  });
+
+  it('rejects backslash targets that WHATWG URL resolves off-origin', () => {
+    expect(safeRelativePath('/\\evil.com', origin)).toBe('/');
+    expect(safeRelativePath('\\\\evil.com', origin)).toBe('/');
+    expect(safeRelativePath('/\t/evil.com', origin)).toBe('/');
+  });
+
+  it('falls back for empty input', () => {
+    expect(safeRelativePath(null, origin)).toBe('/');
+    expect(safeRelativePath('', origin)).toBe('/');
   });
 });
 

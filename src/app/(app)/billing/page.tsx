@@ -16,10 +16,11 @@ type BillingRecord = {
   cancelAtPeriodEnd?: boolean;
 };
 
+// Mirrors mindlarp.com/pricing: USD headline, RUB equivalent underneath.
 const PLANS = [
-  { id: 'pro', name: 'Pro', price: '1,600 ₽', quota: '500 requests / day' },
-  { id: 'plus', name: 'Plus', price: '6,600 ₽', quota: '2,500 requests / day' },
-  { id: 'studio', name: 'Studio', price: '16,600 ₽', quota: '10,000 requests / day' },
+  { id: 'pro', name: 'Pro', usd: '$19', rub: '1,600 ₽', quota: '500 requests / day' },
+  { id: 'plus', name: 'Plus', usd: '$79', rub: '6,600 ₽', quota: '2,500 requests / day' },
+  { id: 'studio', name: 'Studio', usd: '$199', rub: '16,600 ₽', quota: '10,000 requests / day' },
 ] as const;
 
 export default async function BillingPage({
@@ -41,7 +42,7 @@ export default async function BillingPage({
         <p className="label mb-2">Account</p>
         <h1 className="mb-2 font-display text-4xl">Plan & billing</h1>
         <p className="mb-8 max-w-xl text-sm text-muted">
-          Your subscription is shared across MindLarp Chat and API.
+          Your subscription is shared across MindLarp services.
         </p>
 
         {checkout && (
@@ -85,7 +86,8 @@ export default async function BillingPage({
             {PLANS.map((plan) => (
               <div key={plan.id} className="rounded-lg border border-line bg-raised p-5">
                 <h3 className="font-display text-xl">{plan.name}</h3>
-                <p className="mt-2 text-2xl">{plan.price}<span className="text-sm text-muted"> / month</span></p>
+                <p className="mt-2 text-2xl tabular-nums">{plan.usd}<span className="text-sm text-muted"> / month</span></p>
+                <p className="mt-1 text-xs text-muted tabular-nums">{plan.rub} / month</p>
                 <p className="mt-2 text-sm text-muted">{plan.quota}</p>
                 <form action={startCheckout} className="mt-5">
                   <input type="hidden" name="planId" value={plan.id} />

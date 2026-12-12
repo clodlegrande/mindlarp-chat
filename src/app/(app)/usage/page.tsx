@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { UsageChart } from '@/components/usage/usage-chart';
 import { Badge, EmptyState } from '@/components/ui/misc';
 import { createClient } from '@/lib/supabase/server';
-import { callMainSite } from '@/lib/main-site-bridge';
 import { getQuotaStatus } from '@/lib/subscription';
 import type { UsageEvent } from '@/lib/types';
 import { dailySeries, summarizeUsage, usageByModel } from '@/lib/usage';
@@ -19,13 +18,14 @@ export default async function UsagePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
 
-  const [chatUsage, siteUsage] = await Promise.all([
-    supabase.schema('chat').from('usage_events').select('*').eq('user_id', user.id)
-      .order('created_at', { ascending: false }).limit(2000),
-    callMainSite<{ usage: UsageEvent[] }>({ action: 'usage' }),
-  ]);
-  const rows = [...(chatUsage.data ?? []), ...(siteUsage.usage ?? [])] as UsageEvent[];
-  rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const { data: chatUsage } = await supabase
+    .schema('chat')
+    .from('usage_events')
+    .select('*')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(2000);
+  const rows = (chatUsage ?? []) as UsageEvent[];
   const totals = summarizeUsage(rows);
   const series = dailySeries(rows);
   const models = usageByModel(rows);
@@ -48,7 +48,7 @@ export default async function UsagePage() {
           <p className="label mb-2">Statistics</p>
           <h1 className="font-display text-4xl">Usage</h1>
           <p className="mt-2 max-w-lg text-sm text-muted">
-            Combined activity from chat conversations and API requests, linked to your single MindLarp account.
+            Requests, tokens and model activity across your chats, linked to your single MindLarp account.
           </p>
         </header>
 

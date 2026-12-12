@@ -14,10 +14,13 @@ let cache: Promise<PdfFonts> | null = null;
  */
 export function loadPdfFonts(origin: string): Promise<PdfFonts> {
   if (!cache) {
+    // Production is mounted behind mindlarp.com/chat: without the basePath the
+    // request lands on the main site and returns HTML instead of a TTF.
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
     cache = (async () => {
       const [regular, bold, italic] = await Promise.all(
         ['NotoSans-Regular.ttf', 'NotoSans-Bold.ttf', 'NotoSans-Italic.ttf'].map(async (file) => {
-          const response = await fetch(`${origin}/fonts/${file}`);
+          const response = await fetch(`${origin}${basePath}/fonts/${file}`);
           if (!response.ok) {
             throw new Error(`Failed to load PDF font ${file} (${response.status}).`);
           }

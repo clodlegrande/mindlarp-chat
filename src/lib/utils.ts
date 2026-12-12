@@ -80,8 +80,14 @@ export function dayBucket(iso: string): string {
   return 'Older';
 }
 
-export function maskKey(key: string) {
-  const trimmed = key.trim();
-  if (trimmed.length <= 8) return '••••';
-  return `${trimmed.slice(0, 3)}…${trimmed.slice(-4)}`;
+/**
+ * Normalize a user-supplied redirect target to a same-origin relative path.
+ * A prefix check is not enough: WHATWG URL parses "\" as "/", so "/\evil.com"
+ * resolves to a foreign origin.
+ */
+export function safeRelativePath(value: string | null | undefined, origin: string): string {
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return '/';
+  const target = new URL(value, origin);
+  if (target.origin !== origin) return '/';
+  return `${target.pathname}${target.search}${target.hash}`;
 }

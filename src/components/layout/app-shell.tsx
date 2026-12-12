@@ -3,7 +3,6 @@
 import {
   BarChart3,
   FolderKanban,
-  KeyRound,
   CreditCard,
   LayoutDashboard,
   Menu,
@@ -39,7 +38,6 @@ const NAV = [
   { href: '/overview', label: 'Overview', icon: LayoutDashboard },
   { href: '/projects', label: 'Projects', icon: FolderKanban },
   { href: '/skills', label: 'Skills', icon: Wand2 },
-  { href: '/api-keys', label: 'API keys', icon: KeyRound },
   { href: '/usage', label: 'Usage', icon: BarChart3 },
   { href: '/billing', label: 'Billing', icon: CreditCard },
   { href: '/settings', label: 'Settings', icon: Settings },

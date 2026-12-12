@@ -2,33 +2,28 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireUser } from '@/lib/auth';
 import { getQuotaStatus } from '@/lib/subscription';
-import { callMainSite } from '@/lib/main-site-bridge';
 import { formatNumber } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Workspace overview' };
 
 const shortcuts = [
-  { href: '/api-keys', title: 'API keys', description: 'Create, inspect and revoke API credentials.' },
   { href: '/usage', title: 'Usage & analytics', description: 'Review requests, tokens and model activity.' },
   { href: '/billing', title: 'Plan & billing', description: 'View your subscription and payment status.' },
+  { href: '/projects', title: 'Projects', description: 'Group chats around a goal with shared knowledge.' },
   { href: '/settings', title: 'Account settings', description: 'Manage your profile and chat preferences.' },
 ];
 
 export default async function OverviewPage() {
   const { user } = await requireUser();
-  const [quota, overview] = await Promise.all([
-    getQuotaStatus(user.id, user.email),
-    callMainSite<{ activeKeys: number; stats: Record<string, number> }>({ action: 'overview' }),
-  ]);
-  const activeKeys = overview.activeKeys;
+  const quota = await getQuotaStatus(user.id, user.email);
 
   return (
     <div className="h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8">
         <p className="label mb-2">MindLarp workspace</p>
         <h1 className="font-display text-4xl">Overview</h1>
-        <p className="mt-2 mb-8 text-sm text-muted">Your account, API and subscription in one place.</p>
-        <section className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <p className="mt-2 mb-8 text-sm text-muted">Your account and subscription in one place.</p>
+        <section className="mb-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-lg border border-line bg-raised p-4">
             <p className="label mb-2">Current plan</p>
             <p className="font-display text-2xl">{quota.subscription.planName}</p>
@@ -38,11 +33,6 @@ export default async function OverviewPage() {
             <p className="label mb-2">Requests today</p>
             <p className="font-display text-2xl tabular-nums">{formatNumber(quota.used)} / {formatNumber(quota.limit)}</p>
             <p className="mt-1 text-xs text-muted">{formatNumber(quota.remaining)} remaining</p>
-          </div>
-          <div className="rounded-lg border border-line bg-raised p-4">
-            <p className="label mb-2">Active API keys</p>
-            <p className="font-display text-2xl tabular-nums">{activeKeys}</p>
-            <p className="mt-1 text-xs text-muted">Maximum 10 active keys</p>
           </div>
         </section>
         <div className="grid gap-3 sm:grid-cols-2">

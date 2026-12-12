@@ -5,7 +5,6 @@ import { revalidatePath } from 'next/cache';
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
 import type { ChatSettings } from '@/lib/types';
-import { callMainSite } from '@/lib/main-site-bridge';
 
 type SettingsPatch = Partial<
   Pick<
@@ -24,18 +23,32 @@ type SettingsPatch = Partial<
   >
 >;
 
+/** Server actions receive untrusted input: copy only the editable columns. */
+function pickEditableSettings(patch: SettingsPatch): SettingsPatch {
+  return {
+    display_name: patch.display_name,
+    response_language: patch.response_language,
+    theme: patch.theme,
+    default_model: patch.default_model,
+    temperature: patch.temperature,
+    max_tokens: patch.max_tokens,
+    top_p: patch.top_p,
+    system_prompt: patch.system_prompt,
+    mode: patch.mode,
+    enabled_skills: patch.enabled_skills,
+    send_on_enter: patch.send_on_enter,
+  };
+}
+
 export async function updateSettings(patch: SettingsPatch): Promise<ActionResult> {
   try {
     const { supabase, user } = await requireUser();
     const { error } = await supabase
       .schema('chat')
       .from('settings')
-      .upsert({ user_id: user.id, ...patch });
+      .upsert({ user_id: user.id, ...pickEditableSettings(patch) });
     if (error) throw new Error(error.message);
-    if (typeof patch.display_name === 'string') {
-      await callMainSite({ action: 'update_profile', displayName: patch.display_name.trim() });
-    }
-    revalidatePath('/settings');
+    revalidatePath('/settings', 'layout');
     return { ok: true };
   } catch (error) {
     return failure(error);
@@ -80,31 +93,54 @@ export async function exportAccountData(): Promise<ActionResult<string>> {
   }
 }
 
+type UserClient = Awaited<ReturnType<typeof requireUser>>['supabase'];
+
+const STORAGE_PAGE = 1000;
+const STORAGE_BUCKETS = ['chat-attachments', 'chat-artifacts', 'chat-project-files'];
+
+/**
+ * Walk a user's storage folder recursively. `list` caps at 1000 entries per
+ * call and reports folders with a null id, so both pagination and nesting have
+ * to be handled or large accounts leave orphaned objects behind.
+ */
+async function collectStoragePaths(
+  storage: UserClient['storage'],
+  bucket: string,
+  prefix: string,
+): Promise<string[]> {
+  const paths: string[] = [];
+  for (let offset = 0; ; offset += STORAGE_PAGE) {
+    const { data, error } = await storage.from(bucket).list(prefix, {
+      limit: STORAGE_PAGE,
+      offset,
+      sortBy: { column: 'name', order: 'asc' },
+    });
+    if (error) throw new Error(error.message);
+    const entries = data ?? [];
+    for (const entry of entries) {
+      const path = `${prefix}/${entry.name}`;
+      if (entry.id === null) {
+        paths.push(...(await collectStoragePaths(storage, bucket, path)));
+      } else {
+        paths.push(path);
+      }
+    }
+    if (entries.length < STORAGE_PAGE) break;
+  }
+  return paths;
+}
+
 /** Delete all chat data for the signed-in user (account itself is kept). */
 export async function deleteAllChatData(): Promise<ActionResult> {
   try {
     const { supabase, user } = await requireUser();
 
-    for (const bucket of ['chat-attachments', 'chat-artifacts', 'chat-project-files']) {
-      const { data: objects } = await supabase.storage.from(bucket).list(user.id, {
-        limit: 1000,
-      });
-      // Objects may live in nested folders (conversation / project ids).
-      const paths: string[] = [];
-      for (const entry of objects ?? []) {
-        if (entry.id === null) {
-          const { data: nested } = await supabase.storage
-            .from(bucket)
-            .list(`${user.id}/${entry.name}`, { limit: 1000 });
-          for (const child of nested ?? []) {
-            paths.push(`${user.id}/${entry.name}/${child.name}`);
-          }
-        } else {
-          paths.push(`${user.id}/${entry.name}`);
-        }
-      }
-      if (paths.length > 0) {
-        await supabase.storage.from(bucket).remove(paths);
+    for (const bucket of STORAGE_BUCKETS) {
+      const paths = await collectStoragePaths(supabase.storage, bucket, user.id);
+      for (let index = 0; index < paths.length; index += STORAGE_PAGE) {
+        const batch = paths.slice(index, index + STORAGE_PAGE);
+        const { error } = await supabase.storage.from(bucket).remove(batch);
+        if (error) throw new Error(error.message);
       }
     }
 

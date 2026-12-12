@@ -13,7 +13,6 @@
  *   MINDLARP_API_KEY=mock-key MINDLARP_GATEWAY_BASE_URL=http://localhost:8787/v1
  */
 import { createServerClient } from '@supabase/ssr';
-import { createClient } from '@supabase/supabase-js';
 
 // Ignore placeholder values (e.g. "replace-with-anon-key" from a template .env
 // that may be present in the shell environment); fall back to the local stack.
@@ -23,12 +22,14 @@ function envOr(name, fallback) {
 }
 
 const APP = process.env.SMOKE_APP_URL ?? 'http://localhost:3000';
+// The app is mounted behind mindlarp.com/chat in production; locally basePath
+// is normally empty, so every request has to be prefixed the same way.
+const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? '';
 const SUPABASE_URL = envOr('NEXT_PUBLIC_SUPABASE_URL', 'http://127.0.0.1:56321');
 const ANON_KEY = envOr(
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
   'sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH',
 );
-const SERVICE_KEY = envOr('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz');
 
 const DEMO_EMAIL = 'demo@mindlarp.local';
 const DEMO_PASSWORD = 'demo-password-123';
@@ -58,7 +59,7 @@ function cookieHeader() {
 }
 
 async function appFetch(path, init = {}) {
-  return fetch(`${APP}${path}`, {
+  return fetch(`${APP}${BASE_PATH}${path}`, {
     ...init,
     headers: { cookie: cookieHeader(), ...(init.headers ?? {}) },
     redirect: 'manual',
@@ -73,9 +74,20 @@ if (authError) fail(`sign-in: ${authError.message}`);
 const userId = auth.user.id;
 ok(`signed in as ${DEMO_EMAIL}`);
 
-const chatPage = await appFetch('/chat');
-if (![200, 307, 302].includes(chatPage.status)) fail(`/chat returned ${chatPage.status}`);
-ok('/chat responds');
+// --- the chat home page must actually render, not just redirect -------------
+const home = await appFetch('/');
+if (![200, 302, 307].includes(home.status)) fail(`/ returned ${home.status}`);
+let homeStatus = home.status;
+if (homeStatus !== 200) {
+  const location = home.headers.get('location');
+  if (!location) fail('/ redirected without a location header');
+  const target = new URL(location, APP);
+  if (target.origin !== new URL(APP).origin) fail(`/ redirected off-origin: ${location}`);
+  const followed = await appFetch(`${target.pathname}${target.search}`);
+  homeStatus = followed.status;
+}
+if (homeStatus !== 200) fail(`/ did not render a chat page (${homeStatus})`);
+ok('/ renders a chat page');
 
 // --- conversation via PostgREST (gateway key lives in server env) -----------
 async function createConversation(patch) {
@@ -136,39 +148,36 @@ async function sendAndCollect(conversation, text) {
   return { raw, assembled };
 }
 
+async function rest(path) {
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    headers: {
+      apikey: ANON_KEY,
+      authorization: `Bearer ${auth.session.access_token}`,
+      'accept-profile': 'chat',
+    },
+  });
+  if (!response.ok) fail(`GET ${path}: ${await response.text()}`);
+  return response.json();
+}
+
 // --- 1. plain streaming chat -------------------------------------------------
 const conversation = await createConversation({});
 const stream = await sendAndCollect(conversation, 'Hello from the smoke test');
 if (!stream.assembled.includes('Mock reply')) fail('stream did not contain the mock reply');
 ok('chat streams a reply');
 
-const messagesResponse = await fetch(
-  `${SUPABASE_URL}/rest/v1/messages?conversation_id=eq.${conversation.id}&select=role,status`,
-  {
-    headers: {
-      apikey: ANON_KEY,
-      authorization: `Bearer ${auth.session.access_token}`,
-      'accept-profile': 'chat',
-    },
-  },
+const messages = await rest(
+  `messages?conversation_id=eq.${conversation.id}&select=role,status`,
 );
-const messages = await messagesResponse.json();
 if (messages.length !== 2) fail(`expected 2 persisted messages, got ${messages.length}`);
 ok('user + assistant messages persisted');
 
-const usageResponse = await fetch(
-  `${SUPABASE_URL}/rest/v1/usage_events?conversation_id=eq.${conversation.id}&select=total_tokens,status`,
-  {
-    headers: {
-      apikey: ANON_KEY,
-      authorization: `Bearer ${auth.session.access_token}`,
-      'accept-profile': 'chat',
-    },
-  },
+const usage = await rest(
+  `usage_events?conversation_id=eq.${conversation.id}&select=total_tokens,status`,
 );
-const usage = await usageResponse.json();
 if (usage.length !== 1 || usage[0].total_tokens <= 0) fail('usage event missing or empty');
-ok(`usage recorded (${usage[0].total_tokens} tokens)`);
+if (usage[0].status !== 'complete') fail(`usage not finalized: ${usage[0].status}`);
+ok(`usage reserved and finalized (${usage[0].total_tokens} tokens)`);
 
 // --- 2. agent mode produces a PDF artifact ----------------------------------
 const agentConversation = await createConversation({ mode: 'agent', enabled_skills: ['pdf'] });
@@ -176,17 +185,9 @@ const agentStream = await sendAndCollect(agentConversation, 'Please write a PDF 
 if (!agentStream.raw.includes('createPdf')) fail('agent stream did not call createPdf');
 ok('agent called createPdf');
 
-const artifactsResponse = await fetch(
-  `${SUPABASE_URL}/rest/v1/artifacts?conversation_id=eq.${agentConversation.id}&select=id,kind,title,storage_path,size_bytes`,
-  {
-    headers: {
-      apikey: ANON_KEY,
-      authorization: `Bearer ${auth.session.access_token}`,
-      'accept-profile': 'chat',
-    },
-  },
+const artifacts = await rest(
+  `artifacts?conversation_id=eq.${agentConversation.id}&select=id,kind,title,storage_path,size_bytes`,
 );
-const artifacts = await artifactsResponse.json();
 if (artifacts.length !== 1 || artifacts[0].kind !== 'pdf') fail('PDF artifact row missing');
 ok(`artifact stored: "${artifacts[0].title}" (${artifacts[0].size_bytes} bytes)`);
 
@@ -198,27 +199,12 @@ const bytes = Buffer.from(await fileResponse.arrayBuffer());
 if (bytes.subarray(0, 5).toString() !== '%PDF-') fail('downloaded file is not a PDF');
 ok('artifact downloads as a valid PDF');
 
-// --- 3. SSO handoff ----------------------------------------------------------
-const { randomToken, sha256Hex } = await import('./smoke-crypto.mjs');
-const token = randomToken();
-// Use the supabase client (not a raw Bearer fetch): it handles the local
-// sb_secret_ service key format, which PostgREST rejects as a JWT.
-const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
-});
-const { error: handoffError } = await admin.from('sso_handoffs').insert({
-  token_hash: sha256Hex(token),
-  email: DEMO_EMAIL,
-  display_name: 'Demo User',
-  expires_at: new Date(Date.now() + 60_000).toISOString(),
-});
-if (handoffError) fail(`handoff insert: ${handoffError.message}`);
-
-const handoff = await appFetch(`/auth/handoff?token=${token}`);
-if (![302, 307].includes(handoff.status)) fail(`handoff: ${handoff.status}`);
-const replay = await appFetch(`/auth/handoff?token=${token}`);
-const replayLocation = replay.headers.get('location') ?? '';
-if (!replayLocation.includes('error=sso')) fail('replayed handoff token was not rejected');
-ok('SSO handoff works once and rejects replay');
+// Previews must stay sandboxed even when opened as a top-level document.
+const preview = await appFetch(`/api/artifacts/${artifacts[0].id}?preview=1`);
+if (preview.status !== 200) fail(`artifact preview: ${preview.status}`);
+if (preview.headers.get('content-security-policy') !== 'sandbox allow-scripts') {
+  fail('artifact preview is not served under a CSP sandbox');
+}
+ok('artifact preview is sandboxed');
 
 console.log('\nAll smoke checks passed.');

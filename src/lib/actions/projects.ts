@@ -21,6 +21,20 @@ export interface ProjectInput {
   mode: ChatMode;
 }
 
+/** Server actions receive untrusted input: copy only the editable columns. */
+function pickProjectFields(input: ProjectInput): ProjectInput {
+  return {
+    name: input.name,
+    description: input.description,
+    instructions: input.instructions,
+    icon: input.icon,
+    color: input.color,
+    default_model: input.default_model,
+    enabled_skills: input.enabled_skills,
+    mode: input.mode,
+  };
+}
+
 export async function createProject(input: ProjectInput): Promise<ActionResult<string>> {
   try {
     const { supabase, user } = await requireUser();
@@ -30,7 +44,7 @@ export async function createProject(input: ProjectInput): Promise<ActionResult<s
     const { data, error } = await supabase
       .schema('chat')
       .from('projects')
-      .insert({ ...input, name, user_id: user.id })
+      .insert({ ...pickProjectFields(input), name, user_id: user.id })
       .select('id')
       .single();
 
@@ -50,7 +64,7 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Ac
     const { error } = await supabase
       .schema('chat')
       .from('projects')
-      .update({ ...input, name })
+      .update({ ...pickProjectFields(input), name })
       .eq('id', id);
     if (error) throw new Error(error.message);
     revalidatePath('/projects');

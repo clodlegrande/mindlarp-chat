@@ -43,7 +43,7 @@ values (
 on conflict do nothing;
 
 insert into chat.settings (user_id, display_name, default_model)
-values ('00000000-0000-0000-0000-000000000001', 'Demo User', 'MindLarp-Larp-1')
+values ('00000000-0000-0000-0000-000000000001', 'Demo User', 'larp-1')
 on conflict (user_id) do nothing;
 
 insert into chat.projects (id, user_id, name, description, instructions, icon, color)
