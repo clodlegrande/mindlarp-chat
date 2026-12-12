@@ -1,6 +1,9 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+
+import { failure, type ActionResult } from '@/lib/action-result';
 import { callMainSite } from '@/lib/main-site-bridge';
 
 export async function startCheckout(formData: FormData) {
@@ -21,4 +24,20 @@ export async function startCheckout(formData: FormData) {
     redirect('/billing?checkout=unavailable');
   }
   redirect(payUrl);
+}
+
+/**
+ * Ask the account service to reconcile the latest order with RollyPay. Used
+ * when the customer is back from the pay page but the webhook has not landed.
+ */
+export async function refreshPaymentStatus(): Promise<ActionResult<string>> {
+  try {
+    const { order } = await callMainSite<{ order: { status?: string } | null }>({
+      action: 'payment_status',
+    });
+    revalidatePath('/billing');
+    return { ok: true, data: order?.status ?? 'none' };
+  } catch (error) {
+    return failure(error);
+  }
 }

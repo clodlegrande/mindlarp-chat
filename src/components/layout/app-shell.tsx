@@ -21,6 +21,7 @@ import { useState } from 'react';
 import { ConversationSidebar } from '@/components/layout/conversation-sidebar';
 import { Popover } from '@/components/ui/popover';
 import { useMounted, useTheme } from '@/components/theme-provider';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '@/lib/contact';
 import type { Conversation, Project } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -161,6 +162,12 @@ export function AppShell({
             >
               Политика конфиденциальности
             </a>
+            <a
+              href={SUPPORT_MAILTO}
+              className="block rounded-md px-2.5 py-1.5 text-sm hover:bg-surface"
+            >
+              Поддержка · {SUPPORT_EMAIL}
+            </a>
             {process.env.NEXT_PUBLIC_MAIN_SITE_URL && (
               <a
                 href={process.env.NEXT_PUBLIC_MAIN_SITE_URL}
@@ -269,6 +276,12 @@ export function AppShell({
                     className="block rounded-md px-2 py-2 text-sm text-muted hover:bg-raised hover:text-ink"
                   >
                     Политика конфиденциальности
+                  </a>
+                  <a
+                    href={SUPPORT_MAILTO}
+                    className="block rounded-md px-2 py-2 text-sm text-muted hover:bg-raised hover:text-ink"
+                  >
+                    Поддержка · {SUPPORT_EMAIL}
                   </a>
                 </div>
                 <form action={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/sign-out`} method="post">

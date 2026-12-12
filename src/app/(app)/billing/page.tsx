@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { PaymentStatusButton } from '@/components/billing/payment-status';
+import { Badge } from '@/components/ui/misc';
 import { requireUser } from '@/lib/auth';
+import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '@/lib/contact';
 import { loadSubscription } from '@/lib/subscription';
 import { callMainSite } from '@/lib/main-site-bridge';
 import { startCheckout } from './actions';
@@ -16,6 +19,19 @@ type BillingRecord = {
   cancelAtPeriodEnd?: boolean;
 };
 
+type PaymentOrder = {
+  order_id: string;
+  plan_id: string;
+  status: string;
+  pay_url: string | null;
+  amount_rub: number;
+  currency: string;
+  test_mode: boolean;
+  expires_at: string | null;
+  paid_at: string | null;
+  created_at: string;
+};
+
 // Mirrors mindlarp.com/pricing: USD headline, RUB equivalent underneath.
 const PLANS = [
   { id: 'pro', name: 'Pro', usd: '$19', rub: '1,600 ₽', quota: '500 requests / day' },
@@ -23,18 +39,47 @@ const PLANS = [
   { id: 'studio', name: 'Studio', usd: '$199', rub: '16,600 ₽', quota: '10,000 requests / day' },
 ] as const;
 
+const CHECKOUT_NOTICES: Record<string, string> = {
+  return: 'Thanks — RollyPay is confirming your payment. The plan activates automatically, usually within a minute.',
+  failed: 'The payment was not completed. You have not been charged; you can try again.',
+  invalid: 'The selected checkout request could not be processed.',
+  unavailable: 'Checkout is temporarily unavailable. Please try again later.',
+};
+
+const SETTLED_STATUSES = ['paid', 'refunded', 'chargeback'];
+
+const ORDER_STATUS_LABELS: Record<string, string> = {
+  pending: 'Awaiting payment',
+  created: 'Awaiting payment',
+  processing: 'Processing',
+  paid: 'Paid',
+  canceled: 'Canceled',
+  expired: 'Expired',
+  refunded: 'Refunded',
+  chargeback: 'Reversed',
+  creation_failed: 'Could not be created',
+};
+
 export default async function BillingPage({
   searchParams,
 }: {
   searchParams: Promise<{ checkout?: string }>;
 }) {
   const { user } = await requireUser();
-  const [{ billing }, subscription] = await Promise.all([
-    callMainSite<{ billing: BillingRecord }>({ action: 'billing' }).catch((): { billing: BillingRecord } => ({ billing: {} })),
+  const [payment, subscription] = await Promise.all([
+    callMainSite<{ order: PaymentOrder | null; billing: BillingRecord }>({
+      action: 'payment_status',
+    }).catch((): { order: PaymentOrder | null; billing: BillingRecord } => ({
+      order: null,
+      billing: {},
+    })),
     loadSubscription(user.email),
   ]);
   const { checkout } = await searchParams;
+  const { order, billing } = payment;
   const endDate = billing.currentPeriodEnd ? new Date(billing.currentPeriodEnd) : null;
+  const openOrder = order && !SETTLED_STATUSES.includes(order.status) ? order : null;
+  const planName = PLANS.find((plan) => plan.id === openOrder?.plan_id)?.name ?? openOrder?.plan_id;
 
   return (
     <div className="h-full overflow-y-auto">
@@ -45,11 +90,9 @@ export default async function BillingPage({
           Your subscription is shared across MindLarp services.
         </p>
 
-        {checkout && (
+        {checkout && CHECKOUT_NOTICES[checkout] && (
           <p role="status" className="mb-5 rounded-lg border border-line p-3 text-sm text-muted">
-            {checkout === 'unavailable'
-              ? 'Checkout is temporarily unavailable. Please try again later.'
-              : 'The selected checkout request could not be processed.'}
+            {CHECKOUT_NOTICES[checkout]}
           </p>
         )}
 
@@ -79,6 +122,38 @@ export default async function BillingPage({
           </Link>
         </section>
 
+        {openOrder && (
+          <section className="mt-6 rounded-lg border border-line bg-raised p-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold">Latest payment</h2>
+              <Badge tone={openOrder.status === 'expired' || openOrder.status === 'creation_failed' ? 'danger' : 'neutral'}>
+                {ORDER_STATUS_LABELS[openOrder.status] ?? openOrder.status}
+              </Badge>
+            </div>
+            <p className="text-[0.8125rem] text-muted">
+              {planName} · <span className="tabular-nums">{openOrder.amount_rub.toLocaleString('en-US')} ₽</span>
+              {openOrder.test_mode && ' · sandbox'}
+              {' · '}order <span className="font-mono text-xs">{openOrder.order_id}</span>
+            </p>
+            {openOrder.expires_at && !openOrder.paid_at && (
+              <p className="mt-1 text-xs text-muted">
+                Pay link expires {new Date(openOrder.expires_at).toLocaleString()}.
+              </p>
+            )}
+            <div className="mt-4 flex flex-wrap items-start gap-3">
+              {openOrder.pay_url && /^https:\/\//.test(openOrder.pay_url) && (
+                <a
+                  href={openOrder.pay_url}
+                  className="inline-flex rounded-md bg-ink px-4 py-2 text-sm font-medium text-paper transition-opacity hover:opacity-85"
+                >
+                  Continue payment
+                </a>
+              )}
+              <PaymentStatusButton />
+            </div>
+          </section>
+        )}
+
         <section className="mt-8">
           <h2 className="mb-2 font-display text-2xl">Choose a plan</h2>
           <p className="mb-5 text-sm text-muted">Monthly access. Payment is confirmed by RollyPay before your plan changes.</p>
@@ -101,6 +176,8 @@ export default async function BillingPage({
         </section>
         <p className="mt-5 text-xs text-muted">
           Checkout opens the secure RollyPay payment page. A paid plan is activated only after a verified payment callback.
+          If a payment does not appear within a few minutes, use “Check payment” or contact{' '}
+          <a href={SUPPORT_MAILTO} className="text-accent hover:underline">{SUPPORT_EMAIL}</a>.
         </p>
       </div>
     </div>

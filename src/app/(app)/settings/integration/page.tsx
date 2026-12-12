@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { Badge } from '@/components/ui/misc';
+import { SUPPORT_EMAIL } from '@/lib/contact';
 import { createClient } from '@/lib/supabase/server';
 
 export const metadata: Metadata = { title: 'Integration' };
@@ -58,6 +59,11 @@ export default async function IntegrationPage() {
     {
       title: 'Host-only session cookies',
       body: 'Session cookies are deliberately host-only: this chat never receives or issues a sibling app\'s auth cookie through a shared domain. Each MindLarp property signs in against the same Supabase project instead.',
+      badge: 'active',
+    },
+    {
+      title: 'Support',
+      body: `Questions about your account, plan or a payment: ${SUPPORT_EMAIL}. The same address is used across MindLarp.`,
       badge: 'active',
     },
   ];

@@ -4,7 +4,6 @@ import { redirect } from 'next/navigation';
 import { GeneralForm } from '@/components/settings/general-form';
 import { loadSettings } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
-import { callMainSite } from '@/lib/main-site-bridge';
 
 export const metadata: Metadata = { title: 'Settings' };
 
@@ -16,7 +15,8 @@ export default async function GeneralSettingsPage() {
   if (!user) redirect('/sign-in');
 
   const settings = await loadSettings(user.id);
-  const { profile } = await callMainSite<{ profile: { displayName: string; email: string } }>({ action: 'profile' });
-  if (profile?.displayName && !settings.display_name) settings.display_name = profile.displayName;
+  if (!settings.display_name) {
+    settings.display_name = (user.user_metadata?.full_name as string) ?? '';
+  }
   return <GeneralForm settings={settings} />;
 }
