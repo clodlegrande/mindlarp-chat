@@ -45,38 +45,46 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     const supabase = createClient();
     const normalizedEmail = email.trim().toLowerCase();
 
-    if (isSignUp) {
-      const { data, error: authError } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/callback?next=/`,
-        },
-      });
+    try {
+      if (isSignUp) {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: normalizedEmail,
+          password,
+        });
 
-      if (authError) {
-        setError(authError.message);
-      } else if (data.session) {
-        router.replace('/');
-        router.refresh();
+        if (authError) {
+          setError(authError.message);
+        } else if (data.session) {
+          // A session immediately returned by signUp means Supabase email
+          // confirmation is disabled (or this address is already confirmed).
+          // Never silently treat that response as a successful verification.
+          await supabase.auth.signOut();
+          setError(
+            'Email verification is not enabled in Supabase. Enable Confirm email in Authentication settings, then try signing up again.',
+          );
+        } else if (data.user) {
+          router.push(`/verify-email?email=${encodeURIComponent(normalizedEmail)}`);
+        } else {
+          setError('We could not start email verification. Please try again.');
+        }
       } else {
-        setMessage('Check your email and follow the confirmation link to activate your account.');
-      }
-    } else {
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
 
-      if (authError) {
-        setError(authError.message);
-      } else {
-        router.replace(safeRelativePath(searchParams.get('next'), window.location.origin));
-        router.refresh();
+        if (authError) {
+          setError(authError.message);
+        } else {
+          router.replace(safeRelativePath(searchParams.get('next'), window.location.origin));
+          router.refresh();
+        }
       }
+    } catch {
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
     }
-
-    setBusy(false);
   }
 
   return (
