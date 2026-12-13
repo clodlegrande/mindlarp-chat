@@ -17,7 +17,7 @@ function VerifyEmailForm() {
 
   async function verify(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!email || !/^\\d{6}$/.test(token)) {
+    if (!email || !/^\d{6}$/.test(token)) {
       setError('Enter the six-digit code sent to your email address.');
       return;
     }
@@ -88,7 +88,7 @@ function VerifyEmailForm() {
             maxLength={6}
             required
             value={token}
-            onChange={(event) => setToken(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+            onChange={(event) => setToken(event.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="000000"
             aria-label="Six-digit verification code"
             className="h-12 rounded-md border border-line bg-raised px-3 text-center text-xl tracking-[0.4em] outline-none transition focus:border-accent"
