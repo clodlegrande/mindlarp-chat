@@ -55,8 +55,13 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         if (authError) {
           setError(authError.message);
         } else if (data.session) {
-          router.replace('/');
-          router.refresh();
+          // A session immediately returned by signUp means Supabase email
+          // confirmation is disabled (or this address is already confirmed).
+          // Never silently treat that response as a successful verification.
+          await supabase.auth.signOut();
+          setError(
+            'Email verification is not enabled in Supabase. Enable Confirm email in Authentication settings, then try signing up again.',
+          );
         } else if (data.user) {
           router.push(`/verify-email?email=${encodeURIComponent(normalizedEmail)}`);
         } else {
