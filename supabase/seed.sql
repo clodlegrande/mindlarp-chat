@@ -57,3 +57,44 @@ values (
   'cobalt'
 )
 on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Local fixture for the canonical mindlarp schema (owned by mindlarp-site).
+-- Without it every /api/chat request fails closed with 503 because the quota
+-- check cannot read the canonical account. In production the real schema and
+-- its migrations come from mindlarp-site — never seed this against the cloud.
+-- ---------------------------------------------------------------------------
+create schema if not exists mindlarp;
+grant usage on schema mindlarp to service_role;
+revoke all on schema mindlarp from anon, authenticated;
+
+create table if not exists mindlarp.users (
+  id uuid primary key default gen_random_uuid(),
+  email text not null unique,
+  billing jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists mindlarp.usage_events (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references mindlarp.users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+
+alter table mindlarp.users enable row level security;
+alter table mindlarp.usage_events enable row level security;
+revoke all on all tables in schema mindlarp from anon, authenticated;
+grant all on all tables in schema mindlarp to service_role;
+
+insert into mindlarp.users (id, email)
+values ('00000000-0000-0000-0000-000000000002', 'demo@mindlarp.local')
+on conflict (id) do nothing;
+
+insert into public.sso_identity_links (site_user_id, auth_user_id, email)
+values (
+  '00000000-0000-0000-0000-000000000002',
+  '00000000-0000-0000-0000-000000000001',
+  'demo@mindlarp.local'
+)
+on conflict (auth_user_id) do nothing;

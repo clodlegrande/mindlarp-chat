@@ -11,7 +11,10 @@ enabled = true
 port = 56321
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
 # endpoints. `public` and `graphql_public` schemas are included by default.
-schemas = ["public", "graphql_public", "chat"]
+# "mindlarp" is the canonical account/billing schema owned by mindlarp-site.
+# The chat reads it with the service-role key (quota fail-closed); its tables
+# are default-deny for anon/authenticated, so exposing the schema is safe.
+schemas = ["public", "graphql_public", "chat", "mindlarp"]
 # Extra schemas to add to the search_path of every request.
 extra_search_path = ["public", "extensions"]
 # The maximum number of rows returned from a view, table, or stored procedure. Limits payload size

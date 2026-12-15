@@ -98,18 +98,19 @@ sandbox.
 
 ## Scripts
 
-| Script                  | Purpose                               |
-| ----------------------- | ------------------------------------- |
-| `npm run dev`           | Next.js dev server                    |
-| `npm run build`         | Production build                      |
-| `npm run lint`          | ESLint (next/core-web-vitals + TS)    |
-| `npm run typecheck`     | `tsc --noEmit`                        |
-| `npm test`              | Vitest unit tests                     |
-| `npm run format`        | Prettier                              |
-| `npm run db:start/stop` | Local Supabase stack                  |
-| `npm run db:reset`      | Recreate local DB + migrations + seed |
-| `npm run setup:local`   | `db:start` + `db:reset`               |
-| `npm run mock:provider` | Local mock OpenAI-compatible API      |
+| Script                            | Purpose                                 |
+| --------------------------------- | --------------------------------------- |
+| `npm run dev`                     | Next.js dev server                      |
+| `npm run build`                   | Production build                        |
+| `npm run lint`                    | ESLint (next/core-web-vitals + TS)      |
+| `npm run typecheck`               | `tsc --noEmit`                          |
+| `npm test`                        | Vitest unit tests                       |
+| `npm run format`                  | Prettier                                |
+| `npm run db:start/stop`           | Local Supabase stack                    |
+| `npm run db:reset`                | Recreate local DB + migrations + seed   |
+| `npm run setup:local`             | `db:start` + `db:reset`                 |
+| `npm run mock:provider`           | Local mock OpenAI-compatible API        |
+| `node scripts/security-audit.mjs` | Educational attack harness (local only) |
 
 ## Deploy (Vercel)
 
@@ -186,3 +187,11 @@ docs/SYNC.md           site / console integration guide
   and rejected when they leave it (including `\`-based bypasses).
 - Client-supplied message ids are written through the caller's RLS-scoped
   client, so a guessed id cannot overwrite another user's row.
+- Attachment URLs and storage paths are validated server-side: only base64
+  uploads or this project's storage origin are accepted, paths must stay in
+  the caller's own folder, and signed URLs are only ever minted for objects
+  under the message owner's prefix. Message text, file count and attachment
+  size are capped before persistence.
+- `scripts/security-audit.mjs` replays an educational attack (auth bypass,
+  webhook forgery, IDOR, quota races, XSS, open redirects) against the local
+  stack; run it after security-relevant changes.

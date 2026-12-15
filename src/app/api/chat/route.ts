@@ -13,6 +13,7 @@ import { buildSystemPrompt } from '@/lib/ai/system-prompt';
 import { buildTools } from '@/lib/ai/tools';
 import { loadSettings } from '@/lib/auth';
 import {
+  ChatInputError,
   deleteMessagesFrom,
   finishUsage,
   loadConversation,
@@ -46,7 +47,15 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = (await request.json()) as ChatRequestBody;
+  let body: ChatRequestBody;
+  try {
+    body = (await request.json()) as ChatRequestBody;
+  } catch {
+    return Response.json({ error: 'Invalid JSON body.' }, { status: 400 });
+  }
+  if (!body || typeof body.id !== 'string') {
+    return Response.json({ error: 'Expected a conversation id.' }, { status: 400 });
+  }
   const conversation = await loadConversation(body.id);
   if (!conversation) {
     return Response.json({ error: 'Conversation not found.' }, { status: 404 });
@@ -128,12 +137,22 @@ export async function POST(request: Request) {
     await deleteMessagesFrom(conversation.id, body.messageId);
     uiMessages = await loadMessages(conversation.id);
   } else {
-    const incoming = body.messages?.[body.messages.length - 1];
-    if (!incoming || incoming.role !== 'user') {
+    const incoming = Array.isArray(body.messages)
+      ? body.messages[body.messages.length - 1]
+      : undefined;
+    if (!incoming || typeof incoming !== 'object' || incoming.role !== 'user') {
       return Response.json({ error: 'Expected a user message.' }, { status: 400 });
     }
     const previous = await loadMessages(conversation.id);
-    const stored = await persistUserMessage(conversation.id, user.id, incoming);
+    let stored: ChatUIMessage;
+    try {
+      stored = await persistUserMessage(conversation.id, user.id, incoming);
+    } catch (error) {
+      if (error instanceof ChatInputError) {
+        return Response.json({ error: error.message }, { status: 400 });
+      }
+      throw error;
+    }
     uiMessages = [...previous, stored];
 
     const text = stored.parts

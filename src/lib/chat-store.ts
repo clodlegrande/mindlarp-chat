@@ -8,6 +8,12 @@ import type { ChatUIMessage, Conversation, MessageRow, MessageStatus } from '@/l
 
 const SIGNED_URL_TTL = 3600;
 const ATTACHMENT_BUCKET = 'chat-attachments';
+const MAX_FILES = 6;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_TEXT_CHARS = 100_000;
+
+/** Client-input problem (bad attachment, id collision) — maps to 400, not 500. */
+export class ChatInputError extends Error {}
 
 export async function loadConversation(id: string): Promise<Conversation | null> {
   const supabase = await createClient();
@@ -39,7 +45,11 @@ async function rowToUIMessage(row: MessageRow): Promise<ChatUIMessage> {
     row.parts.map(async (part) => {
       if (part.type !== 'file') return part;
       const storagePath = part.providerMetadata?.mindlarp?.storagePath;
-      if (typeof storagePath !== 'string') return part;
+      // The admin client bypasses storage RLS: only ever sign objects inside
+      // the message owner's own folder, never a client-claimed foreign path.
+      if (typeof storagePath !== 'string' || !storagePath.startsWith(`${row.user_id}/`)) {
+        return part;
+      }
       const admin = createAdminClient();
       const { data } = await admin.storage
         .from(ATTACHMENT_BUCKET)
@@ -78,13 +88,63 @@ export async function persistUserMessage(
   userId: string,
   message: ChatUIMessage,
 ): Promise<ChatUIMessage> {
+  if (!Array.isArray(message.parts)) {
+    throw new ChatInputError('Message parts are required.');
+  }
+  for (const part of message.parts) {
+    if (part.type === 'text' && typeof part.text !== 'string') {
+      throw new ChatInputError('Text parts must contain a string.');
+    }
+    if (part.type === 'file' && typeof part.url !== 'string') {
+      throw new ChatInputError('File parts must contain a URL.');
+    }
+  }
+  const fileParts = message.parts.filter((part) => part.type === 'file');
+  if (fileParts.length > MAX_FILES) {
+    throw new ChatInputError(`Up to ${MAX_FILES} files per message.`);
+  }
+  const textChars = message.parts
+    .filter((part) => part.type === 'text')
+    .reduce((total, part) => total + part.text.length, 0);
+  if (textChars > MAX_TEXT_CHARS) {
+    throw new ChatInputError('Message is too long.');
+  }
+
+  const storageOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin;
   const admin = createAdminClient();
   const parts = await Promise.all(
     message.parts.map(async (part) => {
-      if (part.type !== 'file' || !part.url.startsWith('data:')) return part;
+      if (part.type !== 'file') return part;
+
+      if (!part.url.startsWith('data:')) {
+        // A non-data attachment must already live in this project's storage,
+        // and any client-claimed storage path must stay in the caller's own
+        // folder — otherwise it is dropped before it can be re-signed later.
+        let urlOrigin: string;
+        try {
+          urlOrigin = new URL(part.url).origin;
+        } catch {
+          throw new ChatInputError('Attachment URL is invalid.');
+        }
+        if (urlOrigin !== storageOrigin) {
+          throw new ChatInputError('Attachments must be uploaded through the chat.');
+        }
+        const claimedPath = part.providerMetadata?.mindlarp?.storagePath;
+        if (
+          typeof claimedPath === 'string' &&
+          !claimedPath.startsWith(`${userId}/${conversationId}/`)
+        ) {
+          const { mindlarp: _dropped, ...restMeta } = part.providerMetadata ?? {};
+          return { ...part, providerMetadata: restMeta };
+        }
+        return part;
+      }
 
       const match = /^data:([^;]+);base64,(.+)$/s.exec(part.url);
-      if (!match) return part;
+      if (!match) throw new ChatInputError('Attachment must be a base64 data URL.');
+      if ((match[2].length * 3) / 4 > MAX_ATTACHMENT_BYTES) {
+        throw new ChatInputError('Attachment is larger than 10 MB.');
+      }
 
       const bytes = Buffer.from(match[2], 'base64');
       const safeName = (part.filename ?? 'attachment').replace(/[^\w.\-]+/g, '_');
@@ -123,7 +183,7 @@ export async function persistUserMessage(
     .eq('id', stored.id)
     .maybeSingle();
   if (existing && (existing.conversation_id !== conversationId || existing.user_id !== userId)) {
-    throw new Error('This message id is already used by another conversation.');
+    throw new ChatInputError('This message id is already used by another conversation.');
   }
 
   const { error } = await supabase.schema('chat').from('messages').upsert({
@@ -134,7 +194,14 @@ export async function persistUserMessage(
     parts: stored.parts,
     status: 'complete',
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    // A conflicting id owned by another user is invisible to the RLS-scoped
+    // pre-check above, so the upsert itself fails with 42501/23505.
+    if (error.code === '42501' || error.code === '23505') {
+      throw new ChatInputError('This message id is already used by another conversation.');
+    }
+    throw new Error(error.message);
+  }
 
   return stored;
 }

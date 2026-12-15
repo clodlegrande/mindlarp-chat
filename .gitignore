@@ -12,6 +12,7 @@ next-env.d.ts
 # misc
 .DS_Store
 *.pem
+/.qwen/
 
 # debug
 npm-debug.log*

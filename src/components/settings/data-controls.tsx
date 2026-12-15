@@ -65,8 +65,8 @@ export function DataControls() {
       <section className="rounded-lg border border-danger/30 bg-raised p-5">
         <h2 className="text-sm font-semibold text-danger">Delete all chat data</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
-          Removes every conversation, project, skill, artifact, attachment and provider key. Your
-          MindLarp account itself stays intact.
+          Removes every conversation, project, skill, artifact and attachment. Usage history is
+          retained for billing and quota accounting. Your MindLarp account itself stays intact.
         </p>
         <Button variant="danger" onClick={() => setDeleteOpen(true)}>
           <Trash2 size={14} /> Delete everything

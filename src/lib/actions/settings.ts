@@ -144,8 +144,10 @@ export async function deleteAllChatData(): Promise<ActionResult> {
       }
     }
 
+    // usage_events are billing records: RLS has no owner-delete policy on
+    // purpose, so "delete all data" cannot be used to reset the daily quota.
+    // They stay (the UI promises deletion of content, not usage history).
     const tables = [
-      'usage_events',
       'artifacts',
       'messages',
       'conversations',

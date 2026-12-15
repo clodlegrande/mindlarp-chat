@@ -16,11 +16,11 @@ GitHub Actions + the Vercel CLI instead of Vercel's Git integration.
 In GitHub → `ClodLeGrande/mindlarp-chat` → Settings → Secrets and variables →
 Actions, add:
 
-| Secret             | Value                                                  |
-| ------------------ | ------------------------------------------------------ |
-| `VERCEL_TOKEN`     | Create a token in Vercel Account Settings → Tokens      |
-| `VERCEL_ORG_ID`    | `team_jW3JoOZpVXAEPrvRhGD7i1kc`                          |
-| `VERCEL_PROJECT_ID`| `prj_ZaBH04yVTOXTm34ejeRFI6d9IFhY`                       |
+| Secret              | Value                                              |
+| ------------------- | -------------------------------------------------- |
+| `VERCEL_TOKEN`      | Create a token in Vercel Account Settings → Tokens |
+| `VERCEL_ORG_ID`     | `team_jW3JoOZpVXAEPrvRhGD7i1kc`                    |
+| `VERCEL_PROJECT_ID` | `prj_ZaBH04yVTOXTm34ejeRFI6d9IFhY`                 |
 
 Never commit the Vercel token. The workflow deploys only on pushes to `main` or
 when started manually from Actions. Both workflows pin actions by commit SHA.
@@ -89,8 +89,32 @@ The latest, `20261212000000_chat_hardening.sql`, remaps stored model ids to
 `chat` tables. **Never run `seed.sql` against production.**
 
 The canonical `mindlarp` schema (accounts, `payment_orders`,
-`apply_rollypay_event()`) is created by **mindlarp-site's** migrations — apply
-`mindlarp-site/supabase/migrations/` to the same project as well.
+`apply_rollypay_event()`) is created by **mindlarp-site's** migrations. As of
+2026-12-15 the complete, fixed set lives on the site's local branch
+**`fix/rollypay-event-bugs`** (commit `0e23971`, based on
+`origin/feat/rollypay-billing`, not yet pushed): the original
+`20261205000000_rollypay_billing.sql` plus the recreated
+`20261204000000_billing_prerequisites.sql` and
+`20261212000000_rollypay_event_fixes.sql`. The fixes address two bugs proven by
+`scripts/security-audit.mjs` (checks B12/B13): a test-mode `paid` event used to
+permanently block a later real `paid` for the same order, and the
+`currentPeriodEnd` regex (`'^\\d{4}'`) never matched ISO dates so renewals did
+not stack onto the remaining period. Push/merge that branch in mindlarp-site
+and apply its `supabase/migrations/` to the shared project before deploying
+payments.
+
+The shared project's API must expose the `mindlarp` schema (Supabase →
+Settings → API → Exposed schemas, or the site's `config.toml`
+`api.schemas`). The chat reads it with the service-role key; without it every
+`/api/chat` request fails closed with 503. Its tables are default-deny for
+`anon`/`authenticated`, so exposure is safe. The local stack already exposes it
+(`supabase/config.toml`), and `seed.sql` creates a local-only `mindlarp`
+fixture so `npm run setup:local` yields a working chat out of the box.
+
+Email confirmation **must stay enabled** in the cloud project (Supabase →
+Authentication → Providers → Email): account linking trusts
+`email_confirmed_at`, so auto-confirmed signups would let anyone register with
+another person's email and link their canonical MindLarp account.
 
 ## RollyPay payments
 

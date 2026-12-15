@@ -12,6 +12,16 @@ export interface SkillInput {
   enabled: boolean;
 }
 
+/** Server actions receive untrusted input: copy only the editable columns. */
+function pickSkillFields(input: SkillInput): SkillInput {
+  return {
+    name: input.name,
+    description: input.description,
+    instructions: input.instructions,
+    enabled: input.enabled,
+  };
+}
+
 export async function createSkill(input: SkillInput): Promise<ActionResult<string>> {
   try {
     const { supabase, user } = await requireUser();
@@ -21,7 +31,7 @@ export async function createSkill(input: SkillInput): Promise<ActionResult<strin
     const { data, error } = await supabase
       .schema('chat')
       .from('skills')
-      .insert({ ...input, name, user_id: user.id })
+      .insert({ ...pickSkillFields(input), name, user_id: user.id })
       .select('id')
       .single();
 
@@ -36,7 +46,11 @@ export async function createSkill(input: SkillInput): Promise<ActionResult<strin
 export async function updateSkill(id: string, input: SkillInput): Promise<ActionResult> {
   try {
     const { supabase } = await requireUser();
-    const { error } = await supabase.schema('chat').from('skills').update(input).eq('id', id);
+    const { error } = await supabase
+      .schema('chat')
+      .from('skills')
+      .update(pickSkillFields(input))
+      .eq('id', id);
     if (error) throw new Error(error.message);
     revalidatePath('/skills');
     return { ok: true };
