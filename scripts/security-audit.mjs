@@ -669,6 +669,41 @@ await check('B15 scheduled cancellation visible with resume option', async () =>
   );
 });
 
+await check('B16 cancelling a PAID subscription never refunds automatically', async () => {
+  // B9 left a real paid order (orderId2) + active pro billing. Perform the
+  // exact write cancelSubscription() does, then let the period run out.
+  const past = new Date(Date.now() - 3600_000).toISOString();
+  await admin
+    .schema('mindlarp')
+    .from('users')
+    .update({
+      billing: {
+        status: 'active',
+        planId: 'pro',
+        currentPeriodEnd: past,
+        cancelAtPeriodEnd: true,
+        provider: 'rollypay',
+        paymentId: paymentId2,
+      },
+    })
+    .eq('id', victim.canonicalId);
+  await appFetch(victim, '/billing'); // triggers lazy expiry
+  const billing = await victimBilling();
+  const { data: orderRows } = await admin
+    .schema('mindlarp')
+    .from('payment_orders')
+    .select('status, provider_payment_id, paid_at')
+    .eq('order_id', orderId2);
+  const order = orderRows?.[0];
+  expect(
+    billing?.status === 'canceled' &&
+      order?.status === 'paid' &&
+      order?.provider_payment_id === paymentId2,
+    'B16 plan canceled at period end; the paid order stays paid — no refund is issued',
+    `billing=${billing?.status} order=${order?.status}`,
+  );
+});
+
 // --- C. IDOR / RLS -----------------------------------------------------------
 await check('C1 attacker cannot chat into victim conversation', async () => {
   const response = await sendChat(attacker, victimConversation.id, userMessage('intrusion'));

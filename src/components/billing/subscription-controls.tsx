@@ -64,7 +64,8 @@ export function SubscriptionControls({
         <p className="text-sm text-muted">
           Your plan stays active
           {endLabel ? ` until ${endLabel}` : ' until the end of the current period'}, then cancels
-          automatically and the Free plan applies. No further charges are made.
+          automatically and the Free plan applies. No further charges are made; the already paid
+          period is not refunded.
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="ghost" onClick={() => setConfirmOpen(false)}>
