@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
+import { EmailForm } from '@/components/settings/email-form';
 import { GeneralForm } from '@/components/settings/general-form';
 import { loadSettings } from '@/lib/auth';
 import { createClient } from '@/lib/supabase/server';
@@ -18,5 +19,10 @@ export default async function GeneralSettingsPage() {
   if (!settings.display_name) {
     settings.display_name = (user.user_metadata?.full_name as string) ?? '';
   }
-  return <GeneralForm settings={settings} />;
+  return (
+    <>
+      <EmailForm currentEmail={user.email ?? ''} />
+      <GeneralForm settings={settings} />
+    </>
+  );
 }

@@ -45,8 +45,12 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   and full account deletion.
 - **Service accounts** — admins manage users and subscriptions at `/admin`
   without opening Supabase: plans (Free/Pro/Plus/Studio, paid-through date),
-  password resets, bans and account deletion. Promote an account with
-  `node scripts/make-admin.mjs <email>` (`--off` to demote).
+  immediate subscription cancellation, email changes, password resets, bans,
+  account deletion and appointing/dismissing other admins. Promote the first
+  account with `node scripts/make-admin.mjs <email>` (`--off` to demote).
+- **Email change** — users change their address in Settings (confirmation link
+  to the new address); admins can change it instantly from `/admin`. Plans and
+  chats stay attached to the account.
 - **Usage** — per-request token / latency statistics, shared with the console.
 - **Sync** — one account with the MindLarp site. Sign-in is
   **Google / GitHub / Discord** via Supabase OAuth (same client ids as

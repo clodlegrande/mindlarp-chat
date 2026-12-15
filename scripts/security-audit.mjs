@@ -120,6 +120,7 @@ async function signUp(email) {
     throw new Error(`signUp ${email}: no session (enable_confirmations must be false locally)`);
   session.accessToken = data.session.access_token;
   session.userId = data.user.id;
+  session.email = email;
   // Canonical account + identity link so quota enforcement can resolve it.
   const { data: canonical, error: insertError } = await admin
     .schema('mindlarp')
@@ -882,6 +883,44 @@ await check('C11 service account sees the admin panel', async () => {
       (html.includes('Users &amp; subscriptions') || html.includes('Users & subscriptions')),
     'C11 admin /admin renders the management table',
     `status=${page.status}`,
+  );
+});
+
+await check('C12 admin panel exposes email/role/cancel controls', async () => {
+  const html = await (await appFetch(victim, '/admin')).text();
+  expect(
+    html.includes('Make admin') &&
+      html.includes('Change email') &&
+      html.includes('Cancel subscription now'),
+    'C12 role/email/cancel controls rendered for the service account',
+  );
+});
+
+await check('C13 user email change goes through confirmation', async () => {
+  const newEmail = `renamed-${randomUUID().slice(0, 8)}@mindlarp.local`;
+  const { data, error } = await attacker.client.auth.updateUser({ email: newEmail });
+  expect(
+    !error && data.user?.new_email === newEmail && data.user?.email === attacker.email,
+    'C13 updateUser queues the new email pending confirmation (old email stays active)',
+    `new_email=${data.user?.new_email} email=${data.user?.email}`,
+  );
+});
+
+await check('C14 admin appointment via service key grants /admin, demotion revokes', async () => {
+  const promote = await admin
+    .schema('chat')
+    .from('settings')
+    .upsert({ user_id: attacker.userId, role: 'admin' }, { onConflict: 'user_id' });
+  const granted = await appFetch(attacker, '/admin');
+  const demote = await admin
+    .schema('chat')
+    .from('settings')
+    .upsert({ user_id: attacker.userId, role: 'user' }, { onConflict: 'user_id' });
+  const revoked = await appFetch(attacker, '/admin');
+  expect(
+    !promote.error && granted.status === 200 && !demote.error && revoked.status === 404,
+    'C14 service-key role write grants /admin; demotion revokes it',
+    `granted=${granted.status} revoked=${revoked.status}`,
   );
 });
 

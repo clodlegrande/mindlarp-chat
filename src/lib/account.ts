@@ -84,11 +84,22 @@ export async function resolveCanonicalAccount(user: User): Promise<CanonicalAcco
 
   const { data: links, error: linkError } = await admin
     .from('sso_identity_links')
-    .select('site_user_id')
+    .select('site_user_id, email')
     .eq('auth_user_id', user.id)
     .limit(1);
   if (linkError) dbUnavailable();
   let siteUserId = links?.[0]?.site_user_id as string | undefined;
+
+  // Self-heal the link's email after an address change; the billing account
+  // stays attached to the same user regardless of the new address.
+  const linkEmail = links?.[0]?.email as string | undefined;
+  const currentEmail = user.email?.trim().toLowerCase();
+  if (siteUserId && currentEmail && linkEmail !== currentEmail) {
+    await admin
+      .from('sso_identity_links')
+      .update({ email: currentEmail })
+      .eq('auth_user_id', user.id);
+  }
 
   if (!siteUserId) {
     const email = user.email?.trim().toLowerCase();

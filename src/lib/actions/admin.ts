@@ -144,6 +144,109 @@ export async function setUserBanned(userId: string, banned: boolean): Promise<Ac
   }
 }
 
+/** Admin email change: immediate, no confirmation round-trip. */
+export async function setUserEmailAdmin(userId: string, email: string): Promise<ActionResult> {
+  try {
+    const me = await adminContext();
+    if (userId === me.id) throw new Error('Use Settings to change your own email.');
+    const normalized = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) throw new Error('Enter a valid email.');
+
+    const admin = createAdminClient();
+    const { error } = await admin.auth.admin.updateUserById(userId, {
+      email: normalized,
+      email_confirm: true,
+    });
+    if (error) throw new Error(error.message);
+
+    // Keep the identity link's email in sync; the canonical billing account
+    // itself stays attached to the same user.
+    await admin.from('sso_identity_links').update({ email: normalized }).eq('auth_user_id', userId);
+
+    revalidatePath('/admin');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Appoint or dismiss a service account. Role writes go through the service
+ * key — the trigger guard rejects them from any client session. */
+export async function setUserRoleAdmin(
+  userId: string,
+  role: 'user' | 'admin',
+): Promise<ActionResult> {
+  try {
+    const me = await adminContext();
+    if (userId === me.id) throw new Error('You cannot change your own role.');
+
+    const { error } = await createAdminClient()
+      .schema('chat')
+      .from('settings')
+      .upsert({ user_id: userId, role }, { onConflict: 'user_id' });
+    if (error) throw new Error(error.message);
+
+    revalidatePath('/admin');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Immediate subscription cancellation from the admin panel. */
+export async function cancelUserSubscriptionAdmin(userId: string): Promise<ActionResult> {
+  try {
+    await adminContext();
+    const admin = createAdminClient();
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
+    if (targetError || !target.user?.email) throw new Error('User not found.');
+
+    const { data: link } = await admin
+      .from('sso_identity_links')
+      .select('site_user_id')
+      .eq('auth_user_id', userId)
+      .maybeSingle();
+    let canonicalId = link?.site_user_id as string | undefined;
+    if (!canonicalId) {
+      const { data: byEmail } = await admin
+        .schema('mindlarp')
+        .from('users')
+        .select('id')
+        .eq('email', target.user.email.trim().toLowerCase())
+        .maybeSingle();
+      canonicalId = byEmail?.id as string | undefined;
+    }
+    if (!canonicalId) throw new Error('This user has no subscription.');
+
+    const { data: account, error: accountError } = await admin
+      .schema('mindlarp')
+      .from('users')
+      .select('billing')
+      .eq('id', canonicalId)
+      .single();
+    if (accountError) throw new Error(accountError.message);
+    const billing = (account?.billing ?? null) as Record<string, unknown> | null;
+    if (!billing || !['active', 'trialing'].includes(String(billing.status))) {
+      throw new Error('This user has no active subscription.');
+    }
+
+    const { error } = await admin
+      .schema('mindlarp')
+      .from('users')
+      .update({
+        billing: { ...billing, status: 'canceled', cancelAtPeriodEnd: false },
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', canonicalId);
+    if (error) throw new Error(error.message);
+
+    revalidatePath('/admin');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
 export async function deleteUserAccountAdmin(userId: string): Promise<ActionResult> {
   try {
     const me = await adminContext();

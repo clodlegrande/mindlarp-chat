@@ -102,7 +102,9 @@ node scripts/make-admin.mjs you@example.com
 ```
 
 Admins then manage users and subscriptions at `https://chat.mindlarp.com/admin`.
-The role is trigger-guarded: only the service-role key can assign it.
+The role is trigger-guarded: only the service-role key can assign it. Further
+admins can be appointed directly from `/admin` (shield button on a user row) —
+the script is only needed for the first service account.
 
 The canonical `mindlarp` schema (accounts, `payment_orders`,
 `apply_rollypay_event()`) is created by **mindlarp-site's** migrations. As of

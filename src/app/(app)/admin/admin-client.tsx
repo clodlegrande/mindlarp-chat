@@ -1,13 +1,25 @@
 'use client';
 
-import { KeyRound, Lock, LockOpen, SlidersHorizontal, Trash2 } from 'lucide-react';
+import {
+  KeyRound,
+  Lock,
+  LockOpen,
+  Mail,
+  ShieldCheck,
+  ShieldOff,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import {
+  cancelUserSubscriptionAdmin,
   deleteUserAccountAdmin,
   resetUserPassword,
   setUserBanned,
+  setUserEmailAdmin,
+  setUserRoleAdmin,
   setUserSubscription,
   type ManagedPlan,
 } from '@/lib/actions/admin';
@@ -54,6 +66,7 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
   const [active, setActive] = useState(true);
   const [periodEnd, setPeriodEnd] = useState('');
   const [pending, setPending] = useState(false);
+  const [cancelPending, setCancelPending] = useState(false);
   const [error, setError] = useState('');
 
   // Reset the form whenever a different user is opened.
@@ -72,6 +85,20 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
     setError('');
     const result = await setUserSubscription(user.id, { plan, active, periodEnd });
     setPending(false);
+    if (result.ok) {
+      onClose();
+      router.refresh();
+    } else {
+      setError(result.error);
+    }
+  }
+
+  async function cancelNow() {
+    if (!user) return;
+    setCancelPending(true);
+    setError('');
+    const result = await cancelUserSubscriptionAdmin(user.id);
+    setCancelPending(false);
     if (result.ok) {
       onClose();
       router.refresh();
@@ -124,12 +151,73 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
             {user.order.testMode ? ' · sandbox' : ''} · {user.order.amountRub} ₽
           </p>
         )}
+        {user?.plan !== 'free' && (
+          <Button variant="danger" disabled={cancelPending} onClick={() => void cancelNow()}>
+            {cancelPending && <Spinner />} Cancel subscription now
+          </Button>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
           <Button onClick={() => void submit()} disabled={pending}>
             {pending && <Spinner />} Save subscription
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+function EmailDialog({ user, onClose }: { user: ManagedUser | null; onClose: () => void }) {
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  if (user && user.id !== loadedFor) {
+    setLoadedFor(user.id);
+    setEmail(user.email);
+    setError('');
+  }
+
+  async function submit() {
+    if (!user) return;
+    setPending(true);
+    setError('');
+    const result = await setUserEmailAdmin(user.id, email);
+    setPending(false);
+    if (result.ok) {
+      onClose();
+      router.refresh();
+    } else {
+      setError(result.error);
+    }
+  }
+
+  return (
+    <Dialog open={user !== null} onClose={onClose} title={`Change email — ${user?.email ?? ''}`}>
+      <div className="flex flex-col gap-4">
+        {error && <p className="text-xs text-danger">{error}</p>}
+        <Field label="New email" htmlFor="admin-email">
+          <Input
+            id="admin-email"
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoFocus
+          />
+        </Field>
+        <p className="text-xs text-muted">
+          Applied immediately, no confirmation email. The user signs in with the new address; their
+          plan and chats stay attached.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button onClick={() => void submit()} disabled={pending || !email.trim()}>
+            {pending && <Spinner />} Change email
           </Button>
         </div>
       </div>
@@ -198,6 +286,7 @@ export function AdminClient({
   const [search, setSearch] = useState('');
   const [subscriptionTarget, setSubscriptionTarget] = useState<ManagedUser | null>(null);
   const [resetting, setResetting] = useState<ManagedUser | null>(null);
+  const [emailTarget, setEmailTarget] = useState<ManagedUser | null>(null);
   const [deleting, setDeleting] = useState<ManagedUser | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -213,6 +302,15 @@ export function AdminClient({
     setBusyId(user.id);
     setError('');
     const result = await setUserBanned(user.id, !user.banned);
+    setBusyId(null);
+    if (result.ok) router.refresh();
+    else setError(result.error);
+  }
+
+  async function toggleRole(user: ManagedUser) {
+    setBusyId(user.id);
+    setError('');
+    const result = await setUserRoleAdmin(user.id, user.isAdmin ? 'user' : 'admin');
     setBusyId(null);
     if (result.ok) router.refresh();
     else setError(result.error);
@@ -261,7 +359,7 @@ export function AdminClient({
                 <th className="px-4 py-2.5 font-medium">Plan</th>
                 <th className="px-4 py-2.5 text-right font-medium">Requests</th>
                 <th className="px-4 py-2.5 font-medium">Joined</th>
-                <th className="w-40 px-4 py-2.5 font-medium">Actions</th>
+                <th className="w-52 px-4 py-2.5 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -305,6 +403,32 @@ export function AdminClient({
                           onClick={() => setSubscriptionTarget(user)}
                         >
                           <SlidersHorizontal size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                          title={isSelf ? 'Use Settings for your own email' : 'Change email'}
+                          aria-label={`Change email of ${user.email}`}
+                          disabled={isSelf}
+                          onClick={() => setEmailTarget(user)}
+                        >
+                          <Mail size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          className="cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                          title={
+                            isSelf
+                              ? 'You cannot change your own role'
+                              : user.isAdmin
+                                ? 'Remove admin role'
+                                : 'Make admin'
+                          }
+                          aria-label={`${user.isAdmin ? 'Remove admin role from' : 'Make admin'} ${user.email}`}
+                          disabled={isSelf || busyId === user.id}
+                          onClick={() => void toggleRole(user)}
+                        >
+                          {user.isAdmin ? <ShieldOff size={15} /> : <ShieldCheck size={15} />}
                         </button>
                         <button
                           type="button"
@@ -358,6 +482,7 @@ export function AdminClient({
 
       <SubscriptionDialog user={subscriptionTarget} onClose={() => setSubscriptionTarget(null)} />
       <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />
+      <EmailDialog user={emailTarget} onClose={() => setEmailTarget(null)} />
       <Dialog
         open={deleting !== null}
         onClose={() => setDeleting(null)}
