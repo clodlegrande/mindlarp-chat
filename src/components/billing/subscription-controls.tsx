@@ -54,7 +54,7 @@ export function SubscriptionControls({
             {pending && <Spinner />} Keep subscription
           </Button>
         ) : (
-          <Button variant="ghost" disabled={pending} onClick={() => setConfirmOpen(true)}>
+          <Button variant="danger" disabled={pending} onClick={() => setConfirmOpen(true)}>
             Cancel subscription
           </Button>
         )}
