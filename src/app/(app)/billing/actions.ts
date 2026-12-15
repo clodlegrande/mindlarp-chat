@@ -12,6 +12,7 @@ import {
 } from '@/lib/account';
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
+import { createRefundRequest } from '@/lib/refunds';
 
 export async function startCheckout(formData: FormData) {
   const planId = String(formData.get('planId') ?? '');
@@ -44,6 +45,18 @@ export async function refreshPaymentStatus(): Promise<ActionResult<string>> {
     const { order } = await readPaymentStatus(user);
     revalidatePath('/billing');
     return { ok: true, data: order?.status ?? 'none' };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** User-initiated pro-rata refund request; plan stays active until approved. */
+export async function requestRefund(reason: string): Promise<ActionResult> {
+  try {
+    const { user } = await requireUser();
+    await createRefundRequest(user, reason);
+    revalidatePath('/billing');
+    return { ok: true };
   } catch (error) {
     return failure(error);
   }

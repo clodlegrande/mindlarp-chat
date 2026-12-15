@@ -14,8 +14,11 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
 import {
+  approveRefundRequest,
   cancelUserSubscriptionAdmin,
   deleteUserAccountAdmin,
+  refundCancelUser,
+  rejectRefundRequest,
   resetUserPassword,
   setUserBanned,
   setUserEmailAdmin,
@@ -60,6 +63,18 @@ const PLAN_LABELS: Record<string, string> = {
   studio: 'Studio',
 };
 
+export interface AdminRefund {
+  id: string;
+  email: string;
+  amountRub: number;
+  daysUnused: number;
+  daysTotal: number;
+  reason: string;
+  requestedBy: 'user' | 'admin';
+  status: 'pending' | 'approved';
+  createdAt: string;
+}
+
 function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClose: () => void }) {
   const router = useRouter();
   const [plan, setPlan] = useState<ManagedPlan>('free');
@@ -67,6 +82,7 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
   const [periodEnd, setPeriodEnd] = useState('');
   const [pending, setPending] = useState(false);
   const [cancelPending, setCancelPending] = useState(false);
+  const [refundPending, setRefundPending] = useState(false);
   const [error, setError] = useState('');
 
   // Reset the form whenever a different user is opened.
@@ -99,6 +115,20 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
     setError('');
     const result = await cancelUserSubscriptionAdmin(user.id);
     setCancelPending(false);
+    if (result.ok) {
+      onClose();
+      router.refresh();
+    } else {
+      setError(result.error);
+    }
+  }
+
+  async function refundNow() {
+    if (!user) return;
+    setRefundPending(true);
+    setError('');
+    const result = await refundCancelUser(user.id);
+    setRefundPending(false);
     if (result.ok) {
       onClose();
       router.refresh();
@@ -152,9 +182,16 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
           </p>
         )}
         {user?.plan !== 'free' && (
-          <Button variant="danger" disabled={cancelPending} onClick={() => void cancelNow()}>
-            {cancelPending && <Spinner />} Cancel subscription now
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="danger" disabled={cancelPending} onClick={() => void cancelNow()}>
+              {cancelPending && <Spinner />} Cancel subscription now
+            </Button>
+            {user?.order?.status === 'paid' && !user?.order?.testMode && (
+              <Button variant="ghost" disabled={refundPending} onClick={() => void refundNow()}>
+                {refundPending && <Spinner />} Cancel with pro-rata refund
+              </Button>
+            )}
+          </div>
         )}
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
@@ -278,9 +315,11 @@ function ResetPasswordDialog({ user, onClose }: { user: ManagedUser | null; onCl
 export function AdminClient({
   users,
   currentUserId,
+  refunds,
 }: {
   users: ManagedUser[];
   currentUserId: string;
+  refunds: AdminRefund[];
 }) {
   const router = useRouter();
   const [search, setSearch] = useState('');
@@ -316,6 +355,15 @@ export function AdminClient({
     else setError(result.error);
   }
 
+  async function resolveRefund(id: string, approve: boolean) {
+    setBusyId(id);
+    setError('');
+    const result = approve ? await approveRefundRequest(id) : await rejectRefundRequest(id);
+    setBusyId(null);
+    if (result.ok) router.refresh();
+    else setError(result.error);
+  }
+
   async function confirmDelete() {
     if (!deleting) return;
     setBusyId(deleting.id);
@@ -342,6 +390,55 @@ export function AdminClient({
         </p>
 
         {error && <p className="mb-4 text-xs text-danger">{error}</p>}
+
+        {refunds.length > 0 && (
+          <section className="mb-6 rounded-lg border border-line bg-raised p-5">
+            <h2 className="mb-1 text-sm font-semibold">Refund requests</h2>
+            <p className="mb-4 text-xs text-muted">
+              Pro-rata for unused full days. Approving cancels the plan immediately; send the money
+              in the RollyPay dashboard — the refunded webhook marks the request completed.
+            </p>
+            <ul className="flex flex-col gap-3">
+              {refunds.map((refund) => (
+                <li
+                  key={refund.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line px-3 py-2.5"
+                >
+                  <div className="min-w-0 text-sm">
+                    <span className="font-medium">{refund.email}</span>
+                    <span className="ml-2 tabular-nums">
+                      {refund.amountRub.toLocaleString('en-US')} ₽
+                    </span>
+                    <span className="ml-2 text-xs text-muted">
+                      {refund.daysUnused}/{refund.daysTotal} days · {refund.requestedBy}
+                      {refund.status === 'approved' && ' · approved — send in RollyPay'}
+                    </span>
+                    {refund.reason && (
+                      <span className="block truncate text-xs text-muted">{refund.reason}</span>
+                    )}
+                  </div>
+                  {refund.status === 'pending' && (
+                    <span className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        disabled={busyId === refund.id}
+                        onClick={() => void resolveRefund(refund.id, false)}
+                      >
+                        Reject
+                      </Button>
+                      <Button
+                        disabled={busyId === refund.id}
+                        onClick={() => void resolveRefund(refund.id, true)}
+                      >
+                        {busyId === refund.id && <Spinner />} Approve
+                      </Button>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <Input
           value={search}

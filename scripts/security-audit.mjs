@@ -704,6 +704,83 @@ await check('B16 cancelling a PAID subscription never refunds automatically', as
   );
 });
 
+await check('B17 refund request lifecycle renders for user and admin', async () => {
+  const future = new Date(Date.now() + 15 * 86400_000).toISOString();
+  await admin
+    .schema('mindlarp')
+    .from('users')
+    .update({
+      billing: {
+        status: 'active',
+        planId: 'pro',
+        currentPeriodEnd: future,
+        provider: 'rollypay',
+        paymentId: paymentId2,
+      },
+    })
+    .eq('id', victim.canonicalId);
+  const before = await (await appFetch(victim, '/billing')).text();
+  const { data: inserted, error } = await admin
+    .schema('mindlarp')
+    .from('refund_requests')
+    .insert({
+      order_id: orderId2,
+      user_id: victim.canonicalId,
+      amount_rub: 800,
+      days_unused: 15,
+      days_total: 30,
+      reason: 'audit probe',
+      requested_by: 'user',
+      status: 'pending',
+    })
+    .select('id')
+    .single();
+  if (error) throw new Error(`refund insert: ${error.message}`);
+  const userView = await (await appFetch(victim, '/billing')).text();
+  const adminView = await (await appFetch(victim, '/admin')).text();
+  expect(
+    before.includes('Request refund') &&
+      userView.includes('under review') &&
+      adminView.includes('Refund requests') &&
+      adminView.includes('Approve'),
+    'B17 quote button → pending notice → admin queue',
+  );
+  // keep the request id for B18
+  globalThis.__auditRefundId = inserted.id;
+});
+
+await check('B18 refunded webhook completes the request and deactivates the plan', async () => {
+  const body = JSON.stringify({
+    event_type: 'payment.refunded',
+    payment_id: paymentId2,
+    order_id: orderId2,
+    status: 'refunded',
+    amount: '1600.00',
+    currency: 'RUB',
+    test: false,
+  });
+  const { json } = await postWebhook(body);
+  const { data: requests } = await admin
+    .schema('mindlarp')
+    .from('refund_requests')
+    .select('status')
+    .eq('id', globalThis.__auditRefundId);
+  const { data: orders } = await admin
+    .schema('mindlarp')
+    .from('payment_orders')
+    .select('status')
+    .eq('order_id', orderId2);
+  const billing = await victimBilling();
+  expect(
+    json.accepted === true &&
+      requests?.[0]?.status === 'completed' &&
+      orders?.[0]?.status === 'refunded' &&
+      billing?.status === 'inactive',
+    'B18 webhook refunded → request completed, order refunded, plan inactive',
+    `request=${requests?.[0]?.status} order=${orders?.[0]?.status} billing=${billing?.status}`,
+  );
+});
+
 // --- C. IDOR / RLS -----------------------------------------------------------
 await check('C1 attacker cannot chat into victim conversation', async () => {
   const response = await sendChat(attacker, victimConversation.id, userMessage('intrusion'));

@@ -3,11 +3,13 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { PaymentStatusButton } from '@/components/billing/payment-status';
+import { RefundRequest } from '@/components/billing/refund-request';
 import { SubscriptionControls } from '@/components/billing/subscription-controls';
 import { Badge } from '@/components/ui/misc';
 import { readPaymentStatus, type BillingRecord, type PaymentOrder } from '@/lib/account';
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '@/lib/contact';
 import { loadSubscription } from '@/lib/subscription';
+import { getOpenRefundRequestFor, getRefundQuote } from '@/lib/refunds';
 import { createClient } from '@/lib/supabase/server';
 import { startCheckout } from './actions';
 
@@ -63,6 +65,10 @@ export default async function BillingPage({
   ]);
   const { checkout } = await searchParams;
   const { order } = payment;
+  const [refundQuote, openRefund] = await Promise.all([
+    getRefundQuote(user).catch(() => null),
+    getOpenRefundRequestFor(user).catch(() => null),
+  ]);
   const openOrder = order && !SETTLED_STATUSES.includes(order.status) ? order : null;
   const planName = PLANS.find((plan) => plan.id === openOrder?.plan_id)?.name ?? openOrder?.plan_id;
 
@@ -100,6 +106,17 @@ export default async function BillingPage({
             <SubscriptionControls
               cancelAtPeriodEnd={subscription.cancelAtPeriodEnd}
               periodEnd={subscription.currentPeriodEnd}
+            />
+          )}
+          {subscription.active && (
+            <RefundRequest
+              quote={refundQuote}
+              openRequestStatus={
+                openRefund?.status === 'pending' || openRefund?.status === 'approved'
+                  ? openRefund.status
+                  : null
+              }
+              openRequestAmount={openRefund ? Number(openRefund.amount_rub) : null}
             />
           )}
           <Link

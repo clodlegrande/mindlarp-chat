@@ -30,6 +30,8 @@ export type BillingRecord = {
   priceId?: string;
   currentPeriodEnd?: string;
   cancelAtPeriodEnd?: boolean;
+  provider?: string;
+  paymentId?: string;
 };
 
 export type PaymentOrder = {

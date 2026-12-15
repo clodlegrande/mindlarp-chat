@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireAdmin } from '@/lib/admin';
 import { removeUserStorage } from '@/lib/chat-store';
+import { adminRefundCancel, resolveRefundRequest } from '@/lib/refunds';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 const PLAN_IDS = ['pro', 'plus', 'studio'] as const;
@@ -240,6 +241,42 @@ export async function cancelUserSubscriptionAdmin(userId: string): Promise<Actio
       .eq('id', canonicalId);
     if (error) throw new Error(error.message);
 
+    revalidatePath('/admin');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Approve a refund: plan cancels now; send the money in the RollyPay
+ * dashboard — the refunded webhook marks the request completed. */
+export async function approveRefundRequest(id: string): Promise<ActionResult> {
+  try {
+    await adminContext();
+    await resolveRefundRequest(id, true);
+    revalidatePath('/admin');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function rejectRefundRequest(id: string): Promise<ActionResult> {
+  try {
+    await adminContext();
+    await resolveRefundRequest(id, false);
+    revalidatePath('/admin');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Admin-initiated cancellation with an immediate pro-rata refund request. */
+export async function refundCancelUser(userId: string): Promise<ActionResult> {
+  try {
+    await adminContext();
+    await adminRefundCancel(userId);
     revalidatePath('/admin');
     return { ok: true };
   } catch (error) {

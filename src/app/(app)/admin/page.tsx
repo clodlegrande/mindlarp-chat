@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 
 import { requireAdmin } from '@/lib/admin';
+import { listOpenRefundRequests } from '@/lib/refunds';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { AdminClient, type ManagedUser } from './admin-client';
 
@@ -68,9 +69,10 @@ export default async function AdminPage() {
       .then((r) => (r.data ?? []) as PaymentOrderRow[]),
   ]);
 
+  const canonicalByAuth = new Map(links.map((row) => [row.auth_user_id, row.site_user_id]));
   const users = buildManagedUsers(userData.users, {
     settingsByUser: new Map(settings.map((row) => [row.user_id, row])),
-    canonicalByAuth: new Map(links.map((row) => [row.auth_user_id, row.site_user_id])),
+    canonicalByAuth,
     billingByCanonical: new Map(
       canonical.map((row) => [row.id, row.billing as BillingRecord | null]),
     ),
@@ -79,7 +81,22 @@ export default async function AdminPage() {
     orderByCanonical: firstOrderPerUser(orders),
   });
 
-  return <AdminClient users={users} currentUserId={user.id} />;
+  const refundRows = await listOpenRefundRequests().catch(() => []);
+  const authByCanonical = new Map([...canonicalByAuth].map(([auth, canon]) => [canon, auth]));
+  const emailByAuth = new Map(userData.users.map((entry) => [entry.id, entry.email ?? '']));
+  const refunds = refundRows.map((row) => ({
+    id: row.id,
+    email: emailByAuth.get(authByCanonical.get(row.user_id) ?? '') ?? row.user_id,
+    amountRub: Number(row.amount_rub),
+    daysUnused: row.days_unused,
+    daysTotal: row.days_total,
+    reason: row.reason,
+    requestedBy: row.requested_by,
+    status: row.status as 'pending' | 'approved',
+    createdAt: row.created_at,
+  }));
+
+  return <AdminClient users={users} currentUserId={user.id} refunds={refunds} />;
 }
 
 function countToday(rows: { user_id: string }[]): Map<string, number> {

@@ -40,6 +40,14 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   Users can cancel on `/billing` (access stays until the paid-through date,
   then the plan auto-cancels); every subscription — including admin-granted
   ones — expires automatically via an hourly sweep plus lazy expiry on read.
+- **Refund policy** — pro-rata for unused full days of a RollyPay-paid period.
+  Users request a refund on `/billing` (plan stays active until approval);
+  admins approve/reject in the `/admin` queue or initiate «Cancel with
+  pro-rata refund» themselves. RollyPay has no merchant refund API: after
+  approval the transfer is executed in the RollyPay dashboard, and the
+  `payment.refunded` webhook marks the request completed and deactivates the
+  plan. Admin-granted plans are not refundable; user cancellation at period
+  end refunds nothing (the period is lived out).
 - **Settings** — temperature / top-p / max tokens / global system prompt;
   default model and mode; response language; theme; data export, data deletion
   and full account deletion.
