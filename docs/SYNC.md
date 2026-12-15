@@ -14,8 +14,9 @@ dedicated `chat` schema; the canonical account and billing records live in the
   `.mindlarp.com` cookie, and `AUTH_COOKIE_DOMAIN` is not read by the code.
 - `public.sso_identity_links` holds a permanent one-to-one mapping between the
   canonical MindLarp account (`mindlarp.users.id`) and the Supabase Auth user.
-  The main site owns this table and creates the link on the first exact,
-  verified-email match. Ambiguous or already-linked accounts are rejected.
+  The table's canonical shape is owned by the main site's migrations; the chat
+  creates the link on the first exact, verified-email match
+  (`src/lib/account.ts`). Ambiguous or already-linked accounts are rejected.
 
 The main site is a marketing property with no session of its own, so there is
 no site-to-chat session handoff. The former `sso_handoffs` table and the chat's
@@ -25,15 +26,31 @@ no site-to-chat session handoff. The former `sso_handoffs` table and the chat's
 
 ## Billing and quotas
 
-The chat reads the canonical account through the main site's
-`POST /api/chat-console`, authenticated with the caller's Supabase access token:
+The chat owns the whole payment flow. `src/lib/account.ts` reads the canonical
+account directly from the shared database with the service-role key (no
+cross-site HTTP hop):
 
-| Action              | Purpose                                            |
-| ------------------- | -------------------------------------------------- |
-| `subscription`      | Current billing record → plan and daily limit       |
-| `billing`           | Billing record for the chat's Billing page          |
-| `count_usage_today` | API requests recorded against the account today     |
-| `checkout`          | Creates a RollyPay payment order and returns payUrl |
+- `resolveCanonicalAccount` — Supabase user → `mindlarp.users` via
+  `sso_identity_links`, linking by exact verified email on first use.
+- `countApiUsageToday` — API requests recorded against the account today.
+- `createCheckout` — creates a `mindlarp.payment_orders` row and a RollyPay
+  payment (`POST https://rollypay.io/api/v1/payments`), returns the pay URL.
+- `readPaymentStatus` — latest order; when the webhook has not landed,
+  reconciles from RollyPay through `mindlarp.apply_rollypay_event()`.
+
+RollyPay callbacks arrive at **`POST /api/webhooks/rollypay`** on this app. The
+route verifies `X-Signature` (HMAC-SHA256 over `timestamp.rawBody` with
+`ROLLYPAY_SIGNING_SECRET`, ±300 s timestamp window) and applies events
+idempotently through `mindlarp.apply_rollypay_event()`. The cashier's
+`callback_url` must point at `https://chat.mindlarp.com/api/webhooks/rollypay`.
+Required env: `ROLLYPAY_API_KEY`, `ROLLYPAY_SIGNING_SECRET`, optional
+`ROLLYPAY_TEST_MODE` (ignored on Vercel production).
+
+The `mindlarp` schema itself — `users`, `usage_events`, `payment_orders`,
+`apply_rollypay_event()` — is still created by **mindlarp-site's** migrations
+(`20261204000000_billing_prerequisites.sql`, `20261205000000_rollypay_billing.sql`,
+`20261212000000_rollypay_event_fixes.sql`); apply those to the shared project
+too. The site's former `/api/chat-console` bridge and webhook route are gone.
 
 Daily limits: Free 50 · Pro 500 · Plus 2500 · Studio 10000, overridable with
 `INFERENCE_DAILY_REQUEST_LIMIT_*`.
@@ -41,7 +58,7 @@ Daily limits: Free 50 · Pro 500 · Plus 2500 · Studio 10000, overridable with
 `/api/chat` reserves a usage row through `chat.reserve_usage()` before the model
 stream starts. The reservation runs inside a per-user advisory lock, so parallel
 requests cannot all pass the same stale count, and a stream that times out or
-crashes is still billed. If the account service cannot be reached the request
+crashes is still billed. If the canonical account cannot be read the request
 fails closed with 503 rather than treating API usage as zero.
 
 ## Shared statistics

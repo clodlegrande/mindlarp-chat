@@ -42,6 +42,10 @@ Server-only:
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `MINDLARP_API_KEY` — the shared MindLarp gateway key
 - `MINDLARP_GATEWAY_BASE_URL` — optional, defaults to `https://api.mindlarp.com/v1`
+- `ROLLYPAY_API_KEY` — RollyPay cashier API key (payments)
+- `ROLLYPAY_SIGNING_SECRET` — RollyPay webhook HMAC secret
+- `ROLLYPAY_TEST_MODE` — optional; `"true"` creates sandbox payments outside
+  production (ignored when `VERCEL_ENV=production`)
 - `INFERENCE_DAILY_REQUEST_LIMIT_FREE/PRO/PLUS/STUDIO` — optional overrides
 
 There are **no OAuth client secrets in this app**. Google / GitHub / Discord run
@@ -83,6 +87,29 @@ The latest, `20261212000000_chat_hardening.sql`, remaps stored model ids to
 `public.chat_activity`, drops `public.sso_handoffs`, reconciles
 `public.sso_identity_links`, and removes blanket default privileges on future
 `chat` tables. **Never run `seed.sql` against production.**
+
+The canonical `mindlarp` schema (accounts, `payment_orders`,
+`apply_rollypay_event()`) is created by **mindlarp-site's** migrations — apply
+`mindlarp-site/supabase/migrations/` to the same project as well.
+
+## RollyPay payments
+
+Checkout and the payment webhook live in this app (moved here from
+mindlarp-site). Docs: <https://docs.rollypay.io/>.
+
+1. Create a cashier (terminal) with RollyPay; it issues an `api_key` and a
+   `signing_secret`. Set them as `ROLLYPAY_API_KEY` / `ROLLYPAY_SIGNING_SECRET`
+   in Vercel.
+2. Point the cashier's `callback_url` at
+   **`https://chat.mindlarp.com/api/webhooks/rollypay`** (cashier settings, or
+   `PUT /api/v1/terminals/{terminalID}` with `{"callback_url": "…"}`).
+3. Keep `ROLLYPAY_TEST_MODE="false"` in production. For sandbox testing set it
+   to `"true"` on a preview deployment; sandbox payments carry `test: true`
+   and never activate a real plan.
+4. Verify: start a checkout on `/billing`, pay (or use a sandbox payment), and
+   confirm the webhook returns 200 and the plan activates. RollyPay retries
+   failed deliveries 8 times over ~1 hour; "Check payment" on `/billing`
+   reconciles directly from RollyPay if a callback was missed.
 
 ## Domain
 

@@ -30,10 +30,12 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   key (`MINDLARP_API_KEY`). Models: `larp-1` (256K context) and `larp-1-coder`
   (512K context), matching [mindlarp.com/models](https://mindlarp.com/models).
   No per-user API keys.
-- **Subscriptions** — the plan syncs from the site billing record by verified
-  email and sets the daily request limit: Free 50 · Pro 500 · Plus 2500 ·
-  Studio 10000. Each request atomically reserves a slot before the stream
-  starts. Shown on the Usage page.
+- **Subscriptions & payments** — the plan is read from the canonical MindLarp
+  billing record (shared Supabase, linked by verified email) and sets the daily
+  request limit: Free 50 · Pro 500 · Plus 2500 · Studio 10000. Checkout runs
+  through **RollyPay** in this app (`/billing` + `/api/webhooks/rollypay`); a
+  plan activates only after a verified payment callback. Each request
+  atomically reserves a slot before the stream starts. Shown on the Usage page.
 - **Settings** — temperature / top-p / max tokens / global system prompt;
   default model and mode; response language; theme; data export and deletion.
 - **Usage** — per-request token / latency statistics, shared with the console.
@@ -114,7 +116,10 @@ sandbox.
 1. Push this repo and import it in Vercel.
 2. Set the environment variables from `.env.example` (production Supabase
    project = the one used by mindlarp-site / admin-console). Crucially set
-   `MINDLARP_API_KEY` to a valid MindLarp gateway key.
+   `MINDLARP_API_KEY` to a valid MindLarp gateway key and the RollyPay cashier
+   credentials (`ROLLYPAY_API_KEY`, `ROLLYPAY_SIGNING_SECRET`); point the
+   cashier `callback_url` at `https://chat.mindlarp.com/api/webhooks/rollypay`
+   — see [docs/PRODUCTION-DEPLOY.md](docs/PRODUCTION-DEPLOY.md).
 3. Apply the migrations to the shared project — see
    [docs/SYNC.md §1](docs/SYNC.md). **Never run `seed.sql` against production.**
 4. In the Supabase dashboard enable the Google/GitHub/Discord providers and add
@@ -140,13 +145,15 @@ src/
     (auth)/            sign-in / sign-up
     (app)/             chat, projects, skills, usage, settings (session-guarded)
     auth/              OAuth callback, sign-out
-    api/               chat streaming, artifact downloads / sandboxed previews
+    api/               chat streaming, artifact downloads / sandboxed previews,
+                       RollyPay payment webhook
   components/          UI primitives + feature components
   lib/
     ai/                gateway, providers, system prompt, tools (pptx/pdf/docx/html/code)
     actions/           server actions (conversations, projects, skills, settings)
     supabase/          browser / server / admin / middleware clients
-    subscription.ts    plan sync from site billing + atomic daily quota
+    account.ts         canonical MindLarp account + RollyPay checkout / status
+    subscription.ts    plan sync from the canonical billing record + atomic daily quota
     modes.ts           chat / agent / coding mode metadata
     chat-store.ts      message persistence, attachments, usage finalization
 supabase/
@@ -170,7 +177,11 @@ docs/SYNC.md           site / console integration guide
 - Daily request quotas are enforced server-side in `/api/chat`: a usage row is
   reserved inside a per-user Postgres advisory lock before the stream opens, so
   parallel requests cannot overshoot the limit and an aborted or crashed stream
-  is still counted. An unreachable account service fails closed (503).
+  is still counted. An unreadable canonical account fails closed (503).
+- RollyPay webhooks are verified with HMAC-SHA256 (`X-Signature` over
+  `timestamp.rawBody`, ±300 s window) and applied idempotently through
+  `mindlarp.apply_rollypay_event()`; a plan activates only after a verified
+  `paid` event, and sandbox (`test`) payments never grant a real plan.
 - Redirect targets supplied by the client are resolved against the app origin
   and rejected when they leave it (including `\`-based bypasses).
 - Client-supplied message ids are written through the caller's RLS-scoped

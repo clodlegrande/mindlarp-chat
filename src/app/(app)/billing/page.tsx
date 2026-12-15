@@ -3,34 +3,13 @@ import Link from 'next/link';
 
 import { PaymentStatusButton } from '@/components/billing/payment-status';
 import { Badge } from '@/components/ui/misc';
+import { readPaymentStatus, type BillingRecord, type PaymentOrder } from '@/lib/account';
 import { requireUser } from '@/lib/auth';
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '@/lib/contact';
 import { loadSubscription } from '@/lib/subscription';
-import { callMainSite } from '@/lib/main-site-bridge';
 import { startCheckout } from './actions';
 
 export const metadata: Metadata = { title: 'Billing' };
-
-type BillingRecord = {
-  status?: string;
-  planId?: string;
-  priceId?: string;
-  currentPeriodEnd?: string;
-  cancelAtPeriodEnd?: boolean;
-};
-
-type PaymentOrder = {
-  order_id: string;
-  plan_id: string;
-  status: string;
-  pay_url: string | null;
-  amount_rub: number;
-  currency: string;
-  test_mode: boolean;
-  expires_at: string | null;
-  paid_at: string | null;
-  created_at: string;
-};
 
 // Mirrors mindlarp.com/pricing: USD headline, RUB equivalent underneath.
 const PLANS = [
@@ -67,13 +46,11 @@ export default async function BillingPage({
 }) {
   const { user } = await requireUser();
   const [payment, subscription] = await Promise.all([
-    callMainSite<{ order: PaymentOrder | null; billing: BillingRecord }>({
-      action: 'payment_status',
-    }).catch((): { order: PaymentOrder | null; billing: BillingRecord } => ({
+    readPaymentStatus(user).catch((): { order: PaymentOrder | null; billing: BillingRecord } => ({
       order: null,
       billing: {},
     })),
-    loadSubscription(user.email),
+    loadSubscription(user),
   ]);
   const { checkout } = await searchParams;
   const { order, billing } = payment;

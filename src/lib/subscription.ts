@@ -1,6 +1,12 @@
 import 'server-only';
 
-import { callMainSite } from '@/lib/main-site-bridge';
+import type { User } from '@supabase/supabase-js';
+
+import {
+  countApiUsageToday,
+  resolveCanonicalAccount,
+  type BillingRecord,
+} from '@/lib/account';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ChatMode } from '@/lib/types';
 
@@ -26,13 +32,6 @@ function planDailyLimit(plan: PlanDef): number {
   return Number(process.env[plan.limitEnv] || plan.dailyLimit);
 }
 
-interface Billing {
-  status?: string;
-  planId?: string;
-  priceId?: string;
-  currentPeriodEnd?: string;
-}
-
 export interface Subscription {
   active: boolean;
   planId: string | null;
@@ -41,13 +40,13 @@ export interface Subscription {
   currentPeriodEnd: string | null;
 }
 
-function isSubscriptionActive(billing: Billing, now = Date.now()): boolean {
+function isSubscriptionActive(billing: BillingRecord, now = Date.now()): boolean {
   if (!['active', 'trialing'].includes(billing.status ?? '')) return false;
   return Boolean(billing.currentPeriodEnd && Date.parse(billing.currentPeriodEnd) > now);
 }
 
-/** Subscription is read from the canonical account through the main-site bridge. */
-export async function loadSubscription(email: string | undefined): Promise<Subscription> {
+/** Subscription is read from the canonical account in the shared database. */
+export async function loadSubscription(user: User | undefined): Promise<Subscription> {
   const free: Subscription = {
     active: false,
     planId: null,
@@ -55,11 +54,12 @@ export async function loadSubscription(email: string | undefined): Promise<Subsc
     dailyLimit: freeDailyLimit(),
     currentPeriodEnd: null,
   };
-  if (!email) return free;
+  if (!user?.email) return free;
 
   try {
-    const { billing } = await callMainSite<{ billing: Billing }>({ action: 'subscription' });
-    if (!isSubscriptionActive(billing ?? {})) return free;
+    const account = await resolveCanonicalAccount(user);
+    const billing = account.billing ?? {};
+    if (!isSubscriptionActive(billing)) return free;
     const planId = billing.planId || billing.priceId || null;
     const plan = planId ? PLANS[planId] : undefined;
     return {
@@ -70,8 +70,8 @@ export async function loadSubscription(email: string | undefined): Promise<Subsc
       currentPeriodEnd: billing.currentPeriodEnd ?? null,
     };
   } catch {
-    // An unreachable account service must not upgrade anyone: fall back to the
-    // most restrictive plan.
+    // An unreachable or unlinked account must not upgrade anyone: fall back to
+    // the most restrictive plan.
     return free;
   }
 }
@@ -82,23 +82,24 @@ function startOfUtcDay(now = new Date()): string {
 
 /**
  * API usage recorded against the canonical account. Throws when the account
- * service is unreachable — quota enforcement must not read an outage as zero.
+ * cannot be resolved or read — quota enforcement must not read an outage as
+ * zero.
  */
-async function countApiRequestsToday(): Promise<number> {
-  const { count } = await callMainSite<{ count: number }>({ action: 'count_usage_today' });
-  return Number.isFinite(count) ? count : 0;
+async function countApiRequestsToday(user: User): Promise<number> {
+  const account = await resolveCanonicalAccount(user);
+  return countApiUsageToday(account.id);
 }
 
 /**
  * Combined API and chat requests used today (UTC), for display. Tolerates an
- * unreachable account service; enforcement goes through reserveRequest().
+ * unreachable account; enforcement goes through reserveRequest().
  */
-export async function countRequestsToday(userId: string): Promise<number> {
+export async function countRequestsToday(user: User): Promise<number> {
   const admin = createAdminClient();
   const [chatUsage, apiCount] = await Promise.all([
     admin.schema('chat').from('usage_events').select('id', { count: 'exact', head: true })
-      .eq('user_id', userId).gte('created_at', startOfUtcDay()),
-    countApiRequestsToday().catch(() => 0),
+      .eq('user_id', user.id).gte('created_at', startOfUtcDay()),
+    countApiRequestsToday(user).catch(() => 0),
   ]);
   if (chatUsage.error) throw new Error(chatUsage.error.message);
   return (chatUsage.count ?? 0) + apiCount;
@@ -112,13 +113,10 @@ export interface QuotaStatus {
   subscription: Subscription;
 }
 
-export async function getQuotaStatus(
-  userId: string,
-  email: string | undefined,
-): Promise<QuotaStatus> {
+export async function getQuotaStatus(user: User): Promise<QuotaStatus> {
   const [subscription, used] = await Promise.all([
-    loadSubscription(email),
-    countRequestsToday(userId),
+    loadSubscription(user),
+    countRequestsToday(user),
   ]);
   const limit = subscription.dailyLimit;
   return {
@@ -131,8 +129,7 @@ export async function getQuotaStatus(
 }
 
 export interface ReserveRequestInput {
-  userId: string;
-  email: string | undefined;
+  user: User;
   conversationId: string;
   provider: string;
   model: string;
@@ -151,11 +148,11 @@ export type ReserveRequestResult =
  * count and a crashed or timed-out stream is still billed.
  */
 export async function reserveRequest(input: ReserveRequestInput): Promise<ReserveRequestResult> {
-  const subscription = await loadSubscription(input.email);
+  const subscription = await loadSubscription(input.user);
 
   let apiCount: number;
   try {
-    apiCount = await countApiRequestsToday();
+    apiCount = await countApiRequestsToday(input.user);
   } catch {
     return {
       ok: false,
@@ -167,7 +164,7 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
 
   const admin = createAdminClient();
   const { data, error } = await admin.schema('chat').rpc('reserve_usage', {
-    p_user_id: input.userId,
+    p_user_id: input.user.id,
     p_daily_limit: subscription.dailyLimit,
     p_external_used: apiCount,
     p_conversation_id: input.conversationId,

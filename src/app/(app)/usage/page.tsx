@@ -29,7 +29,7 @@ export default async function UsagePage() {
   const totals = summarizeUsage(rows);
   const series = dailySeries(rows);
   const models = usageByModel(rows);
-  const quota = await getQuotaStatus(user.id, user.email);
+  const quota = await getQuotaStatus(user);
 
   const cards = [
     { label: 'Requests', value: formatNumber(totals.requests) },

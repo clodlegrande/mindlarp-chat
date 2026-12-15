@@ -43,7 +43,7 @@ export default async function IntegrationPage() {
     },
     {
       title: 'Subscription sync',
-      body: 'Your plan is read from the site billing record by verified email. The daily request limit follows the plan: Free 50, Pro 500, Plus 2500, Studio 10000. Buy or renew on the billing page.',
+      body: 'Your plan is read from the canonical MindLarp billing record by verified email. The daily request limit follows the plan: Free 50, Pro 500, Plus 2500, Studio 10000. Buy or renew on the billing page.',
       badge: 'active',
     },
     {

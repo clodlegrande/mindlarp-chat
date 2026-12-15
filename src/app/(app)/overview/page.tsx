@@ -15,7 +15,7 @@ const shortcuts = [
 
 export default async function OverviewPage() {
   const { user } = await requireUser();
-  const quota = await getQuotaStatus(user.id, user.email);
+  const quota = await getQuotaStatus(user);
 
   return (
     <div className="h-full overflow-y-auto">

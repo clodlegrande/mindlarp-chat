@@ -167,8 +167,7 @@ export async function POST(request: Request) {
   // Claim the quota slot before the stream opens: the row is written inside a
   // per-user advisory lock, so parallel requests cannot all pass a stale count.
   const quota = await reserveRequest({
-    userId: user.id,
-    email: user.email,
+    user,
     conversationId: conversation.id,
     provider: GATEWAY_PROVIDER,
     model: modelId,
