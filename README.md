@@ -31,13 +31,15 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   (512K context), matching [mindlarp.com/models](https://mindlarp.com/models).
   No per-user API keys.
 - **Subscriptions & payments** — the plan is read from the canonical MindLarp
-  billing record (shared Supabase, linked by verified email) and sets the daily
-  request limit: Free 50 · Pro 500 · Plus 2500 · Studio 10000. Checkout runs
+  billing record (shared Supabase, linked by verified email) and sets the
+  request limits: **Free — unlimited regular requests, 50 coding requests per
+  rolling week** · Pro 500/day · Plus 2500/day · Studio 10000/day. Checkout runs
   through **RollyPay** in this app (`/billing` + `/api/webhooks/rollypay`); a
   plan activates only after a verified payment callback. Each request
   atomically reserves a slot before the stream starts. Shown on the Usage page.
 - **Settings** — temperature / top-p / max tokens / global system prompt;
-  default model and mode; response language; theme; data export and deletion.
+  default model and mode; response language; theme; data export, data deletion
+  and full account deletion.
 - **Usage** — per-request token / latency statistics, shared with the console.
 - **Sync** — one account with the MindLarp site. Sign-in is
   **Google / GitHub / Discord** via Supabase OAuth (same client ids as
@@ -175,10 +177,12 @@ docs/SYNC.md           site / console integration guide
   `allow-same-origin`). Previews are served from this app's own origin with
   `Content-Security-Policy: sandbox allow-scripts`, so "Open in new tab" also
   gets an opaque origin instead of executing on the storage domain.
-- Daily request quotas are enforced server-side in `/api/chat`: a usage row is
+- Request quotas are enforced server-side in `/api/chat`: a usage row is
   reserved inside a per-user Postgres advisory lock before the stream opens, so
   parallel requests cannot overshoot the limit and an aborted or crashed stream
-  is still counted. An unreadable canonical account fails closed (503).
+  is still counted. Free regular requests are unlimited; coding mode / the
+  coding model on Free is capped per rolling week; paid plans keep daily
+  limits. An unreadable canonical account fails closed (503).
 - RollyPay webhooks are verified with HMAC-SHA256 (`X-Signature` over
   `timestamp.rawBody`, ±300 s window) and applied idempotently through
   `mindlarp.apply_rollypay_event()`; a plan activates only after a verified

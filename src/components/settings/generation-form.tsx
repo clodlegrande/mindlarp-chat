@@ -26,6 +26,7 @@ export function GenerationForm({ settings }: { settings: ChatSettings }) {
           {GATEWAY_MODELS.map((option) => (
             <option key={option.id} value={option.id}>
               {option.label}
+              {option.comingSoon ? ' — coming soon' : ''}
             </option>
           ))}
         </Select>

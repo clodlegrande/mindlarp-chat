@@ -197,12 +197,17 @@ export async function POST(request: Request) {
     if (quota.reason === 'unavailable') {
       return Response.json({ error: quota.message }, { status: 503 });
     }
+    const error =
+      quota.window === 'week'
+        ? `Weekly coding limit reached (${quota.limit} coding requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`
+        : `Daily limit reached (${quota.limit} requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`;
     return Response.json(
       {
-        error: `Daily limit reached (${quota.limit} requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`,
+        error,
         code: 'quota_exceeded',
         limit: quota.limit,
         used: quota.used,
+        window: quota.window,
         plan: quota.subscription.planName,
       },
       { status: 429 },

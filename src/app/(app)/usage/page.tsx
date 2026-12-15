@@ -48,7 +48,8 @@ export default async function UsagePage() {
           <p className="label mb-2">Statistics</p>
           <h1 className="font-display text-4xl">Usage</h1>
           <p className="mt-2 max-w-lg text-sm text-muted">
-            Requests, tokens and model activity across your chats, linked to your single MindLarp account.
+            Requests, tokens and model activity across your chats, linked to your single MindLarp
+            account.
           </p>
         </header>
 
@@ -60,16 +61,38 @@ export default async function UsagePage() {
               {quota.subscription.active ? ' · active' : ' · free'}
             </Badge>
           </div>
-          <p className="text-[0.8125rem] text-muted">
-            Today: <span className="font-medium text-ink">{quota.used}</span> / {quota.limit}{' '}
-            requests · {quota.remaining} remaining. Your subscription is shared across MindLarp services.
-          </p>
-          <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
-            <div
-              className="h-1.5 rounded-full bg-accent"
-              style={{ width: `${Math.min((quota.used / quota.limit) * 100, 100)}%` }}
-            />
-          </div>
+          {quota.limit === null ? (
+            <>
+              <p className="text-[0.8125rem] text-muted">
+                Today: <span className="font-medium text-ink">{quota.used}</span> requests · no
+                daily limit on Free. Coding:{' '}
+                <span className="font-medium text-ink">{quota.codingUsed}</span> /{' '}
+                {quota.codingLimit} this week. Your subscription is shared across MindLarp services.
+              </p>
+              <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
+                <div
+                  className="h-1.5 rounded-full bg-accent"
+                  style={{
+                    width: `${Math.min((quota.codingUsed / (quota.codingLimit || 1)) * 100, 100)}%`,
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="text-[0.8125rem] text-muted">
+                Today: <span className="font-medium text-ink">{quota.used}</span> / {quota.limit}{' '}
+                requests · {quota.remaining} remaining. Your subscription is shared across MindLarp
+                services.
+              </p>
+              <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
+                <div
+                  className="h-1.5 rounded-full bg-accent"
+                  style={{ width: `${Math.min((quota.used / quota.limit) * 100, 100)}%` }}
+                />
+              </div>
+            </>
+          )}
         </section>
 
         {rows.length === 0 ? (

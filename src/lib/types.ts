@@ -13,6 +13,7 @@ export interface CatalogModel {
   id: string;
   label: string;
   contextWindow?: number;
+  comingSoon?: boolean;
 }
 
 export interface ChatSettings {

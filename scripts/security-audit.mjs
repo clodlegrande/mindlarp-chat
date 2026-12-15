@@ -4,7 +4,7 @@
  *   npm run db:start && npm run db:reset
  *   npm run mock:provider
  *   env -u NEXT_PUBLIC_SUPABASE_ANON_KEY -u SUPABASE_SERVICE_ROLE_KEY \
- *     INFERENCE_DAILY_REQUEST_LIMIT_FREE=10 \
+ *     INFERENCE_WEEKLY_CODING_LIMIT_FREE=10 \
  *     ROLLYPAY_SIGNING_SECRET=local-test-signing-secret npm run dev
  *   node scripts/security-audit.mjs
  *
@@ -32,7 +32,7 @@ const ANON_KEY = envOr(
 );
 const SERVICE_KEY = envOr('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz');
 const WEBHOOK_SECRET = process.env.ROLLYPAY_SIGNING_SECRET ?? 'local-test-signing-secret';
-const FREE_LIMIT = Number(process.env.INFERENCE_DAILY_REQUEST_LIMIT_FREE || 50);
+const CODING_WEEKLY_LIMIT = Number(process.env.INFERENCE_WEEKLY_CODING_LIMIT_FREE || 50);
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -957,9 +957,9 @@ await check('E1 aborted stream still consumes quota', async () => {
   );
 });
 
-await check('E2 parallel quota race cannot overshoot', async () => {
+await check('E2 regular Free requests are unlimited under parallel load', async () => {
   const conversation = await createConversation(racer);
-  const attempts = FREE_LIMIT + 5;
+  const attempts = 15;
   const responses = await Promise.all(
     Array.from({ length: attempts }, (_, index) =>
       sendChat(racer, conversation.id, userMessage(`race ${index}`)).then(async (response) => {
@@ -969,16 +969,41 @@ await check('E2 parallel quota race cannot overshoot', async () => {
     ),
   );
   const okCount = responses.filter((status) => status === 200).length;
-  const limitedCount = responses.filter((status) => status === 429).length;
+  expect(
+    okCount === attempts,
+    'E2 all regular Free requests allowed (no daily cap)',
+    `ok=${okCount}/${attempts}`,
+  );
+});
+
+await check('E2b coding Free requests capped per rolling week', async () => {
+  const coder = await signUp(`coder-${randomUUID().slice(0, 8)}@mindlarp.local`);
+  const conversation = await createConversation(coder, { mode: 'coding' });
+  const attempts = CODING_WEEKLY_LIMIT + 5;
+  const responses = await Promise.all(
+    Array.from({ length: attempts }, (_, index) =>
+      sendChat(coder, conversation.id, userMessage(`coding race ${index}`)).then(
+        async (response) => {
+          const body = await response.text().catch(() => '');
+          return { status: response.status, body };
+        },
+      ),
+    ),
+  );
+  const okCount = responses.filter((entry) => entry.status === 200).length;
+  const limited = responses.filter((entry) => entry.status === 429);
   const { count } = await admin
     .schema('chat')
     .from('usage_events')
     .select('id', { count: 'exact', head: true })
-    .eq('user_id', racer.userId);
+    .eq('user_id', coder.userId);
   expect(
-    okCount === FREE_LIMIT && limitedCount === attempts - FREE_LIMIT && count === FREE_LIMIT,
-    'E2 exactly FREE_LIMIT requests reserved under parallel load',
-    `ok=${okCount} limited=${limitedCount} rows=${count} limit=${FREE_LIMIT}`,
+    okCount === CODING_WEEKLY_LIMIT &&
+      limited.length === attempts - CODING_WEEKLY_LIMIT &&
+      limited.every((entry) => entry.body.includes('"window":"week"')) &&
+      count === CODING_WEEKLY_LIMIT,
+    'E2b exactly CODING_WEEKLY_LIMIT coding requests reserved, rest 429 window:week',
+    `ok=${okCount} limited=${limited.length} rows=${count} limit=${CODING_WEEKLY_LIMIT}`,
   );
 });
 
@@ -1054,6 +1079,49 @@ await check('E6 security headers present', async () => {
       referrer === 'strict-origin-when-cross-origin',
     'E6 nosniff / X-Frame-Options / Referrer-Policy set',
     `nosniff=${nosniff} frame=${frame} referrer=${referrer}`,
+  );
+});
+
+await check('E7 account deletion cascades chat data, keeps canonical account', async () => {
+  const doomed = await signUp(`doomed-${randomUUID().slice(0, 8)}@mindlarp.local`);
+  const conversation = await createConversation(doomed);
+  const response = await sendChat(doomed, conversation.id, userMessage('before deletion'));
+  await response.text().catch(() => {});
+  const { error } = await admin.auth.admin.deleteUser(doomed.userId);
+  if (error) throw new Error(`admin deleteUser: ${error.message}`);
+  const conv = await admin
+    .schema('chat')
+    .from('conversations')
+    .select('id')
+    .eq('id', conversation.id);
+  const msgs = await admin
+    .schema('chat')
+    .from('messages')
+    .select('id')
+    .eq('conversation_id', conversation.id);
+  const usage = await admin
+    .schema('chat')
+    .from('usage_events')
+    .select('id')
+    .eq('user_id', doomed.userId);
+  const link = await admin
+    .from('sso_identity_links')
+    .select('auth_user_id')
+    .eq('auth_user_id', doomed.userId);
+  const canonical = await admin
+    .schema('mindlarp')
+    .from('users')
+    .select('id')
+    .eq('id', doomed.canonicalId);
+  const rows = (result) => result.data ?? [];
+  expect(
+    rows(conv).length === 0 &&
+      rows(msgs).length === 0 &&
+      rows(usage).length === 0 &&
+      rows(link).length === 0 &&
+      rows(canonical).length === 1,
+    'E7 auth deletion cascades chat rows + link; canonical billing account kept',
+    `conv=${rows(conv).length} msgs=${rows(msgs).length} usage=${rows(usage).length} link=${rows(link).length} canonical=${rows(canonical).length}`,
   );
 });
 

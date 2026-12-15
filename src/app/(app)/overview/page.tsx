@@ -55,9 +55,14 @@ export default async function OverviewPage() {
           <div className="rounded-lg border border-line bg-raised p-4">
             <p className="label mb-2">Requests today</p>
             <p className="font-display text-2xl tabular-nums">
-              {formatNumber(quota.used)} / {formatNumber(quota.limit)}
+              {formatNumber(quota.used)}
+              {quota.limit !== null ? ` / ${formatNumber(quota.limit)}` : ''}
             </p>
-            <p className="mt-1 text-xs text-muted">{formatNumber(quota.remaining)} remaining</p>
+            <p className="mt-1 text-xs text-muted">
+              {quota.limit !== null
+                ? `${formatNumber(quota.remaining ?? 0)} remaining`
+                : `No daily limit · coding ${quota.codingUsed}/${quota.codingLimit} per week`}
+            </p>
           </div>
         </section>
         <div className="grid gap-3 sm:grid-cols-2">

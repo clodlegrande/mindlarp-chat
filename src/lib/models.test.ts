@@ -12,8 +12,8 @@ import {
 describe('model catalog', () => {
   it('mirrors the public mindlarp.com catalog', () => {
     expect(GATEWAY_MODELS).toEqual([
-      { id: 'larp-1', label: 'Larp 1', contextWindow: 256_000 },
-      { id: 'larp-1-coder', label: 'Larp 1 Coder', contextWindow: 512_000 },
+      { id: 'larp-1', label: 'Larp 1', contextWindow: 256_000, comingSoon: true },
+      { id: 'larp-1-coder', label: 'Larp 1 Coder', contextWindow: 512_000, comingSoon: true },
     ]);
     expect(GATEWAY_MODELS.map((model) => model.id)).toEqual([DEFAULT_MODEL, CODE_MODEL]);
   });

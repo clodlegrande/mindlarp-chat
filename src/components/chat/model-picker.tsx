@@ -49,7 +49,14 @@ export function ModelPicker({
                   selected && 'bg-accent-soft',
                 )}
               >
-                <span className="truncate">{model.label}</span>
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate">{model.label}</span>
+                  {model.comingSoon && (
+                    <span className="shrink-0 rounded-full border border-line px-1.5 py-px text-[10px] text-muted">
+                      Coming soon
+                    </span>
+                  )}
+                </span>
                 {selected && <Check size={13} className="shrink-0 text-accent" />}
               </button>
             );

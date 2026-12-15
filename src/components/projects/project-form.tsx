@@ -168,6 +168,7 @@ export function ProjectForm({
               {GATEWAY_MODELS.map((option) => (
                 <option key={option.id} value={option.id}>
                   {option.label}
+                  {option.comingSoon ? ' — coming soon' : ''}
                 </option>
               ))}
             </Select>

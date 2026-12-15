@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
+import { createAdminClient } from '@/lib/supabase/admin';
 import type { ChatSettings } from '@/lib/types';
 
 type SettingsPatch = Partial<
@@ -130,19 +131,23 @@ async function collectStoragePaths(
   return paths;
 }
 
+async function removeUserStorage(supabase: UserClient, userId: string): Promise<void> {
+  for (const bucket of STORAGE_BUCKETS) {
+    const paths = await collectStoragePaths(supabase.storage, bucket, userId);
+    for (let index = 0; index < paths.length; index += STORAGE_PAGE) {
+      const batch = paths.slice(index, index + STORAGE_PAGE);
+      const { error } = await supabase.storage.from(bucket).remove(batch);
+      if (error) throw new Error(error.message);
+    }
+  }
+}
+
 /** Delete all chat data for the signed-in user (account itself is kept). */
 export async function deleteAllChatData(): Promise<ActionResult> {
   try {
     const { supabase, user } = await requireUser();
 
-    for (const bucket of STORAGE_BUCKETS) {
-      const paths = await collectStoragePaths(supabase.storage, bucket, user.id);
-      for (let index = 0; index < paths.length; index += STORAGE_PAGE) {
-        const batch = paths.slice(index, index + STORAGE_PAGE);
-        const { error } = await supabase.storage.from(bucket).remove(batch);
-        if (error) throw new Error(error.message);
-      }
-    }
+    await removeUserStorage(supabase, user.id);
 
     // usage_events are billing records: RLS has no owner-delete policy on
     // purpose, so "delete all data" cannot be used to reset the daily quota.
@@ -159,6 +164,31 @@ export async function deleteAllChatData(): Promise<ActionResult> {
       const { error } = await supabase.schema('chat').from(table).delete().eq('user_id', user.id);
       if (error) throw new Error(error.message);
     }
+
+    revalidatePath('/', 'layout');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/**
+ * Permanently delete the signed-in account: storage objects first, then the
+ * auth user — chat tables and the identity link cascade from auth.users. The
+ * canonical MindLarp account (billing/subscription on mindlarp.com) is shared
+ * across products and stays intact.
+ */
+export async function deleteAccount(): Promise<ActionResult> {
+  try {
+    const { supabase, user } = await requireUser();
+
+    await removeUserStorage(supabase, user.id);
+
+    const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
+    if (error) throw new Error(error.message);
+
+    // The user is gone server-side; clear the local session cookies too.
+    await supabase.auth.signOut().catch(() => {});
 
     revalidatePath('/', 'layout');
     return { ok: true };

@@ -46,7 +46,9 @@ Server-only:
 - `ROLLYPAY_SIGNING_SECRET` — RollyPay webhook HMAC secret
 - `ROLLYPAY_TEST_MODE` — optional; `"true"` creates sandbox payments outside
   production (ignored when `VERCEL_ENV=production`)
-- `INFERENCE_DAILY_REQUEST_LIMIT_FREE/PRO/PLUS/STUDIO` — optional overrides
+- `INFERENCE_DAILY_REQUEST_LIMIT_PRO/PLUS/STUDIO` — optional paid-plan overrides
+- `INFERENCE_WEEKLY_CODING_LIMIT_FREE` — optional; Free-plan coding cap per
+  rolling week (default 50; regular Free requests are unlimited)
 
 There are **no OAuth client secrets in this app**. Google / GitHub / Discord run
 through Supabase OAuth, so the provider credentials live in the Supabase

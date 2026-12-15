@@ -52,8 +52,9 @@ The `mindlarp` schema itself — `users`, `usage_events`, `payment_orders`,
 `20261212000000_rollypay_event_fixes.sql`); apply those to the shared project
 too. The site's former `/api/chat-console` bridge and webhook route are gone.
 
-Daily limits: Free 50 · Pro 500 · Plus 2500 · Studio 10000, overridable with
-`INFERENCE_DAILY_REQUEST_LIMIT_*`.
+Limits: Free — unlimited regular requests, 50 coding requests per rolling week
+(`INFERENCE_WEEKLY_CODING_LIMIT_FREE`) · Pro 500/day · Plus 2500/day ·
+Studio 10000/day, overridable with `INFERENCE_DAILY_REQUEST_LIMIT_PRO/PLUS/STUDIO`.
 
 `/api/chat` reserves a usage row through `chat.reserve_usage()` before the model
 stream starts. The reservation runs inside a per-user advisory lock, so parallel

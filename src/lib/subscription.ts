@@ -2,11 +2,8 @@ import 'server-only';
 
 import type { User } from '@supabase/supabase-js';
 
-import {
-  countApiUsageToday,
-  resolveCanonicalAccount,
-  type BillingRecord,
-} from '@/lib/account';
+import { countApiUsageToday, resolveCanonicalAccount, type BillingRecord } from '@/lib/account';
+import { CODE_MODEL } from '@/lib/models';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ChatMode } from '@/lib/types';
 
@@ -24,8 +21,12 @@ const PLANS: Record<string, PlanDef> = {
 
 const FREE_PLAN_NAME = 'Free';
 
-function freeDailyLimit(): number {
-  return Number(process.env.INFERENCE_DAILY_REQUEST_LIMIT_FREE || 50);
+/**
+ * Free plan: regular models are unlimited; the coding model / coding mode is
+ * capped per rolling week. Paid plans keep their daily request limits.
+ */
+function freeCodingWeeklyLimit(): number {
+  return Number(process.env.INFERENCE_WEEKLY_CODING_LIMIT_FREE || 50);
 }
 
 function planDailyLimit(plan: PlanDef): number {
@@ -36,7 +37,10 @@ export interface Subscription {
   active: boolean;
   planId: string | null;
   planName: string;
-  dailyLimit: number;
+  /** null = no daily limit (Free plan). */
+  dailyLimit: number | null;
+  /** null = no weekly coding cap (paid plans). */
+  codingWeeklyLimit: number | null;
   currentPeriodEnd: string | null;
 }
 
@@ -51,7 +55,8 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
     active: false,
     planId: null,
     planName: FREE_PLAN_NAME,
-    dailyLimit: freeDailyLimit(),
+    dailyLimit: null,
+    codingWeeklyLimit: freeCodingWeeklyLimit(),
     currentPeriodEnd: null,
   };
   if (!user?.email) return free;
@@ -66,7 +71,8 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
       active: true,
       planId,
       planName: plan?.name ?? 'Subscription',
-      dailyLimit: plan ? planDailyLimit(plan) : freeDailyLimit(),
+      dailyLimit: plan ? planDailyLimit(plan) : null,
+      codingWeeklyLimit: plan ? null : freeCodingWeeklyLimit(),
       currentPeriodEnd: billing.currentPeriodEnd ?? null,
     };
   } catch {
@@ -97,33 +103,60 @@ async function countApiRequestsToday(user: User): Promise<number> {
 export async function countRequestsToday(user: User): Promise<number> {
   const admin = createAdminClient();
   const [chatUsage, apiCount] = await Promise.all([
-    admin.schema('chat').from('usage_events').select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id).gte('created_at', startOfUtcDay()),
+    admin
+      .schema('chat')
+      .from('usage_events')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .gte('created_at', startOfUtcDay()),
     countApiRequestsToday(user).catch(() => 0),
   ]);
   if (chatUsage.error) throw new Error(chatUsage.error.message);
   return (chatUsage.count ?? 0) + apiCount;
 }
 
+/** Coding requests (coding mode or the coding model) in the rolling week. */
+export async function countCodingRequestsThisWeek(user: User): Promise<number> {
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const { count, error } = await createAdminClient()
+    .schema('chat')
+    .from('usage_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id)
+    .or(`mode.eq.coding,model.eq.${CODE_MODEL}`)
+    .gte('created_at', weekAgo);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export interface QuotaStatus {
   allowed: boolean;
   used: number;
-  limit: number;
-  remaining: number;
+  /** null = unlimited regular requests (Free plan). */
+  limit: number | null;
+  remaining: number | null;
+  codingUsed: number;
+  codingLimit: number | null;
+  codingRemaining: number | null;
   subscription: Subscription;
 }
 
 export async function getQuotaStatus(user: User): Promise<QuotaStatus> {
-  const [subscription, used] = await Promise.all([
+  const [subscription, used, codingUsed] = await Promise.all([
     loadSubscription(user),
     countRequestsToday(user),
+    countCodingRequestsThisWeek(user).catch(() => 0),
   ]);
   const limit = subscription.dailyLimit;
+  const codingLimit = subscription.codingWeeklyLimit;
   return {
-    allowed: used < limit,
+    allowed: (limit === null || used < limit) && (codingLimit === null || codingUsed < codingLimit),
     used,
     limit,
-    remaining: Math.max(0, limit - used),
+    remaining: limit === null ? null : Math.max(0, limit - used),
+    codingUsed,
+    codingLimit,
+    codingRemaining: codingLimit === null ? null : Math.max(0, codingLimit - codingUsed),
     subscription,
   };
 }
@@ -138,8 +171,15 @@ export interface ReserveRequestInput {
 }
 
 export type ReserveRequestResult =
-  | { ok: true; usageId: number; used: number; limit: number; subscription: Subscription }
-  | { ok: false; reason: 'quota_exceeded'; used: number; limit: number; subscription: Subscription }
+  | { ok: true; usageId: number; used: number; limit: number | null; subscription: Subscription }
+  | {
+      ok: false;
+      reason: 'quota_exceeded';
+      used: number;
+      limit: number;
+      window: 'day' | 'week';
+      subscription: Subscription;
+    }
   | { ok: false; reason: 'unavailable'; message: string };
 
 /**
@@ -162,6 +202,11 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
     };
   }
 
+  // The weekly coding cap applies to coding mode and to the coding model in
+  // any mode; regular requests on the Free plan are unlimited.
+  const isCoding = input.mode === 'coding' || input.model === CODE_MODEL;
+  const codingWeeklyLimit = isCoding ? subscription.codingWeeklyLimit : null;
+
   const admin = createAdminClient();
   const { data, error } = await admin.schema('chat').rpc('reserve_usage', {
     p_user_id: input.user.id,
@@ -173,17 +218,24 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
     p_mode: input.mode,
     p_agent_mode: input.mode !== 'chat',
     p_skills: input.skills,
+    p_coding_weekly_limit: codingWeeklyLimit,
   });
 
   if (error) return { ok: false, reason: 'unavailable', message: error.message };
 
-  const result = data as { id: number | null; used: number } | null;
+  const result = data as {
+    id: number | null;
+    used: number;
+    limit: number | null;
+    window: 'day' | 'week';
+  } | null;
   if (!result || result.id === null) {
     return {
       ok: false,
       reason: 'quota_exceeded',
-      used: result?.used ?? subscription.dailyLimit,
-      limit: subscription.dailyLimit,
+      used: result?.used ?? 0,
+      limit: result?.limit ?? subscription.codingWeeklyLimit ?? subscription.dailyLimit ?? 0,
+      window: result?.window ?? 'day',
       subscription,
     };
   }

@@ -17,7 +17,9 @@ function AuthError() {
       ? (searchParams.get('message') ?? 'The OAuth sign-in failed.')
       : error === 'auth'
         ? 'The confirmation link is invalid or expired. Please try again.'
-        : '';
+        : error === 'deleted'
+          ? 'Your account and all chat data were permanently deleted.'
+          : '';
 
   if (!message) return null;
   return (
