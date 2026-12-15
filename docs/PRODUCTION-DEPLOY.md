@@ -90,18 +90,15 @@ The latest, `20261212000000_chat_hardening.sql`, remaps stored model ids to
 
 The canonical `mindlarp` schema (accounts, `payment_orders`,
 `apply_rollypay_event()`) is created by **mindlarp-site's** migrations. As of
-2026-12-15 the complete, fixed set lives on the site's local branch
-**`fix/rollypay-event-bugs`** (commit `0e23971`, based on
-`origin/feat/rollypay-billing`, not yet pushed): the original
-`20261205000000_rollypay_billing.sql` plus the recreated
-`20261204000000_billing_prerequisites.sql` and
+2026-12-15 the complete, fixed set is on the site's **`main`** (commit
+`8dcc849`): `20261204000000_billing_prerequisites.sql`,
+`20261205000000_rollypay_billing.sql` and
 `20261212000000_rollypay_event_fixes.sql`. The fixes address two bugs proven by
 `scripts/security-audit.mjs` (checks B12/B13): a test-mode `paid` event used to
 permanently block a later real `paid` for the same order, and the
 `currentPeriodEnd` regex (`'^\\d{4}'`) never matched ISO dates so renewals did
-not stack onto the remaining period. Push/merge that branch in mindlarp-site
-and apply its `supabase/migrations/` to the shared project before deploying
-payments.
+not stack onto the remaining period. Apply mindlarp-site's
+`supabase/migrations/` to the shared project before deploying payments.
 
 The shared project's API must expose the `mindlarp` schema (Supabase →
 Settings → API → Exposed schemas, or the site's `config.toml`
