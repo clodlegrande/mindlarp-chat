@@ -29,6 +29,8 @@ export interface ChatSettings {
   mode: ChatMode;
   enabled_skills: string[];
   send_on_enter: boolean;
+  /** Service-account flag; writable only through the service-role key. */
+  role: 'user' | 'admin';
   created_at: string;
   updated_at: string;
 }

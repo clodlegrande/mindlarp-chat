@@ -90,6 +90,20 @@ The latest, `20261212000000_chat_hardening.sql`, remaps stored model ids to
 `public.sso_identity_links`, and removes blanket default privileges on future
 `chat` tables. **Never run `seed.sql` against production.**
 
+### Service accounts
+
+After the migrations are applied, promote the owner account to a service
+account (admin) with the cloud environment loaded:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key> \
+node scripts/make-admin.mjs you@example.com
+```
+
+Admins then manage users and subscriptions at `https://chat.mindlarp.com/admin`.
+The role is trigger-guarded: only the service-role key can assign it.
+
 The canonical `mindlarp` schema (accounts, `payment_orders`,
 `apply_rollypay_event()`) is created by **mindlarp-site's** migrations. As of
 2026-12-15 the complete, fixed set is on the site's **`main`** (commit

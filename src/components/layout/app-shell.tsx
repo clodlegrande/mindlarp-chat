@@ -10,6 +10,7 @@ import {
   Moon,
   PanelLeftOpen,
   Settings,
+  ShieldCheck,
   Sun,
   Wand2,
   X,
@@ -49,19 +50,23 @@ export function AppShell({
   userName,
   conversations,
   projects,
+  isAdmin = false,
   children,
 }: {
   userEmail: string;
   userName: string;
   conversations: Conversation[];
   projects: Project[];
+  isAdmin?: boolean;
   children: React.ReactNode;
 }) {
+  const nav = isAdmin ? [...NAV, { href: '/admin', label: 'Admin', icon: ShieldCheck }] : NAV;
   const rawPathname = usePathname();
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
-  const pathname = basePath && (rawPathname === basePath || rawPathname.startsWith(`${basePath}/`))
-    ? rawPathname.slice(basePath.length) || '/'
-    : rawPathname;
+  const pathname =
+    basePath && (rawPathname === basePath || rawPathname.startsWith(`${basePath}/`))
+      ? rawPathname.slice(basePath.length) || '/'
+      : rawPathname;
   const { resolved, setTheme } = useTheme();
   const mounted = useMounted();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -89,8 +94,11 @@ export function AppShell({
           M
         </Link>
         <div className="flex flex-col gap-1">
-          {NAV.map((item) => {
-            const active = item.href === '/' ? (pathname === '/' || /^\/[0-9a-f-]{36}$/i.test(pathname)) : pathname.startsWith(item.href);
+          {nav.map((item) => {
+            const active =
+              item.href === '/'
+                ? pathname === '/' || /^\/[0-9a-f-]{36}$/i.test(pathname)
+                : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
@@ -250,16 +258,18 @@ export function AppShell({
                 onNavigate={() => setDrawerOpen(false)}
               />
               <div className="border-t border-line p-3">
-                {NAV.filter((item) => item.href !== '/').map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setDrawerOpen(false)}
-                    className="flex items-center gap-2 rounded-md px-2 py-2 text-sm text-ink hover:bg-raised"
-                  >
-                    <item.icon size={15} /> {item.label}
-                  </Link>
-                ))}
+                {nav
+                  .filter((item) => item.href !== '/')
+                  .map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setDrawerOpen(false)}
+                      className="flex items-center gap-2 rounded-md px-2 py-2 text-sm text-ink hover:bg-raised"
+                    >
+                      <item.icon size={15} /> {item.label}
+                    </Link>
+                  ))}
                 <div className="my-2 border-t border-line pt-2">
                   <a
                     href="https://mindlarp.com/legal/ru/offer"
@@ -284,7 +294,10 @@ export function AppShell({
                     Поддержка · {SUPPORT_EMAIL}
                   </a>
                 </div>
-                <form action={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/sign-out`} method="post">
+                <form
+                  action={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/sign-out`}
+                  method="post"
+                >
                   <button
                     type="submit"
                     className="mt-1 w-full cursor-pointer rounded-md px-2 py-2 text-left text-sm text-danger hover:bg-raised"

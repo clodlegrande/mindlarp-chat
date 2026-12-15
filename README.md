@@ -40,6 +40,10 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
 - **Settings** — temperature / top-p / max tokens / global system prompt;
   default model and mode; response language; theme; data export, data deletion
   and full account deletion.
+- **Service accounts** — admins manage users and subscriptions at `/admin`
+  without opening Supabase: plans (Free/Pro/Plus/Studio, paid-through date),
+  password resets, bans and account deletion. Promote an account with
+  `node scripts/make-admin.mjs <email>` (`--off` to demote).
 - **Usage** — per-request token / latency statistics, shared with the console.
 - **Sync** — one account with the MindLarp site. Sign-in is
   **Google / GitHub / Discord** via Supabase OAuth (same client ids as
@@ -100,19 +104,20 @@ sandbox.
 
 ## Scripts
 
-| Script                            | Purpose                                 |
-| --------------------------------- | --------------------------------------- |
-| `npm run dev`                     | Next.js dev server                      |
-| `npm run build`                   | Production build                        |
-| `npm run lint`                    | ESLint (next/core-web-vitals + TS)      |
-| `npm run typecheck`               | `tsc --noEmit`                          |
-| `npm test`                        | Vitest unit tests                       |
-| `npm run format`                  | Prettier                                |
-| `npm run db:start/stop`           | Local Supabase stack                    |
-| `npm run db:reset`                | Recreate local DB + migrations + seed   |
-| `npm run setup:local`             | `db:start` + `db:reset`                 |
-| `npm run mock:provider`           | Local mock OpenAI-compatible API        |
-| `node scripts/security-audit.mjs` | Educational attack harness (local only) |
+| Script                                | Purpose                                    |
+| ------------------------------------- | ------------------------------------------ |
+| `npm run dev`                         | Next.js dev server                         |
+| `npm run build`                       | Production build                           |
+| `npm run lint`                        | ESLint (next/core-web-vitals + TS)         |
+| `npm run typecheck`                   | `tsc --noEmit`                             |
+| `npm test`                            | Vitest unit tests                          |
+| `npm run format`                      | Prettier                                   |
+| `npm run db:start/stop`               | Local Supabase stack                       |
+| `npm run db:reset`                    | Recreate local DB + migrations + seed      |
+| `npm run setup:local`                 | `db:start` + `db:reset`                    |
+| `npm run mock:provider`               | Local mock OpenAI-compatible API           |
+| `node scripts/security-audit.mjs`     | Educational attack harness (local only)    |
+| `node scripts/make-admin.mjs <email>` | Promote/demote a service account (`--off`) |
 
 ## Deploy (Vercel)
 
@@ -199,3 +204,7 @@ docs/SYNC.md           site / console integration guide
 - `scripts/security-audit.mjs` replays an educational attack (auth bypass,
   webhook forgery, IDOR, quota races, XSS, open redirects) against the local
   stack; run it after security-relevant changes.
+- The admin role lives in `chat.settings.role` and is guarded by a trigger:
+  only the service-role key can assign it (a column-level revoke alone is
+  ineffective against table-level UPDATE). `/admin` and every management
+  action re-check the role server-side; admins cannot ban/delete themselves.

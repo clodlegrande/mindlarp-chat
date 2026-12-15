@@ -25,6 +25,7 @@ export const DEFAULT_SETTINGS: Omit<ChatSettings, 'user_id' | 'created_at' | 'up
   mode: 'chat',
   enabled_skills: [],
   send_on_enter: true,
+  role: 'user',
 };
 
 export async function loadSettings(userId: string): Promise<ChatSettings> {

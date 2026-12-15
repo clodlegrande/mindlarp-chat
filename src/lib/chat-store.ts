@@ -65,6 +65,56 @@ export async function createConversationRow(
   return data.id;
 }
 
+const STORAGE_PAGE = 1000;
+const STORAGE_BUCKETS = ['chat-attachments', 'chat-artifacts', 'chat-project-files'];
+
+/**
+ * Walk a user's storage folder recursively. `list` caps at 1000 entries per
+ * call and reports folders with a null id, so both pagination and nesting have
+ * to be handled or large accounts leave orphaned objects behind.
+ */
+async function collectStoragePaths(
+  storage: ServerClient['storage'],
+  bucket: string,
+  prefix: string,
+): Promise<string[]> {
+  const paths: string[] = [];
+  for (let offset = 0; ; offset += STORAGE_PAGE) {
+    const { data, error } = await storage.from(bucket).list(prefix, {
+      limit: STORAGE_PAGE,
+      offset,
+      sortBy: { column: 'name', order: 'asc' },
+    });
+    if (error) throw new Error(error.message);
+    const entries = data ?? [];
+    for (const entry of entries) {
+      const path = `${prefix}/${entry.name}`;
+      if (entry.id === null) {
+        paths.push(...(await collectStoragePaths(storage, bucket, path)));
+      } else {
+        paths.push(path);
+      }
+    }
+    if (entries.length < STORAGE_PAGE) break;
+  }
+  return paths;
+}
+
+/** Remove every storage object under the user's folder in all chat buckets. */
+export async function removeUserStorage(
+  supabase: { storage: ServerClient['storage'] },
+  userId: string,
+): Promise<void> {
+  for (const bucket of STORAGE_BUCKETS) {
+    const paths = await collectStoragePaths(supabase.storage, bucket, userId);
+    for (let index = 0; index < paths.length; index += STORAGE_PAGE) {
+      const batch = paths.slice(index, index + STORAGE_PAGE);
+      const { error } = await supabase.storage.from(bucket).remove(batch);
+      if (error) throw new Error(error.message);
+    }
+  }
+}
+
 export async function loadConversation(id: string): Promise<Conversation | null> {
   const supabase = await createClient();
   const { data } = await supabase

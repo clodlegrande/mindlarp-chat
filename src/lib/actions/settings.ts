@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache';
 
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
+import { removeUserStorage } from '@/lib/chat-store';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ChatSettings } from '@/lib/types';
 
@@ -91,54 +92,6 @@ export async function exportAccountData(): Promise<ActionResult<string>> {
     return { ok: true, data: JSON.stringify(payload, null, 2) };
   } catch (error) {
     return failure(error);
-  }
-}
-
-type UserClient = Awaited<ReturnType<typeof requireUser>>['supabase'];
-
-const STORAGE_PAGE = 1000;
-const STORAGE_BUCKETS = ['chat-attachments', 'chat-artifacts', 'chat-project-files'];
-
-/**
- * Walk a user's storage folder recursively. `list` caps at 1000 entries per
- * call and reports folders with a null id, so both pagination and nesting have
- * to be handled or large accounts leave orphaned objects behind.
- */
-async function collectStoragePaths(
-  storage: UserClient['storage'],
-  bucket: string,
-  prefix: string,
-): Promise<string[]> {
-  const paths: string[] = [];
-  for (let offset = 0; ; offset += STORAGE_PAGE) {
-    const { data, error } = await storage.from(bucket).list(prefix, {
-      limit: STORAGE_PAGE,
-      offset,
-      sortBy: { column: 'name', order: 'asc' },
-    });
-    if (error) throw new Error(error.message);
-    const entries = data ?? [];
-    for (const entry of entries) {
-      const path = `${prefix}/${entry.name}`;
-      if (entry.id === null) {
-        paths.push(...(await collectStoragePaths(storage, bucket, path)));
-      } else {
-        paths.push(path);
-      }
-    }
-    if (entries.length < STORAGE_PAGE) break;
-  }
-  return paths;
-}
-
-async function removeUserStorage(supabase: UserClient, userId: string): Promise<void> {
-  for (const bucket of STORAGE_BUCKETS) {
-    const paths = await collectStoragePaths(supabase.storage, bucket, userId);
-    for (let index = 0; index < paths.length; index += STORAGE_PAGE) {
-      const batch = paths.slice(index, index + STORAGE_PAGE);
-      const { error } = await supabase.storage.from(bucket).remove(batch);
-      if (error) throw new Error(error.message);
-    }
   }
 }
 

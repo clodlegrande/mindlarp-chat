@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
 
-  const [conversationsResult, projectsResult] = await Promise.all([
+  const [conversationsResult, projectsResult, settingsResult] = await Promise.all([
     supabase
       .schema('chat')
       .from('conversations')
@@ -26,6 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       .select('id, name, icon, color, archived')
       .eq('archived', false)
       .order('updated_at', { ascending: false }),
+    supabase.schema('chat').from('settings').select('role').eq('user_id', user.id).maybeSingle(),
   ]);
 
   return (
@@ -34,6 +35,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       userName={(user.user_metadata?.full_name as string) ?? ''}
       conversations={(conversationsResult.data ?? []) as Conversation[]}
       projects={(projectsResult.data ?? []) as Project[]}
+      isAdmin={settingsResult.data?.role === 'admin'}
     >
       {children}
     </AppShell>

@@ -300,7 +300,7 @@ await check('A2 unauth artifact download/preview', async () => {
 });
 
 await check('A3 unauth app pages redirect to sign-in', async () => {
-  for (const path of ['/', '/billing', '/settings', `/${victimConversation.id}`]) {
+  for (const path of ['/', '/billing', '/settings', '/admin', `/${victimConversation.id}`]) {
     const response = await appFetch(null, path);
     const location = response.headers.get('location') ?? '';
     if (![302, 303, 307, 308].includes(response.status) || !location.includes('/sign-in')) {
@@ -798,6 +798,34 @@ await check('C9 crafted storagePath cannot sign victim objects (IDOR probe)', as
   } else {
     expect(true, 'C9 no signed URL for victim object leaked into attacker page');
   }
+});
+
+await check('C10 admin panel is locked to service accounts', async () => {
+  const page = await appFetch(attacker, '/admin');
+  const promote = await rest(attacker, `settings?user_id=eq.${attacker.userId}`, {
+    method: 'PATCH',
+    body: { role: 'admin' },
+  });
+  const { json: after } = await rest(
+    attacker,
+    `settings?user_id=eq.${attacker.userId}&select=role`,
+  );
+  expect(
+    page.status === 404 && promote.status >= 400 && after[0]?.role !== 'admin',
+    'C10 /admin → 404 for regular users; role column not self-writable',
+    `page=${page.status} promote=${promote.status} role=${after[0]?.role}`,
+  );
+});
+
+await check('C11 service account sees the admin panel', async () => {
+  const page = await appFetch(victim, '/admin');
+  const html = await page.text();
+  expect(
+    page.status === 200 &&
+      (html.includes('Users &amp; subscriptions') || html.includes('Users & subscriptions')),
+    'C11 admin /admin renders the management table',
+    `status=${page.status}`,
+  );
 });
 
 // --- D. injection / XSS / redirects ------------------------------------------
