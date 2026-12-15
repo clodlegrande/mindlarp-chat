@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import type { ChatUIMessage, Conversation, MessageRow, MessageStatus } from '@/lib/types';
+import { safeStorageContentType } from '@/lib/utils';
 
 const SIGNED_URL_TTL = 3600;
 const ATTACHMENT_BUCKET = 'chat-attachments';
@@ -152,7 +153,7 @@ export async function persistUserMessage(
 
       const { error } = await admin.storage
         .from(ATTACHMENT_BUCKET)
-        .upload(storagePath, bytes, { contentType: part.mediaType });
+        .upload(storagePath, bytes, { contentType: safeStorageContentType(part.mediaType) });
       if (error) throw new Error(`Attachment upload failed: ${error.message}`);
 
       const { data: signed } = await admin.storage

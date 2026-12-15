@@ -6,6 +6,7 @@ import { revalidatePath } from 'next/cache';
 import { failure, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
 import type { ChatMode } from '@/lib/types';
+import { safeStorageContentType } from '@/lib/utils';
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const MAX_EXTRACTED_CHARS = 200_000;
@@ -123,7 +124,7 @@ export async function uploadProjectFile(
 
     const { error: uploadError } = await supabase.storage
       .from('chat-project-files')
-      .upload(storagePath, bytes, { contentType: file.type || 'application/octet-stream' });
+      .upload(storagePath, bytes, { contentType: safeStorageContentType(file.type) });
     if (uploadError) throw new Error(uploadError.message);
 
     const extractedText = extractText(file.name, file.type, bytes);

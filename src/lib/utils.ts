@@ -81,6 +81,18 @@ export function dayBucket(iso: string): string {
 }
 
 /**
+ * HTML/XHTML must never be stored inline-renderable: a signed URL opened at
+ * the top level would execute scripts on the Supabase storage origin.
+ */
+export function safeStorageContentType(mediaType: string | undefined): string {
+  const type = (mediaType ?? '').split(';')[0].trim().toLowerCase();
+  if (type === 'text/html' || type === 'application/xhtml+xml') {
+    return 'text/plain; charset=utf-8';
+  }
+  return mediaType || 'application/octet-stream';
+}
+
+/**
  * Normalize a user-supplied redirect target to a same-origin relative path.
  * A prefix check is not enough: WHATWG URL parses "\" as "/", so "/\evil.com"
  * resolves to a foreign origin.

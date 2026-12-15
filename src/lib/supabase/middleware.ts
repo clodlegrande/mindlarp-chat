@@ -28,12 +28,14 @@ export async function updateSession(request: NextRequest) {
   let refreshHeaders: Record<string, string> = {};
 
   const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
-  const legacyCookieNames = [...new Set(
-    request.cookies
-      .getAll()
-      .map((cookie) => cookie.name)
-      .filter((name) => name.startsWith(`sb-${projectRef}-auth-token`)),
-  )];
+  const legacyCookieNames = [
+    ...new Set(
+      request.cookies
+        .getAll()
+        .map((cookie) => cookie.name)
+        .filter((name) => name.startsWith(`sb-${projectRef}-auth-token`)),
+    ),
+  ];
 
   const expireLegacyCookies = (target: NextResponse) => {
     for (const name of legacyCookieNames) {
@@ -79,8 +81,12 @@ export async function updateSession(request: NextRequest) {
 
   // getUser() verifies the user with Supabase Auth and refreshes the session
   // when needed. Do not treat an unverified local session as authorization.
-  const { data: { user }, error } = await supabase.auth.getUser();
-  if (error) {
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  // A missing session is the normal anonymous case, not a validation failure.
+  if (error && error.message !== 'Auth session missing!') {
     console.warn('Supabase session validation failed:', error.message);
   }
 

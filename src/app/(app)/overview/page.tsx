@@ -1,20 +1,41 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireUser } from '@/lib/auth';
+import { redirect } from 'next/navigation';
 import { getQuotaStatus } from '@/lib/subscription';
+import { createClient } from '@/lib/supabase/server';
 import { formatNumber } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Workspace overview' };
 
 const shortcuts = [
-  { href: '/usage', title: 'Usage & analytics', description: 'Review requests, tokens and model activity.' },
-  { href: '/billing', title: 'Plan & billing', description: 'View your subscription and payment status.' },
-  { href: '/projects', title: 'Projects', description: 'Group chats around a goal with shared knowledge.' },
-  { href: '/settings', title: 'Account settings', description: 'Manage your profile and chat preferences.' },
+  {
+    href: '/usage',
+    title: 'Usage & analytics',
+    description: 'Review requests, tokens and model activity.',
+  },
+  {
+    href: '/billing',
+    title: 'Plan & billing',
+    description: 'View your subscription and payment status.',
+  },
+  {
+    href: '/projects',
+    title: 'Projects',
+    description: 'Group chats around a goal with shared knowledge.',
+  },
+  {
+    href: '/settings',
+    title: 'Account settings',
+    description: 'Manage your profile and chat preferences.',
+  },
 ];
 
 export default async function OverviewPage() {
-  const { user } = await requireUser();
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect('/sign-in');
   const quota = await getQuotaStatus(user);
 
   return (
@@ -27,17 +48,25 @@ export default async function OverviewPage() {
           <div className="rounded-lg border border-line bg-raised p-4">
             <p className="label mb-2">Current plan</p>
             <p className="font-display text-2xl">{quota.subscription.planName}</p>
-            <p className="mt-1 text-xs text-muted">{quota.subscription.active ? 'Active subscription' : 'Free plan'}</p>
+            <p className="mt-1 text-xs text-muted">
+              {quota.subscription.active ? 'Active subscription' : 'Free plan'}
+            </p>
           </div>
           <div className="rounded-lg border border-line bg-raised p-4">
             <p className="label mb-2">Requests today</p>
-            <p className="font-display text-2xl tabular-nums">{formatNumber(quota.used)} / {formatNumber(quota.limit)}</p>
+            <p className="font-display text-2xl tabular-nums">
+              {formatNumber(quota.used)} / {formatNumber(quota.limit)}
+            </p>
             <p className="mt-1 text-xs text-muted">{formatNumber(quota.remaining)} remaining</p>
           </div>
         </section>
         <div className="grid gap-3 sm:grid-cols-2">
           {shortcuts.map((item) => (
-            <Link key={item.href} href={item.href} className="rounded-lg border border-line bg-raised p-5 transition-colors hover:border-accent/50">
+            <Link
+              key={item.href}
+              href={item.href}
+              className="rounded-lg border border-line bg-raised p-5 transition-colors hover:border-accent/50"
+            >
               <h2 className="text-sm font-semibold">{item.title}</h2>
               <p className="mt-1 text-sm text-muted">{item.description}</p>
             </Link>

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { dayBucket, formatBytes, safeRelativePath, titleFromText, truncate } from './utils';
+import {
+  dayBucket,
+  formatBytes,
+  safeRelativePath,
+  safeStorageContentType,
+  titleFromText,
+  truncate,
+} from './utils';
 
 describe('truncate / titleFromText', () => {
   it('collapses whitespace and cuts with ellipsis', () => {
@@ -36,6 +43,22 @@ describe('safeRelativePath', () => {
   it('falls back for empty input', () => {
     expect(safeRelativePath(null, origin)).toBe('/');
     expect(safeRelativePath('', origin)).toBe('/');
+  });
+});
+
+describe('safeStorageContentType', () => {
+  it('neutralizes inline-renderable HTML types', () => {
+    expect(safeStorageContentType('text/html')).toBe('text/plain; charset=utf-8');
+    expect(safeStorageContentType('text/html; charset=utf-8')).toBe('text/plain; charset=utf-8');
+    expect(safeStorageContentType('application/xhtml+xml')).toBe('text/plain; charset=utf-8');
+    expect(safeStorageContentType('TEXT/HTML')).toBe('text/plain; charset=utf-8');
+  });
+
+  it('keeps safe types and defaults empty ones', () => {
+    expect(safeStorageContentType('image/png')).toBe('image/png');
+    expect(safeStorageContentType('application/pdf')).toBe('application/pdf');
+    expect(safeStorageContentType('')).toBe('application/octet-stream');
+    expect(safeStorageContentType(undefined)).toBe('application/octet-stream');
   });
 });
 
