@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { PaymentStatusButton } from '@/components/billing/payment-status';
+import { SubscriptionControls } from '@/components/billing/subscription-controls';
 import { Badge } from '@/components/ui/misc';
 import { readPaymentStatus, type BillingRecord, type PaymentOrder } from '@/lib/account';
 import { SUPPORT_EMAIL, SUPPORT_MAILTO } from '@/lib/contact';
@@ -61,8 +62,7 @@ export default async function BillingPage({
     loadSubscription(user),
   ]);
   const { checkout } = await searchParams;
-  const { order, billing } = payment;
-  const endDate = billing.currentPeriodEnd ? new Date(billing.currentPeriodEnd) : null;
+  const { order } = payment;
   const openOrder = order && !SETTLED_STATUSES.includes(order.status) ? order : null;
   const planName = PLANS.find((plan) => plan.id === openOrder?.plan_id)?.name ?? openOrder?.plan_id;
 
@@ -96,15 +96,11 @@ export default async function BillingPage({
               {subscription.active ? 'Active' : 'Free'}
             </span>
           </div>
-          {endDate && (
-            <p className="mt-5 border-t border-line pt-4 text-sm text-muted">
-              Current period ends {endDate.toLocaleDateString()}.
-            </p>
-          )}
-          {billing.cancelAtPeriodEnd && (
-            <p className="mt-2 text-sm text-muted">
-              Cancellation is scheduled at the end of the current period.
-            </p>
+          {subscription.active && (
+            <SubscriptionControls
+              cancelAtPeriodEnd={subscription.cancelAtPeriodEnd}
+              periodEnd={subscription.currentPeriodEnd}
+            />
           )}
           <Link
             href="/usage"

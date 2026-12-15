@@ -37,6 +37,9 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   through **RollyPay** in this app (`/billing` + `/api/webhooks/rollypay`); a
   plan activates only after a verified payment callback. Each request
   atomically reserves a slot before the stream starts. Shown on the Usage page.
+  Users can cancel on `/billing` (access stays until the paid-through date,
+  then the plan auto-cancels); every subscription — including admin-granted
+  ones — expires automatically via an hourly sweep plus lazy expiry on read.
 - **Settings** — temperature / top-p / max tokens / global system prompt;
   default model and mode; response language; theme; data export, data deletion
   and full account deletion.

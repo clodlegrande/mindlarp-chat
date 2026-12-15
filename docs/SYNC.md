@@ -56,6 +56,12 @@ Limits: Free — unlimited regular requests, 50 coding requests per rolling week
 (`INFERENCE_WEEKLY_CODING_LIMIT_FREE`) · Pro 500/day · Plus 2500/day ·
 Studio 10000/day, overridable with `INFERENCE_DAILY_REQUEST_LIMIT_PRO/PLUS/STUDIO`.
 
+Subscriptions cancel automatically: users can schedule cancellation on
+`/billing` (access until `currentPeriodEnd`), and every plan — RollyPay-paid or
+admin-granted — flips to `canceled` once the period ends
+(`mindlarp.expire_overdue_subscriptions()`, hourly pg_cron sweep plus lazy
+expiry whenever the chat reads an overdue record).
+
 `/api/chat` reserves a usage row through `chat.reserve_usage()` before the model
 stream starts. The reservation runs inside a per-user advisory lock, so parallel
 requests cannot all pass the same stale count, and a stream that times out or

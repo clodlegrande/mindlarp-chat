@@ -611,6 +611,63 @@ await check('B11 authenticated cannot call billing RPCs', async () => {
   );
 });
 
+await check('B14 overdue admin-granted subscription auto-cancels', async () => {
+  const past = new Date(Date.now() - 86400_000).toISOString();
+  await admin
+    .schema('mindlarp')
+    .from('users')
+    .update({
+      billing: { status: 'active', planId: 'studio', currentPeriodEnd: past, provider: 'admin' },
+    })
+    .eq('id', victim.canonicalId);
+  const page = await appFetch(victim, '/billing');
+  const html = await page.text();
+  const billing = await victimBilling();
+  expect(
+    billing?.status === 'canceled' && html.includes('free plan'),
+    'B14 overdue admin grant → canceled in DB, Free on the page',
+    `status=${billing?.status}`,
+  );
+});
+
+await check('B15 scheduled cancellation visible with resume option', async () => {
+  const future = new Date(Date.now() + 15 * 86400_000).toISOString();
+  await admin
+    .schema('mindlarp')
+    .from('users')
+    .update({
+      billing: {
+        status: 'active',
+        planId: 'pro',
+        currentPeriodEnd: future,
+        cancelAtPeriodEnd: true,
+        provider: 'admin',
+      },
+    })
+    .eq('id', victim.canonicalId);
+  const canceled = await (await appFetch(victim, '/billing')).text();
+  await admin
+    .schema('mindlarp')
+    .from('users')
+    .update({
+      billing: {
+        status: 'active',
+        planId: 'pro',
+        currentPeriodEnd: future,
+        cancelAtPeriodEnd: false,
+        provider: 'admin',
+      },
+    })
+    .eq('id', victim.canonicalId);
+  const active = await (await appFetch(victim, '/billing')).text();
+  expect(
+    canceled.includes('Subscription cancels') &&
+      canceled.includes('Keep subscription') &&
+      active.includes('Cancel subscription'),
+    'B15 cancel/resume controls render per cancellation state',
+  );
+});
+
 // --- C. IDOR / RLS -----------------------------------------------------------
 await check('C1 attacker cannot chat into victim conversation', async () => {
   const response = await sendChat(attacker, victimConversation.id, userMessage('intrusion'));

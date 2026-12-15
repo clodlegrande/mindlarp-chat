@@ -42,11 +42,22 @@ export interface Subscription {
   /** null = no weekly coding cap (paid plans). */
   codingWeeklyLimit: number | null;
   currentPeriodEnd: string | null;
+  /** User cancelled: access stays until currentPeriodEnd, then auto-cancels. */
+  cancelAtPeriodEnd: boolean;
 }
 
 function isSubscriptionActive(billing: BillingRecord, now = Date.now()): boolean {
   if (!['active', 'trialing'].includes(billing.status ?? '')) return false;
   return Boolean(billing.currentPeriodEnd && Date.parse(billing.currentPeriodEnd) > now);
+}
+
+/** True when the record claims an active plan whose period has already run out. */
+function isOverdue(billing: BillingRecord, now = Date.now()): boolean {
+  return (
+    ['active', 'trialing'].includes(billing.status ?? '') &&
+    Boolean(billing.currentPeriodEnd) &&
+    Date.parse(billing.currentPeriodEnd!) <= now
+  );
 }
 
 /** Subscription is read from the canonical account in the shared database. */
@@ -58,12 +69,22 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
     dailyLimit: null,
     codingWeeklyLimit: freeCodingWeeklyLimit(),
     currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
   };
   if (!user?.email) return free;
 
   try {
     const account = await resolveCanonicalAccount(user);
     const billing = account.billing ?? {};
+    if (isOverdue(billing)) {
+      // Auto-cancel overdue plans (including admin-granted ones) even when
+      // the hourly pg_cron sweep is unavailable. Best effort: access is
+      // already denied by the isSubscriptionActive check below.
+      await createAdminClient()
+        .schema('mindlarp')
+        .rpc('expire_overdue_subscriptions')
+        .then(() => {});
+    }
     if (!isSubscriptionActive(billing)) return free;
     const planId = billing.planId || billing.priceId || null;
     const plan = planId ? PLANS[planId] : undefined;
@@ -74,6 +95,7 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
       dailyLimit: plan ? planDailyLimit(plan) : null,
       codingWeeklyLimit: plan ? null : freeCodingWeeklyLimit(),
       currentPeriodEnd: billing.currentPeriodEnd ?? null,
+      cancelAtPeriodEnd: Boolean(billing.cancelAtPeriodEnd),
     };
   } catch {
     // An unreachable or unlinked account must not upgrade anyone: fall back to

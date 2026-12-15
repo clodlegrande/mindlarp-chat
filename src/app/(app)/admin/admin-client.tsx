@@ -28,6 +28,7 @@ export interface ManagedUser {
   plan: string;
   billingActive: boolean;
   periodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
   requestsTotal: number;
   requestsToday: number;
   order: {
@@ -283,6 +284,7 @@ export function AdminClient({
                         <span className="block text-xs text-muted">
                           through {formatDate(user.periodEnd)}
                           {!user.billingActive && ' · inactive'}
+                          {user.cancelAtPeriodEnd && ' · cancels'}
                         </span>
                       )}
                     </td>

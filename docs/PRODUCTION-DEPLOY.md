@@ -109,7 +109,11 @@ The canonical `mindlarp` schema (accounts, `payment_orders`,
 2026-12-15 the complete, fixed set is on the site's **`main`** (commit
 `8dcc849`): `20261204000000_billing_prerequisites.sql`,
 `20261205000000_rollypay_billing.sql` and
-`20261212000000_rollypay_event_fixes.sql`. The fixes address two bugs proven by
+`20261212000000_rollypay_event_fixes.sql`, plus
+`20261215000000_subscription_auto_cancel.sql` (auto-expiry of all plans,
+including admin-granted; enable the `pg_cron` extension in Supabase →
+Database → Extensions for the hourly sweep — the chat also expires overdue
+plans lazily on read, so the scheduler is a bonus, not a dependency). The fixes address two bugs proven by
 `scripts/security-audit.mjs` (checks B12/B13): a test-mode `paid` event used to
 permanently block a later real `paid` for the same order, and the
 `currentPeriodEnd` regex (`'^\\d{4}'`) never matched ISO dates so renewals did

@@ -11,6 +11,7 @@ interface BillingRecord {
   status?: string;
   planId?: string;
   currentPeriodEnd?: string;
+  cancelAtPeriodEnd?: boolean;
 }
 
 interface PaymentOrderRow {
@@ -139,6 +140,7 @@ function buildManagedUsers(
       plan: active && billing?.planId ? billing.planId : 'free',
       billingActive: active,
       periodEnd,
+      cancelAtPeriodEnd: Boolean(billing?.cancelAtPeriodEnd),
       requestsTotal: data.totalsByUser.get(authUser.id) ?? 0,
       requestsToday: data.todayByUser.get(authUser.id) ?? 0,
       order: order

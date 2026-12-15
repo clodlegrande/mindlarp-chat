@@ -326,3 +326,30 @@ export async function readPaymentStatus(
   if (error) dbUnavailable();
   return { order, billing: (refreshed?.[0]?.billing as BillingRecord | null) ?? {} };
 }
+
+/**
+ * Cancel at period end: access stays until currentPeriodEnd, then the plan
+ * auto-cancels (hourly sweep + lazy expiry). Works for every plan source,
+ * including admin-granted subscriptions.
+ */
+export async function setSubscriptionCanceled(user: User, canceled: boolean): Promise<void> {
+  const account = await resolveCanonicalAccount(user);
+  const billing = account.billing ?? {};
+  const active =
+    ['active', 'trialing'].includes(billing.status ?? '') &&
+    Boolean(billing.currentPeriodEnd) &&
+    Date.parse(billing.currentPeriodEnd!) > Date.now();
+  if (!active) {
+    throw new AccountError(409, 'There is no active subscription to change.');
+  }
+
+  const { error } = await createAdminClient()
+    .schema('mindlarp')
+    .from('users')
+    .update({
+      billing: { ...billing, cancelAtPeriodEnd: canceled },
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', account.id);
+  if (error) dbUnavailable();
+}
