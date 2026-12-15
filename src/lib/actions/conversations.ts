@@ -3,49 +3,16 @@
 import { revalidatePath } from 'next/cache';
 
 import { failure, type ActionResult } from '@/lib/action-result';
-import { loadSettings, requireUser } from '@/lib/auth';
-import { GATEWAY_PROVIDER } from '@/lib/models';
+import { requireUser } from '@/lib/auth';
+import { createConversationRow } from '@/lib/chat-store';
 import type { Conversation } from '@/lib/types';
 
 export async function createConversation(projectId?: string): Promise<ActionResult<string>> {
   try {
     const { supabase, user } = await requireUser();
-    const settings = await loadSettings(user.id);
-
-    let defaults = {
-      provider: GATEWAY_PROVIDER,
-      model: settings.default_model,
-      mode: settings.mode,
-      enabled_skills: settings.enabled_skills,
-    };
-
-    if (projectId) {
-      const { data: project } = await supabase
-        .schema('chat')
-        .from('projects')
-        .select('*')
-        .eq('id', projectId)
-        .maybeSingle();
-      if (project) {
-        defaults = {
-          provider: defaults.provider,
-          model: project.default_model || defaults.model,
-          mode: project.mode,
-          enabled_skills: project.enabled_skills,
-        };
-      }
-    }
-
-    const { data, error } = await supabase
-      .schema('chat')
-      .from('conversations')
-      .insert({ user_id: user.id, project_id: projectId ?? null, ...defaults })
-      .select('id')
-      .single();
-
-    if (error || !data) throw new Error(error?.message ?? 'Could not create the chat.');
+    const id = await createConversationRow(supabase, user.id, projectId);
     revalidatePath('/', 'layout');
-    return { ok: true, data: data.id };
+    return { ok: true, data: id };
   } catch (error) {
     return failure(error);
   }

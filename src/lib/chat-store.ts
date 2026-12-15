@@ -4,7 +4,9 @@ import { randomUUID } from 'node:crypto';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
-import type { ChatUIMessage, Conversation, MessageRow, MessageStatus } from '@/lib/types';
+import { loadSettings } from '@/lib/auth';
+import { GATEWAY_PROVIDER } from '@/lib/models';
+import type { ChatUIMessage, Conversation, MessageRow, MessageStatus, Project } from '@/lib/types';
 import { safeStorageContentType } from '@/lib/utils';
 
 const SIGNED_URL_TTL = 3600;
@@ -15,6 +17,53 @@ const MAX_TEXT_CHARS = 100_000;
 
 /** Client-input problem (bad attachment, id collision) — maps to 400, not 500. */
 export class ChatInputError extends Error {}
+
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Insert a conversation row without revalidation, so server components can
+ * call it during render (revalidatePath is Server-Action/Route-Handler only).
+ */
+export async function createConversationRow(
+  supabase: ServerClient,
+  userId: string,
+  projectId?: string,
+): Promise<string> {
+  const settings = await loadSettings(userId);
+  let defaults = {
+    provider: GATEWAY_PROVIDER,
+    model: settings.default_model,
+    mode: settings.mode,
+    enabled_skills: settings.enabled_skills,
+  };
+
+  if (projectId) {
+    const { data } = await supabase
+      .schema('chat')
+      .from('projects')
+      .select('*')
+      .eq('id', projectId)
+      .maybeSingle();
+    const project = data as Project | null;
+    if (project) {
+      defaults = {
+        provider: defaults.provider,
+        model: project.default_model || defaults.model,
+        mode: project.mode,
+        enabled_skills: project.enabled_skills,
+      };
+    }
+  }
+
+  const { data, error } = await supabase
+    .schema('chat')
+    .from('conversations')
+    .insert({ user_id: userId, project_id: projectId ?? null, ...defaults })
+    .select('id')
+    .single();
+  if (error || !data) throw new Error(error?.message ?? 'Could not create the chat.');
+  return data.id;
+}
 
 export async function loadConversation(id: string): Promise<Conversation | null> {
   const supabase = await createClient();

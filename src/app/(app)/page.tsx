@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { EmptyState } from '@/components/ui/misc';
-import { createConversation } from '@/lib/actions/conversations';
+import { createConversationRow } from '@/lib/chat-store';
 import { createClient } from '@/lib/supabase/server';
 
 /**
@@ -30,8 +30,16 @@ export default async function NewChatPage() {
   });
   if (empty) redirect(`/${empty.id}`);
 
-  const result = await createConversation();
-  if (result.ok) redirect(`/${result.data}`);
+  // Plain insert (no revalidatePath): this runs during render, where
+  // revalidation is not allowed. The layout re-queries on the redirect anyway.
+  let newId: string | null = null;
+  let createError = '';
+  try {
+    newId = await createConversationRow(supabase, user.id);
+  } catch (error) {
+    createError = error instanceof Error ? error.message : 'Could not create the chat.';
+  }
+  if (newId) redirect(`/${newId}`);
 
   // Redirecting back to '/' would re-enter this page and loop until the
   // browser gives up, so render the failure instead.
@@ -39,7 +47,7 @@ export default async function NewChatPage() {
     <div className="flex h-full items-center justify-center overflow-y-auto px-4">
       <EmptyState
         title="Could not start a new chat"
-        description={result.error}
+        description={createError}
         action={
           <Link
             href="/"
