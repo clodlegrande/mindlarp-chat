@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type FormEvent } from 'react';
+import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -34,6 +35,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const isSignUp = mode === 'sign-up';
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -95,16 +97,27 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
         <span className="text-muted">Password</span>
-        <input
-          type="password"
-          autoComplete={isSignUp ? 'new-password' : 'current-password'}
-          minLength={6}
-          required
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          placeholder={isSignUp ? 'At least 6 characters' : 'Your password'}
-          className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
-        />
+        <div className="relative">
+          <input
+            type={showPassword ? 'text' : 'password'}
+            autoComplete={isSignUp ? 'new-password' : 'current-password'}
+            minLength={6}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder={isSignUp ? 'At least 6 characters' : 'Your password'}
+            className="h-10 w-full rounded-md border border-line bg-raised px-3 pr-10 outline-none transition focus:border-accent"
+          />
+          <button
+            type="button"
+            onClick={() => setShowPassword((visible) => !visible)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+            aria-pressed={showPassword}
+            className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-sm p-1 text-muted transition-colors hover:text-ink"
+          >
+            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+          </button>
+        </div>
       </label>
       {error && (
         <p
