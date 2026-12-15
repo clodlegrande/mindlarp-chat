@@ -132,6 +132,37 @@ export async function POST(request: Request) {
     enabledSkillKeys: BUILTIN_SKILLS.map((skill) => skill.key),
   });
 
+  // Claim the quota slot BEFORE any mutation (regenerate deletes the old
+  // answer, submit persists the message): a 429/503 must not destroy data.
+  const quota = await reserveRequest({
+    user,
+    conversationId: conversation.id,
+    provider: GATEWAY_PROVIDER,
+    model: modelId,
+    mode,
+    skills: conversation.enabled_skills,
+  });
+  if (!quota.ok) {
+    if (quota.reason === 'unavailable') {
+      return Response.json({ error: quota.message }, { status: 503 });
+    }
+    const error =
+      quota.window === 'week'
+        ? `Weekly coding limit reached (${quota.limit} coding requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`
+        : `Daily limit reached (${quota.limit} requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`;
+    return Response.json(
+      {
+        error,
+        code: 'quota_exceeded',
+        limit: quota.limit,
+        used: quota.used,
+        window: quota.window,
+        plan: quota.subscription.planName,
+      },
+      { status: 429 },
+    );
+  }
+
   let uiMessages: ChatUIMessage[];
   if (body.trigger === 'regenerate-message' && body.messageId) {
     await deleteMessagesFrom(conversation.id, body.messageId);
@@ -182,37 +213,6 @@ export async function POST(request: Request) {
   });
 
   const modelMessages = await convertToModelMessages(validated);
-
-  // Claim the quota slot before the stream opens: the row is written inside a
-  // per-user advisory lock, so parallel requests cannot all pass a stale count.
-  const quota = await reserveRequest({
-    user,
-    conversationId: conversation.id,
-    provider: GATEWAY_PROVIDER,
-    model: modelId,
-    mode,
-    skills: conversation.enabled_skills,
-  });
-  if (!quota.ok) {
-    if (quota.reason === 'unavailable') {
-      return Response.json({ error: quota.message }, { status: 503 });
-    }
-    const error =
-      quota.window === 'week'
-        ? `Weekly coding limit reached (${quota.limit} coding requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`
-        : `Daily limit reached (${quota.limit} requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`;
-    return Response.json(
-      {
-        error,
-        code: 'quota_exceeded',
-        limit: quota.limit,
-        used: quota.used,
-        window: quota.window,
-        plan: quota.subscription.planName,
-      },
-      { status: 429 },
-    );
-  }
 
   const startedAt = Date.now();
   let streamError: string | null = null;

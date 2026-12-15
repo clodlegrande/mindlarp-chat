@@ -27,15 +27,19 @@ const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { autoRefreshToken: false, persistSession: false },
 });
 
-const { data: list, error: listError } = await admin.auth.admin.listUsers({
-  page: 1,
-  perPage: 1000,
-});
-if (listError) {
-  console.error('Cannot reach Supabase Auth:', listError.message);
-  process.exit(1);
+let user = null;
+for (let page = 1; page <= 50 && !user; page += 1) {
+  const { data: list, error: listError } = await admin.auth.admin.listUsers({
+    page,
+    perPage: 1000,
+  });
+  if (listError) {
+    console.error('Cannot reach Supabase Auth:', listError.message);
+    process.exit(1);
+  }
+  user = list.users.find((entry) => entry.email?.toLowerCase() === email) ?? null;
+  if (list.users.length < 1000) break;
 }
-const user = list.users.find((entry) => entry.email?.toLowerCase() === email);
 if (!user) {
   console.error(`No auth user with email ${email}`);
   process.exit(1);

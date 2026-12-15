@@ -88,12 +88,14 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
     if (!isSubscriptionActive(billing)) return free;
     const planId = billing.planId || billing.priceId || null;
     const plan = planId ? PLANS[planId] : undefined;
+    // Unknown/legacy plan ids fail closed to Free — never grant paid limits.
+    if (!plan) return free;
     return {
       active: true,
       planId,
-      planName: plan?.name ?? 'Subscription',
-      dailyLimit: plan ? planDailyLimit(plan) : null,
-      codingWeeklyLimit: plan ? null : freeCodingWeeklyLimit(),
+      planName: plan.name,
+      dailyLimit: planDailyLimit(plan),
+      codingWeeklyLimit: null,
       currentPeriodEnd: billing.currentPeriodEnd ?? null,
       cancelAtPeriodEnd: Boolean(billing.cancelAtPeriodEnd),
     };

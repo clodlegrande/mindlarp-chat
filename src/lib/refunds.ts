@@ -154,7 +154,9 @@ export async function resolveRefundRequest(id: string, approve: boolean): Promis
   if (request.status !== 'pending') throw new Error('This request is already resolved.');
 
   const now = new Date().toISOString();
-  const { error: updateError } = await admin
+  // Conditional update: concurrent admins cannot overwrite each other —
+  // only the transition from 'pending' wins.
+  const { data: updated, error: updateError } = await admin
     .schema('mindlarp')
     .from('refund_requests')
     .update({
@@ -162,8 +164,11 @@ export async function resolveRefundRequest(id: string, approve: boolean): Promis
       resolved_at: now,
       updated_at: now,
     })
-    .eq('id', id);
+    .eq('id', id)
+    .eq('status', 'pending')
+    .select('id');
   if (updateError) throw new Error(updateError.message);
+  if (!updated?.length) throw new Error('This request is already resolved.');
 
   if (approve) {
     const { data: account } = await admin

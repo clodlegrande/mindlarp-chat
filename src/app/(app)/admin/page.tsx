@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import type { User } from '@supabase/supabase-js';
 
 import { requireAdmin } from '@/lib/admin';
 import { listOpenRefundRequests } from '@/lib/refunds';
@@ -31,8 +32,13 @@ export default async function AdminPage() {
   if (!isAdmin) notFound();
 
   const admin = createAdminClient();
-  const { data: userData, error } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-  if (error) throw new Error(error.message);
+  const authUsers: User[] = [];
+  for (let page = 1; page <= 50; page += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+    if (error) throw new Error(error.message);
+    authUsers.push(...data.users);
+    if (data.users.length < 200) break;
+  }
 
   const startOfUtcDay = `${new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
   const [settings, links, canonical, totals, today, orders] = await Promise.all([
@@ -70,7 +76,7 @@ export default async function AdminPage() {
   ]);
 
   const canonicalByAuth = new Map(links.map((row) => [row.auth_user_id, row.site_user_id]));
-  const users = buildManagedUsers(userData.users, {
+  const users = buildManagedUsers(authUsers, {
     settingsByUser: new Map(settings.map((row) => [row.user_id, row])),
     canonicalByAuth,
     billingByCanonical: new Map(
@@ -83,7 +89,7 @@ export default async function AdminPage() {
 
   const refundRows = await listOpenRefundRequests().catch(() => []);
   const authByCanonical = new Map([...canonicalByAuth].map(([auth, canon]) => [canon, auth]));
-  const emailByAuth = new Map(userData.users.map((entry) => [entry.id, entry.email ?? '']));
+  const emailByAuth = new Map(authUsers.map((entry) => [entry.id, entry.email ?? '']));
   const refunds = refundRows.map((row) => ({
     id: row.id,
     email: emailByAuth.get(authByCanonical.get(row.user_id) ?? '') ?? row.user_id,
