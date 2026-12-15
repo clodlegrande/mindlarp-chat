@@ -11,15 +11,18 @@ alter table chat.settings
 
 -- A column-level REVOKE is ineffective while authenticated holds table-level
 -- UPDATE, so guard the column with a trigger instead: only the service-role
--- key (scripts/make-admin.mjs) may set or change the role.
+-- key (scripts/make-admin.mjs) or a direct DB superuser session (seed.sql,
+-- dashboard SQL — never reachable through PostgREST) may set or change the
+-- role.
 create or replace function chat.guard_settings_role()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = chat, public
 as $$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(auth.role(), '') <> 'service_role'
+     and current_user not in ('postgres', 'supabase_admin') then
     if tg_op = 'INSERT' and new.role <> 'user' then
       raise exception 'Only service accounts can assign the admin role';
     end if;

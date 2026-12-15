@@ -107,23 +107,24 @@ admins can be appointed directly from `/admin` (shield button on a user row) —
 the script is only needed for the first service account.
 
 The canonical `mindlarp` schema (accounts, `payment_orders`,
-`apply_rollypay_event()`) is created by **mindlarp-site's** migrations. As of
-2026-12-15 the complete, fixed set is on the site's **`main`** (commit
-`8dcc849`): `20261204000000_billing_prerequisites.sql`,
-`20261205000000_rollypay_billing.sql` and
-`20261212000000_rollypay_event_fixes.sql`, plus
-`20261215000000_subscription_auto_cancel.sql` (auto-expiry of all plans,
+`apply_rollypay_event()`, `refund_requests`) is created by **this repo's**
+migrations — consolidated here from mindlarp-site on 2026-12-15 so a single
+`supabase/migrations/` apply covers everything:
+`20261204000000_billing_prerequisites.sql`,
+`20261205000000_rollypay_billing.sql`,
+`20261212100000_rollypay_event_fixes.sql` (fixes two bugs proven by
+`scripts/security-audit.mjs` checks B12/B13: a test-mode `paid` event used to
+block a later real `paid`, and the `currentPeriodEnd` regex never matched ISO
+dates so renewals did not stack),
+`20261215200000_subscription_auto_cancel.sql` (auto-expiry of all plans,
 including admin-granted; enable the `pg_cron` extension in Supabase →
 Database → Extensions for the hourly sweep — the chat also expires overdue
 plans lazily on read, so the scheduler is a bonus, not a dependency) and
-`20261215100000_refund_requests.sql` (pro-rata refund workflow: RollyPay has
+`20261215300000_refund_requests.sql` (pro-rata refund workflow: RollyPay has
 no merchant refund API, so approved refunds are sent manually in the RollyPay
-dashboard and confirmed by the `payment.refunded` webhook). The fixes address two bugs proven by
-`scripts/security-audit.mjs` (checks B12/B13): a test-mode `paid` event used to
-permanently block a later real `paid` for the same order, and the
-`currentPeriodEnd` regex (`'^\\d{4}'`) never matched ISO dates so renewals did
-not stack onto the remaining period. Apply mindlarp-site's
-`supabase/migrations/` to the shared project before deploying payments.
+dashboard and confirmed by the `payment.refunded` webhook). Apply this repo's
+`supabase/migrations/` to the shared project before deploying payments; do
+not apply the legacy copies still present in mindlarp-site.
 
 The shared project's API must expose the `mindlarp` schema (Supabase →
 Settings → API → Exposed schemas, or the site's `config.toml`

@@ -4,8 +4,9 @@ The main website lives in `ClodLeGrande/mindlarp-site` at `https://mindlarp.com`
 The chat lives in `ClodLeGrande/mindlarp-chat` at `https://chat.mindlarp.com`.
 
 Both properties use the **same Supabase project**. Chat data lives in a
-dedicated `chat` schema; the canonical account and billing records live in the
-`mindlarp` schema owned by the main site.
+dedicated `chat` schema; the canonical account and billing records live in
+the `mindlarp` schema, whose migrations are maintained in this repo (the
+site is marketing-only).
 
 ## Identity
 
@@ -14,7 +15,7 @@ dedicated `chat` schema; the canonical account and billing records live in the
   `.mindlarp.com` cookie, and `AUTH_COOKIE_DOMAIN` is not read by the code.
 - `public.sso_identity_links` holds a permanent one-to-one mapping between the
   canonical MindLarp account (`mindlarp.users.id`) and the Supabase Auth user.
-  The table's canonical shape is owned by the main site's migrations; the chat
+  The table's canonical shape is defined by this repo's migrations; the chat
   creates the link on the first exact, verified-email match
   (`src/lib/account.ts`). Ambiguous or already-linked accounts are rejected.
 
@@ -47,10 +48,12 @@ Required env: `ROLLYPAY_API_KEY`, `ROLLYPAY_SIGNING_SECRET`, optional
 `ROLLYPAY_TEST_MODE` (ignored on Vercel production).
 
 The `mindlarp` schema itself — `users`, `usage_events`, `payment_orders`,
-`apply_rollypay_event()` — is still created by **mindlarp-site's** migrations
-(`20261204000000_billing_prerequisites.sql`, `20261205000000_rollypay_billing.sql`,
-`20261212000000_rollypay_event_fixes.sql`); apply those to the shared project
-too. The site's former `/api/chat-console` bridge and webhook route are gone.
+`apply_rollypay_event()`, `refund_requests` — is created by **this repo's**
+migrations (`20261204000000_billing_prerequisites.sql` through
+`20261215300000_refund_requests.sql`). They were consolidated here from
+mindlarp-site on 2026-12-15 so the chat is self-contained; the site is
+marketing-only. The site's former `/api/chat-console` bridge and webhook route
+are gone.
 
 Limits: Free — unlimited regular requests, 50 coding requests per rolling week
 (`INFERENCE_WEEKLY_CODING_LIMIT_FREE`) · Pro 500/day · Plus 2500/day ·

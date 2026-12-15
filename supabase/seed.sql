@@ -42,9 +42,14 @@ values (
 )
 on conflict do nothing;
 
+-- handle_new_user already created the settings row; upsert so the demo
+-- account ends up as a service account (seed runs as the DB superuser).
 insert into chat.settings (user_id, display_name, default_model, role)
 values ('00000000-0000-0000-0000-000000000001', 'Demo User', 'larp-1', 'admin')
-on conflict (user_id) do nothing;
+on conflict (user_id) do update
+set role = 'admin',
+    display_name = excluded.display_name,
+    default_model = excluded.default_model;
 
 insert into chat.projects (id, user_id, name, description, instructions, icon, color)
 values (
@@ -59,10 +64,10 @@ values (
 on conflict (id) do nothing;
 
 -- ---------------------------------------------------------------------------
--- Local fixture for the canonical mindlarp schema (owned by mindlarp-site).
--- Without it every /api/chat request fails closed with 503 because the quota
--- check cannot read the canonical account. In production the real schema and
--- its migrations come from mindlarp-site — never seed this against the cloud.
+-- Local fixture for the canonical mindlarp schema. The billing migrations in
+-- this repo already create it; this idempotent block only guarantees the demo
+-- canonical account + identity link exist for local sign-in. Never seed
+-- against the cloud project.
 -- ---------------------------------------------------------------------------
 create schema if not exists mindlarp;
 grant usage on schema mindlarp to service_role;
