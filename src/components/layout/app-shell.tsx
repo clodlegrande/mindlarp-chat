@@ -85,7 +85,7 @@ export function AppShell({
   return (
     <div className="flex h-dvh overflow-hidden">
       {/* Icon rail */}
-      <nav className="hidden w-14 shrink-0 flex-col items-center border-r border-line bg-surface py-3 md:flex">
+      <nav className="hidden w-14 shrink-0 flex-col items-center border-r border-line bg-surface py-3 lg:flex">
         <Link
           href="/"
           className="font-display mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-ink text-lg text-paper"
@@ -200,7 +200,7 @@ export function AppShell({
       {isChatArea && (
         <aside
           className={cn(
-            'relative hidden shrink-0 overflow-hidden border-r border-line bg-surface transition-[width] duration-300 ease-in-out motion-reduce:transition-none md:block',
+            'relative hidden shrink-0 overflow-hidden border-r border-line bg-surface transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:block',
             mounted && sidebarCollapsed ? 'w-12' : 'w-72',
           )}
         >
@@ -238,7 +238,7 @@ export function AppShell({
 
       {/* Mobile drawer */}
       {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden">
+        <div className="fixed inset-0 z-50 flex lg:hidden">
           <div className="drawer-in w-80 max-w-[85vw] border-r border-line bg-surface">
             <div className="flex items-center justify-between border-b border-line px-3 py-2">
               <span className="font-display text-lg">MindLarp Chat</span>
@@ -319,7 +319,7 @@ export function AppShell({
 
       {/* Main column */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2 md:hidden">
+        <header className="flex items-center gap-2 border-b border-line bg-surface px-3 py-2 lg:hidden">
           <button
             type="button"
             onClick={() => setDrawerOpen(true)}
