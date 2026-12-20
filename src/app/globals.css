@@ -701,3 +701,11 @@ body {
     animation: none;
   }
 }
+
+
+/* Mobile viewport and compact chat layout fixes. */
+@media (max-width: 1023px) {
+  html { font-size: 100%; }
+  html, body { height: 100%; overflow: hidden; }
+  body { overscroll-behavior: none; }
+}

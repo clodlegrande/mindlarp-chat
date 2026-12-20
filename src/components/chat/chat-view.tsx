@@ -216,14 +216,14 @@ export function ChatView({
         )}
         <div className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 md:px-6">
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center gap-6 py-14 text-center">
+            <div className="flex flex-col items-center gap-4 py-7 text-center sm:gap-6 sm:py-14">
               <div>
                 <p className="label mb-3">MindLarp Chat</p>
-                <h2 className="font-display text-4xl leading-tight md:text-5xl">
+                <h2 className="font-display text-3xl leading-tight sm:text-4xl md:text-5xl">
                   What are we <em className="text-accent">making</em> today?
                 </h2>
               </div>
-              <div className="flex max-w-lg flex-wrap justify-center gap-2">
+              <div className="flex max-w-lg flex-wrap justify-center gap-2 px-1">
                 {SUGGESTIONS.map((suggestion) => (
                   <button
                     key={suggestion}
@@ -268,7 +268,7 @@ export function ChatView({
       </div>
 
       {/* Composer */}
-      <div className="border-t border-line bg-paper px-4 py-3 md:px-6">
+      <div className="shrink-0 border-t border-line bg-paper px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-3 md:px-6">
         <div className="mx-auto w-full max-w-3xl">
           {coding && latestPlan && <TaskPlanCard plan={latestPlan} className="mb-2" />}
           {agentWorking && (

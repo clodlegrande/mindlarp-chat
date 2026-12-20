@@ -239,7 +239,7 @@ export function AppShell({
       {/* Mobile drawer */}
       {drawerOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="drawer-in w-80 max-w-[85vw] border-r border-line bg-surface">
+          <div className="drawer-in flex h-[100dvh] w-80 max-w-[85vw] flex-col border-r border-line bg-surface">
             <div className="flex items-center justify-between border-b border-line px-3 py-2">
               <span className="font-display text-lg">MindLarp Chat</span>
               <button
@@ -251,13 +251,15 @@ export function AppShell({
                 <X size={16} />
               </button>
             </div>
-            <div className="h-[calc(100%-3rem)] overflow-y-auto">
-              <ConversationSidebar
-                conversations={conversations}
-                projects={projects}
-                onNavigate={() => setDrawerOpen(false)}
-              />
-              <div className="border-t border-line p-3">
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1">
+                <ConversationSidebar
+                  conversations={conversations}
+                  projects={projects}
+                  onNavigate={() => setDrawerOpen(false)}
+                />
+              </div>
+              <div className="max-h-[38dvh] shrink-0 overflow-y-auto border-t border-line p-3">
                 {nav
                   .filter((item) => item.href !== '/')
                   .map((item) => (
@@ -332,7 +334,7 @@ export function AppShell({
             MindLarp Chat
           </Link>
         </header>
-        <main className="min-h-0 flex-1">{children}</main>
+        <main className="min-h-0 flex-1 overflow-hidden">{children}</main>
       </div>
     </div>
   );

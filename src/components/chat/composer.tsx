@@ -118,7 +118,7 @@ export function Composer({
         className="max-h-50 w-full resize-none bg-transparent px-4 py-3 text-[0.9375rem] leading-relaxed placeholder:text-muted/70 focus:outline-none"
       />
 
-      <div className="flex items-center gap-1.5 px-2.5 pb-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5">
         <input
           ref={fileInputRef}
           type="file"
