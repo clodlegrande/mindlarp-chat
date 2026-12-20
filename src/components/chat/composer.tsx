@@ -69,7 +69,7 @@ export function Composer({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-raised shadow-sm transition-colors focus-within:border-accent/50">
+    <div className="chat-composer rounded-xl border border-line bg-raised shadow-sm transition-colors focus-within:border-accent/50">
       {files.length > 0 && (
         <div className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2">
           {files.map((file, index) => (
