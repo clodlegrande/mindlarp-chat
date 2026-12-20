@@ -709,3 +709,81 @@ body {
   html, body { height: 100%; overflow: hidden; }
   body { overscroll-behavior: none; }
 }
+
+
+/* Responsive sizing system: fluid type scale and viewport-safe defaults. */
+:root {
+  /* Rem-based UI dimensions now scale smoothly from compact phones to desktops. */
+  font-size: clamp(14px, calc(12px + 0.45vw), 18px);
+  --app-gutter: clamp(0.75rem, 2.2vw, 1.5rem);
+  --app-content-width: min(100%, 52rem);
+}
+
+html {
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  scroll-padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+
+body {
+  min-width: 320px;
+  min-height: 100%;
+  overflow-wrap: break-word;
+}
+
+img, video, canvas, svg {
+  max-width: 100%;
+}
+
+pre, code {
+  overflow-wrap: anywhere;
+}
+
+@supports (height: 100dvh) {
+  html, body {
+    min-height: 100dvh;
+  }
+}
+
+/* Compact phones and short landscape screens get denser controls, not clipping. */
+@media (max-width: 640px) {
+  :root {
+    --app-gutter: clamp(0.625rem, 3vw, 1rem);
+  }
+
+  html {
+    font-size: clamp(14px, calc(13px + 0.28vw), 16px);
+  }
+
+  body {
+    min-width: 320px;
+  }
+
+  input, textarea, select, button {
+    max-width: 100%;
+  }
+
+  .prose-chat {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-height: 700px) and (max-width: 1023px) {
+  :root {
+    --app-gutter: 0.75rem;
+  }
+
+  .drawer-in {
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+}
+
+/* Respect devices that reserve space for camera cutouts and gesture bars. */
+@supports (padding: max(0px)) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
