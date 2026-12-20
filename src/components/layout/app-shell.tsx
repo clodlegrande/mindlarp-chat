@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ConversationSidebar } from '@/components/layout/conversation-sidebar';
 import { Popover } from '@/components/ui/popover';
@@ -71,6 +71,32 @@ export function AppShell({
   const mounted = useMounted();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readStoredSidebar);
+
+  // Mobile browsers can change the visual viewport independently of 100dvh
+  // when their browser chrome or virtual keyboard changes. Keep the app shell
+  // anchored to the actually visible viewport so the composer stays at the bottom.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return;
+
+    const updateViewportHeight = () => {
+      document.documentElement.style.setProperty(
+        '--app-viewport-height',
+        `${Math.round(viewport.height)}px`,
+      );
+    };
+
+    updateViewportHeight();
+    viewport.addEventListener('resize', updateViewportHeight);
+    window.addEventListener('resize', updateViewportHeight);
+
+    return () => {
+      viewport.removeEventListener('resize', updateViewportHeight);
+      window.removeEventListener('resize', updateViewportHeight);
+      document.documentElement.style.removeProperty('--app-viewport-height');
+    };
+  }, []);
+
   const isChatArea = pathname === '/' || /^\/[0-9a-f-]{36}$/i.test(pathname);
 
   function setSidebar(next: boolean) {
@@ -83,7 +109,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden">
+    <div className="flex overflow-hidden" style={{ height: "var(--app-viewport-height, 100dvh)" }}>
       {/* Icon rail */}
       <nav className="hidden w-14 shrink-0 flex-col items-center border-r border-line bg-surface py-3 lg:flex">
         <Link
