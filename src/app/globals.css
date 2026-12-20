@@ -82,6 +82,12 @@ body {
   outline-offset: 2px;
 }
 
+/* The chat composer textarea should not show the browser-style accent ring. */
+.chat-composer textarea:focus-visible {
+  outline: none;
+  outline-offset: 0;
+}
+
 /* Uppercase micro-label used across the interface. */
 .label {
   font-size: 0.6875rem;
