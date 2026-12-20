@@ -40,14 +40,13 @@ export function Composer({
   function submit() {
     const trimmed = text.trim();
     if ((!trimmed && files.length === 0) || streaming) return;
+    // Release input focus immediately so mobile virtual keyboards close after sending.
+    textareaRef.current?.blur();
     onSend(trimmed, files);
     setText('');
     setFiles([]);
     setFileError('');
-    requestAnimationFrame(() => {
-      resize();
-      textareaRef.current?.focus();
-    });
+    requestAnimationFrame(resize);
   }
 
   function addFiles(incoming: FileList | null) {
