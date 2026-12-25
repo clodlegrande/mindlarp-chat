@@ -40,8 +40,8 @@ export async function startCheckout(formData: FormData) {
 }
 
 /**
- * Reconcile the latest order with RollyPay. Used when the customer is back
- * from the pay page but the webhook has not landed.
+ * Refresh the locally stored payment status. The main-site webhook is the
+ * only component that verifies provider events and changes payment state.
  */
 export async function refreshPaymentStatus(): Promise<ActionResult<string>> {
   try {
