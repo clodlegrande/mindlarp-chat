@@ -180,11 +180,11 @@ export async function createCheckout(
   if (!PLANS[planId]) throw new AccountError(400, 'Unknown subscription plan.');
   if (!accessToken) throw new AccountError(401, 'Authentication required.');
 
-  const baseUrl = (
+  const baseUrl = new URL(
     process.env.MAIN_SITE_URL ||
     process.env.NEXT_PUBLIC_MAIN_SITE_URL ||
-    'https://mindlarp.com'
-  ).replace(/\/+$/, '');
+    'https://mindlarp.com',
+  ).origin;
 
   let response: Response;
   try {
@@ -210,7 +210,15 @@ export async function createCheckout(
   if (!response.ok) {
     throw new AccountError(response.status, result.error || 'Could not create a payment.');
   }
-  if (!result.payUrl || !/^https:\/\//i.test(result.payUrl) || !result.orderId) {
+  let paymentUrl: URL;
+  try {
+    paymentUrl = new URL(result.payUrl || '');
+  } catch {
+    throw new AccountError(502, 'Billing service returned an invalid payment link.');
+  }
+  if (paymentUrl.protocol !== 'https:' || !result.orderId) {
+    throw new AccountError(502, 'Billing service returned an invalid payment link.');
+  }
     throw new AccountError(502, 'Billing service returned an invalid payment link.');
   }
   return { payUrl: result.payUrl, orderId: result.orderId };
