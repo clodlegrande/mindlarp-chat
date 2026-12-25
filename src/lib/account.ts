@@ -61,13 +61,6 @@ const PLANS = {
 export type PlanId = keyof typeof PLANS;
 export const PLAN_IDS = Object.keys(PLANS) as PlanId[];
 
-const CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
-const CHECKOUT_MAX_PENDING = 5;
-
-function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://chat.mindlarp.com').replace(/\/$/, '');
-}
-
 function dbUnavailable(): never {
   throw new AccountError(503, 'Billing database is temporarily unavailable.');
 }
