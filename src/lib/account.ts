@@ -219,9 +219,7 @@ export async function createCheckout(
   if (paymentUrl.protocol !== 'https:' || !result.orderId) {
     throw new AccountError(502, 'Billing service returned an invalid payment link.');
   }
-    throw new AccountError(502, 'Billing service returned an invalid payment link.');
-  }
-  return { payUrl: result.payUrl, orderId: result.orderId };
+  return { payUrl: paymentUrl.toString(), orderId: result.orderId };
 }
 
 /** Read the latest payment order and canonical billing record.
