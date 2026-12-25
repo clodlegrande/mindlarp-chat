@@ -173,12 +173,13 @@ export async function countApiUsageToday(accountId: string): Promise<number> {
 
 /** Create checkout through the main-site billing API; RollyPay credentials stay on mindlarp-site. */
 export async function createCheckout(
-  _user: User,
+  user: User,
   planId: PlanId,
   accessToken: string,
 ): Promise<{ payUrl: string; orderId: string }> {
   if (!PLANS[planId]) throw new AccountError(400, 'Unknown subscription plan.');
   if (!accessToken) throw new AccountError(401, 'Authentication required.');
+  await resolveCanonicalAccount(user);
 
   const baseUrl = new URL(
     process.env.MAIN_SITE_URL ||
