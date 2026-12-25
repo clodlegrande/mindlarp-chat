@@ -184,7 +184,7 @@ export async function createCheckout(
     process.env.MAIN_SITE_URL ||
     process.env.NEXT_PUBLIC_MAIN_SITE_URL ||
     'https://mindlarp.com'
-  ).replace(/\\/$/, '');
+  ).replace(/\/+$/, '');
 
   let response: Response;
   try {
@@ -210,7 +210,7 @@ export async function createCheckout(
   if (!response.ok) {
     throw new AccountError(response.status, result.error || 'Could not create a payment.');
   }
-  if (!result.payUrl || !/^https:\\/\\//i.test(result.payUrl) || !result.orderId) {
+  if (!result.payUrl || !/^https:\/\//i.test(result.payUrl) || !result.orderId) {
     throw new AccountError(502, 'Billing service returned an invalid payment link.');
   }
   return { payUrl: result.payUrl, orderId: result.orderId };
