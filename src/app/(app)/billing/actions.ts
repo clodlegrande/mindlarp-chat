@@ -22,8 +22,12 @@ export async function startCheckout(formData: FormData) {
 
   let payUrl: string | undefined;
   try {
-    const { user } = await requireUser();
-    const result = await createCheckout(user, planId as PlanId);
+    const { supabase, user } = await requireUser();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      redirect('/billing?checkout=unavailable');
+    }
+    const result = await createCheckout(user, planId as PlanId, session.access_token);
     payUrl = result.payUrl;
   } catch {
     redirect('/billing?checkout=unavailable');
