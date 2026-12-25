@@ -1,7 +1,5 @@
 import 'server-only';
 
-import { randomUUID } from 'node:crypto';
-
 import type { User } from '@supabase/supabase-js';
 
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -62,15 +60,6 @@ const PLANS = {
 
 export type PlanId = keyof typeof PLANS;
 export const PLAN_IDS = Object.keys(PLANS) as PlanId[];
-
-const ROLLYPAY_BASE_URL = 'https://rollypay.io/api/v1';
-const CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
-const CHECKOUT_MAX_PENDING = 5;
-const SETTLED_STATUSES = ['paid', 'refunded', 'chargeback'];
-
-function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://chat.mindlarp.com').replace(/\/$/, '');
-}
 
 function dbUnavailable(): never {
   throw new AccountError(503, 'Billing database is temporarily unavailable.');
@@ -175,105 +164,60 @@ export async function countApiUsageToday(accountId: string): Promise<number> {
   return count ?? 0;
 }
 
-/** Create a RollyPay payment order and return its hosted pay page URL. */
+/** Create checkout through the main-site billing API; RollyPay credentials stay on mindlarp-site. */
 export async function createCheckout(
   user: User,
   planId: PlanId,
+  accessToken: string,
 ): Promise<{ payUrl: string; orderId: string }> {
-  const account = await resolveCanonicalAccount(user);
-  const plan = PLANS[planId];
-  const apiKey = process.env.ROLLYPAY_API_KEY;
-  if (!apiKey) throw new AccountError(503, 'RollyPay is not configured yet.');
+  if (!PLANS[planId]) throw new AccountError(400, 'Unknown subscription plan.');
+  if (!accessToken) throw new AccountError(401, 'Authentication required.');
+  await resolveCanonicalAccount(user);
 
-  const admin = createAdminClient();
-  const windowStart = new Date(Date.now() - CHECKOUT_WINDOW_MS).toISOString();
-  const { count, error: countError } = await admin
-    .schema('mindlarp')
-    .from('payment_orders')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', account.id)
-    .eq('status', 'pending')
-    .gte('created_at', windowStart);
-  if (countError) dbUnavailable();
-  if ((count ?? 0) >= CHECKOUT_MAX_PENDING) {
-    throw new AccountError(429, 'Too many checkout attempts. Try again in a few minutes.');
-  }
+  const baseUrl = new URL(
+    process.env.MAIN_SITE_URL ||
+    process.env.NEXT_PUBLIC_MAIN_SITE_URL ||
+    'https://mindlarp.com',
+  ).origin;
 
-  const testMode =
-    process.env.ROLLYPAY_TEST_MODE === 'true' && process.env.VERCEL_ENV !== 'production';
-  const orderId = `mlp_${randomUUID()}`;
-  const { data: inserted, error: insertError } = await admin
-    .schema('mindlarp')
-    .from('payment_orders')
-    .insert({
-      order_id: orderId,
-      user_id: account.id,
-      plan_id: planId,
-      amount_rub: plan.amount,
-      currency: 'RUB',
-      status: 'pending',
-      test_mode: testMode,
-    })
-    .select('id')
-    .single();
-  if (insertError || !inserted) throw new AccountError(502, 'Could not create a payment order.');
-
-  let payment: { payment_id?: string; pay_url?: string; expires_at?: string; error?: string } = {};
-  let created = false;
+  let response: Response;
   try {
-    const response = await fetch(`${ROLLYPAY_BASE_URL}/payments`, {
+    response = await fetch(`${baseUrl}/api/chat-console`, {
       method: 'POST',
       headers: {
+        Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
-        'X-API-Key': apiKey,
-        'X-Nonce': randomUUID(),
       },
-      body: JSON.stringify({
-        amount: plan.amount.toFixed(2),
-        payment_currency: 'RUB',
-        order_id: orderId,
-        description: `MindLarp ${plan.name} — 1 month`,
-        customer_id: account.id,
-        success_redirect_url: `${siteUrl()}/billing?checkout=return`,
-        fail_redirect_url: `${siteUrl()}/billing?checkout=failed`,
-        metadata: { planId, userId: account.id },
-        ...(testMode ? { test: true } : {}),
-      }),
+      body: JSON.stringify({ action: 'checkout', planId }),
       cache: 'no-store',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(20000),
     });
-    payment = (await response.json().catch(() => ({}))) as typeof payment;
-    created = response.ok;
   } catch {
-    // RollyPay unreachable: mark the order failed below.
+    throw new AccountError(503, 'Main-site billing service is temporarily unavailable.');
   }
 
-  if (!created || !payment.payment_id || !payment.pay_url) {
-    await admin
-      .schema('mindlarp')
-      .from('payment_orders')
-      .update({ status: 'creation_failed', updated_at: new Date().toISOString() })
-      .eq('id', inserted.id);
-    throw new AccountError(502, payment.error || 'RollyPay could not create the payment.');
+  const result = (await response.json().catch(() => ({}))) as {
+    payUrl?: string;
+    orderId?: string;
+    error?: string;
+  };
+  if (!response.ok) {
+    throw new AccountError(response.status, result.error || 'Could not create a payment.');
   }
-
-  await admin
-    .schema('mindlarp')
-    .from('payment_orders')
-    .update({
-      provider_payment_id: payment.payment_id,
-      pay_url: payment.pay_url,
-      expires_at: payment.expires_at ?? null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', inserted.id);
-  return { payUrl: payment.pay_url, orderId };
+  let paymentUrl: URL;
+  try {
+    paymentUrl = new URL(result.payUrl || '');
+  } catch {
+    throw new AccountError(502, 'Billing service returned an invalid payment link.');
+  }
+  if (paymentUrl.protocol !== 'https:' || !result.orderId) {
+    throw new AccountError(502, 'Billing service returned an invalid payment link.');
+  }
+  return { payUrl: paymentUrl.toString(), orderId: result.orderId };
 }
 
-/**
- * Latest payment order plus the refreshed billing record. When the webhook has
- * not landed yet, reconcile straight from RollyPay through the same idempotent
- * database function, which re-checks amount, currency and order ownership.
+/** Read the latest payment order and canonical billing record.
+ * Payment state is updated only by the verified main-site webhook.
  */
 export async function readPaymentStatus(
   user: User,
@@ -283,61 +227,27 @@ export async function readPaymentStatus(
   const select =
     'order_id,plan_id,status,provider_payment_id,pay_url,amount_rub,currency,test_mode,expires_at,paid_at,created_at';
 
-  const readOrder = async (): Promise<PaymentOrder | null> => {
-    const { data, error } = await admin
-      .schema('mindlarp')
-      .from('payment_orders')
-      .select(select)
-      .eq('user_id', account.id)
-      .order('created_at', { ascending: false })
-      .limit(1);
-    if (error) dbUnavailable();
-    return (data?.[0] as PaymentOrder | undefined) ?? null;
-  };
+  const { data: orders, error: orderError } = await admin
+    .schema('mindlarp')
+    .from('payment_orders')
+    .select(select)
+    .eq('user_id', account.id)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (orderError) dbUnavailable();
 
-  let order = await readOrder();
-  if (!order) return { order: null, billing: account.billing ?? {} };
-
-  const apiKey = process.env.ROLLYPAY_API_KEY;
-  if (order.provider_payment_id && !SETTLED_STATUSES.includes(order.status) && apiKey) {
-    try {
-      const response = await fetch(
-        `${ROLLYPAY_BASE_URL}/payments/${encodeURIComponent(order.provider_payment_id)}`,
-        {
-          headers: { 'X-API-Key': apiKey, 'X-Nonce': randomUUID() },
-          cache: 'no-store',
-          signal: AbortSignal.timeout(10000),
-        },
-      );
-      const remote = (await response.json().catch(() => ({}))) as {
-        status?: string;
-        amount?: string;
-        payment_currency?: string;
-      };
-      if (response.ok && remote.status && remote.amount && remote.payment_currency) {
-        await admin.schema('mindlarp').rpc('apply_rollypay_event', {
-          p_order_id: order.order_id,
-          p_payment_id: order.provider_payment_id,
-          p_status: remote.status,
-          p_amount: remote.amount,
-          p_currency: remote.payment_currency,
-          p_test: order.test_mode,
-        });
-        order = await readOrder();
-      }
-    } catch {
-      // RollyPay unreachable: report the stored state rather than failing.
-    }
-  }
-
-  const { data: refreshed, error } = await admin
+  const { data: refreshed, error: billingError } = await admin
     .schema('mindlarp')
     .from('users')
     .select('billing')
     .eq('id', account.id)
     .limit(1);
-  if (error) dbUnavailable();
-  return { order, billing: (refreshed?.[0]?.billing as BillingRecord | null) ?? {} };
+  if (billingError) dbUnavailable();
+
+  return {
+    order: (orders?.[0] as PaymentOrder | undefined) ?? null,
+    billing: (refreshed?.[0]?.billing as BillingRecord | null) ?? {},
+  };
 }
 
 /**

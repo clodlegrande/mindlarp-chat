@@ -22,8 +22,12 @@ export async function startCheckout(formData: FormData) {
 
   let payUrl: string | undefined;
   try {
-    const { user } = await requireUser();
-    const result = await createCheckout(user, planId as PlanId);
+    const { supabase, user } = await requireUser();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) {
+      redirect('/billing?checkout=unavailable');
+    }
+    const result = await createCheckout(user, planId as PlanId, session.access_token);
     payUrl = result.payUrl;
   } catch {
     redirect('/billing?checkout=unavailable');
@@ -36,8 +40,8 @@ export async function startCheckout(formData: FormData) {
 }
 
 /**
- * Reconcile the latest order with RollyPay. Used when the customer is back
- * from the pay page but the webhook has not landed.
+ * Refresh the locally stored payment status. The main-site webhook is the
+ * only component that verifies provider events and changes payment state.
  */
 export async function refreshPaymentStatus(): Promise<ActionResult<string>> {
   try {
