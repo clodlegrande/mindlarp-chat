@@ -1,7 +1,5 @@
 import 'server-only';
 
-import { randomUUID } from 'node:crypto';
-
 import type { User } from '@supabase/supabase-js';
 
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -63,10 +61,8 @@ const PLANS = {
 export type PlanId = keyof typeof PLANS;
 export const PLAN_IDS = Object.keys(PLANS) as PlanId[];
 
-const ROLLYPAY_BASE_URL = 'https://rollypay.io/api/v1';
 const CHECKOUT_WINDOW_MS = 10 * 60 * 1000;
 const CHECKOUT_MAX_PENDING = 5;
-const SETTLED_STATUSES = ['paid', 'refunded', 'chargeback'];
 
 function siteUrl(): string {
   return (process.env.NEXT_PUBLIC_SITE_URL || 'https://chat.mindlarp.com').replace(/\/$/, '');
@@ -220,10 +216,8 @@ export async function createCheckout(
   return { payUrl: result.payUrl, orderId: result.orderId };
 }
 
-/**
- * Latest payment order plus the refreshed billing record. When the webhook has
- * not landed yet, reconcile straight from RollyPay through the same idempotent
- * database function, which re-checks amount, currency and order ownership.
+/** Read the latest payment order and canonical billing record.
+ * Payment state is updated only by the verified main-site webhook.
  */
 export async function readPaymentStatus(
   user: User,
@@ -233,61 +227,27 @@ export async function readPaymentStatus(
   const select =
     'order_id,plan_id,status,provider_payment_id,pay_url,amount_rub,currency,test_mode,expires_at,paid_at,created_at';
 
-  const readOrder = async (): Promise<PaymentOrder | null> => {
-    const { data, error } = await admin
-      .schema('mindlarp')
-      .from('payment_orders')
-      .select(select)
-      .eq('user_id', account.id)
-      .order('created_at', { ascending: false })
-      .limit(1);
-    if (error) dbUnavailable();
-    return (data?.[0] as PaymentOrder | undefined) ?? null;
-  };
+  const { data: orders, error: orderError } = await admin
+    .schema('mindlarp')
+    .from('payment_orders')
+    .select(select)
+    .eq('user_id', account.id)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  if (orderError) dbUnavailable();
 
-  let order = await readOrder();
-  if (!order) return { order: null, billing: account.billing ?? {} };
-
-  const apiKey = process.env.ROLLYPAY_API_KEY;
-  if (order.provider_payment_id && !SETTLED_STATUSES.includes(order.status) && apiKey) {
-    try {
-      const response = await fetch(
-        `${ROLLYPAY_BASE_URL}/payments/${encodeURIComponent(order.provider_payment_id)}`,
-        {
-          headers: { 'X-API-Key': apiKey, 'X-Nonce': randomUUID() },
-          cache: 'no-store',
-          signal: AbortSignal.timeout(10000),
-        },
-      );
-      const remote = (await response.json().catch(() => ({}))) as {
-        status?: string;
-        amount?: string;
-        payment_currency?: string;
-      };
-      if (response.ok && remote.status && remote.amount && remote.payment_currency) {
-        await admin.schema('mindlarp').rpc('apply_rollypay_event', {
-          p_order_id: order.order_id,
-          p_payment_id: order.provider_payment_id,
-          p_status: remote.status,
-          p_amount: remote.amount,
-          p_currency: remote.payment_currency,
-          p_test: order.test_mode,
-        });
-        order = await readOrder();
-      }
-    } catch {
-      // RollyPay unreachable: report the stored state rather than failing.
-    }
-  }
-
-  const { data: refreshed, error } = await admin
+  const { data: refreshed, error: billingError } = await admin
     .schema('mindlarp')
     .from('users')
     .select('billing')
     .eq('id', account.id)
     .limit(1);
-  if (error) dbUnavailable();
-  return { order, billing: (refreshed?.[0]?.billing as BillingRecord | null) ?? {} };
+  if (billingError) dbUnavailable();
+
+  return {
+    order: (orders?.[0] as PaymentOrder | undefined) ?? null,
+    billing: (refreshed?.[0]?.billing as BillingRecord | null) ?? {},
+  };
 }
 
 /**
