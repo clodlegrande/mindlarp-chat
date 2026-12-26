@@ -27,9 +27,27 @@ export async function startCheckout(formData: FormData) {
     if (!session?.access_token) {
       redirect('/billing?checkout=unavailable');
     }
-    const result = await createCheckout(user, planId as PlanId, session.access_token);
-    payUrl = result.payUrl;
-  } catch {
+    try {
+      const result = await createCheckout(user, planId as PlanId, session.access_token);
+      payUrl = result.payUrl;
+    } catch (error) {
+      // Keep the customer-facing message generic, but preserve the actual
+      // failure in Vercel runtime logs so checkout problems are diagnosable.
+      console.error('[billing] Checkout creation failed', {
+        name: error instanceof Error ? error.name : 'UnknownError',
+        message: error instanceof Error ? error.message : String(error),
+        status:
+          typeof error === 'object' && error !== null && 'status' in error
+            ? (error as { status?: unknown }).status
+            : undefined,
+      });
+      redirect('/billing?checkout=unavailable');
+    }
+  } catch (error) {
+    console.error('[billing] Checkout authentication failed', {
+      name: error instanceof Error ? error.name : 'UnknownError',
+      message: error instanceof Error ? error.message : String(error),
+    });
     redirect('/billing?checkout=unavailable');
   }
 
