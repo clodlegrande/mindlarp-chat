@@ -1,16 +1,15 @@
 import 'server-only';
 
+import { randomUUID } from 'node:crypto';
 import type { User } from '@supabase/supabase-js';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
  * Canonical MindLarp account and RollyPay payment flow.
- *
- * The account/billing records live in the `mindlarp` schema of the shared
- * Supabase project (migrations owned by mindlarp-site); this module is the
- * chat's server-side access to them. Always uses the service-role key, never
- * a browser token.
+ * Payment creation and webhook processing run on chat.mindlarp.com.
+ * RollyPay credentials are server-only environment variables in the chat
+ * Vercel project; never expose them to browser code.
  */
 
 export class AccountError extends Error {
@@ -81,8 +80,6 @@ export async function resolveCanonicalAccount(user: User): Promise<CanonicalAcco
   if (linkError) dbUnavailable();
   let siteUserId = links?.[0]?.site_user_id as string | undefined;
 
-  // Self-heal the link's email after an address change; the billing account
-  // stays attached to the same user regardless of the new address.
   const linkEmail = links?.[0]?.email as string | undefined;
   const currentEmail = user.email?.trim().toLowerCase();
   if (siteUserId && currentEmail && linkEmail !== currentEmail) {
@@ -101,7 +98,6 @@ export async function resolveCanonicalAccount(user: User): Promise<CanonicalAcco
       );
     }
 
-    // eq, not ilike: '_' and '%' are legal in emails and would act as wildcards.
     const { data: candidates, error: candidateError } = await admin
       .schema('mindlarp')
       .from('users')
@@ -120,7 +116,6 @@ export async function resolveCanonicalAccount(user: User): Promise<CanonicalAcco
         { site_user_id: canonicalUser.id, auth_user_id: user.id, email },
         { onConflict: 'auth_user_id', ignoreDuplicates: true },
       );
-    // 23505: the canonical account is already linked to another chat identity.
     if (insertError && insertError.code !== '23505') dbUnavailable();
 
     const { data: refreshed, error: refreshError } = await admin
@@ -164,61 +159,119 @@ export async function countApiUsageToday(accountId: string): Promise<number> {
   return count ?? 0;
 }
 
-/** Create checkout through the main-site billing API; RollyPay credentials stay on mindlarp-site. */
+/**
+ * Create a RollyPay Sandbox payment directly from the chat backend.
+ * Sandbox is deliberately forced here so checkout tests cannot charge money.
+ */
 export async function createCheckout(
   user: User,
   planId: PlanId,
-  accessToken: string,
 ): Promise<{ payUrl: string; orderId: string }> {
-  if (!PLANS[planId]) throw new AccountError(400, 'Unknown subscription plan.');
-  if (!accessToken) throw new AccountError(401, 'Authentication required.');
-  await resolveCanonicalAccount(user);
+  const plan = PLANS[planId];
+  if (!plan) throw new AccountError(400, 'Unknown subscription plan.');
 
-  const baseUrl = new URL(
-    process.env.MAIN_SITE_URL ||
-    process.env.NEXT_PUBLIC_MAIN_SITE_URL ||
-    'https://mindlarp.com',
-  ).origin;
+  const apiKey = process.env.ROLLYPAY_API_KEY;
+  if (!apiKey) throw new AccountError(503, 'RollyPay API key is not configured on chat.');
+
+  const account = await resolveCanonicalAccount(user);
+  const admin = createAdminClient();
+  const orderId = `mlp_${randomUUID()}`;
+
+  const { data: inserted, error: insertError } = await admin
+    .schema('mindlarp')
+    .from('payment_orders')
+    .insert({
+      order_id: orderId,
+      user_id: account.id,
+      plan_id: planId,
+      amount_rub: plan.amount,
+      currency: 'RUB',
+      status: 'pending',
+      test_mode: true,
+    })
+    .select('id')
+    .single();
+
+  if (insertError || !inserted) {
+    throw new AccountError(503, 'Could not create a payment order in the billing database.');
+  }
 
   let response: Response;
   try {
-    response = await fetch(`${baseUrl}/api/chat-console`, {
+    response = await fetch('https://rollypay.io/api/v1/payments', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
+        'X-API-Key': apiKey,
+        'X-Nonce': randomUUID(),
       },
-      body: JSON.stringify({ action: 'checkout', planId }),
+      body: JSON.stringify({
+        amount: plan.amount.toFixed(2),
+        payment_currency: 'RUB',
+        order_id: orderId,
+        description: `MindLarp ${plan.name} — 1 month`,
+        customer_id: account.id,
+        success_redirect_url: 'https://chat.mindlarp.com/payment/success',
+        fail_redirect_url: 'https://chat.mindlarp.com/payment/failed',
+        metadata: { planId, userId: account.id },
+        test: true,
+      }),
       cache: 'no-store',
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(15000),
     });
   } catch {
-    throw new AccountError(503, 'Main-site billing service is temporarily unavailable.');
+    await admin.schema('mindlarp').from('payment_orders')
+      .update({ status: 'creation_failed', updated_at: new Date().toISOString() })
+      .eq('id', inserted.id);
+    throw new AccountError(502, 'Could not connect to RollyPay.');
   }
 
-  const result = (await response.json().catch(() => ({}))) as {
-    payUrl?: string;
-    orderId?: string;
+  const payment = (await response.json().catch(() => ({}))) as {
+    payment_id?: string;
+    pay_url?: string;
+    expires_at?: string;
     error?: string;
+    message?: string;
   };
-  if (!response.ok) {
-    throw new AccountError(response.status, result.error || 'Could not create a payment.');
+
+  if (!response.ok || !payment.payment_id || !payment.pay_url) {
+    await admin.schema('mindlarp').from('payment_orders')
+      .update({ status: 'creation_failed', updated_at: new Date().toISOString() })
+      .eq('id', inserted.id);
+    throw new AccountError(
+      502,
+      payment.error || payment.message || `RollyPay rejected the request (${response.status}).`,
+    );
   }
-  let paymentUrl: URL;
+
+  let payUrl: URL;
   try {
-    paymentUrl = new URL(result.payUrl || '');
+    payUrl = new URL(payment.pay_url);
   } catch {
-    throw new AccountError(502, 'Billing service returned an invalid payment link.');
+    throw new AccountError(502, 'RollyPay returned an invalid payment URL.');
   }
-  if (paymentUrl.protocol !== 'https:' || !result.orderId) {
-    throw new AccountError(502, 'Billing service returned an invalid payment link.');
+  if (payUrl.protocol !== 'https:') {
+    throw new AccountError(502, 'RollyPay returned an insecure payment URL.');
   }
-  return { payUrl: paymentUrl.toString(), orderId: result.orderId };
+
+  const { error: updateError } = await admin.schema('mindlarp')
+    .from('payment_orders')
+    .update({
+      provider_payment_id: payment.payment_id,
+      pay_url: payUrl.toString(),
+      expires_at: payment.expires_at ?? null,
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', inserted.id);
+
+  if (updateError) {
+    throw new AccountError(503, 'Payment was created, but the order could not be updated.');
+  }
+
+  return { payUrl: payUrl.toString(), orderId };
 }
 
-/** Read the latest payment order and canonical billing record.
- * Payment state is updated only by the verified main-site webhook.
- */
+/** Read the latest order and canonical billing record. */
 export async function readPaymentStatus(
   user: User,
 ): Promise<{ order: PaymentOrder | null; billing: BillingRecord }> {
@@ -252,8 +305,7 @@ export async function readPaymentStatus(
 
 /**
  * Cancel at period end: access stays until currentPeriodEnd, then the plan
- * auto-cancels (hourly sweep + lazy expiry). Works for every plan source,
- * including admin-granted subscriptions.
+ * auto-cancels (hourly sweep + lazy expiry). Works for every plan source.
  */
 export async function setSubscriptionCanceled(user: User, canceled: boolean): Promise<void> {
   const account = await resolveCanonicalAccount(user);
