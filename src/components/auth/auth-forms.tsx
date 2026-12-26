@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -9,6 +9,11 @@ import { createClient } from '@/lib/supabase/client';
 import { OAuthButtons } from '@/components/auth/oauth-buttons';
 import { safeRelativePath } from '@/lib/utils';
 
+function callbackUrl(next: string) {
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  return `${window.location.origin}${basePath}/auth/callback?next=${encodeURIComponent(next)}`;
+}
+
 function AuthError() {
   const searchParams = useSearchParams();
   const error = searchParams.get('error');
@@ -16,7 +21,7 @@ function AuthError() {
     error === 'oauth'
       ? (searchParams.get('message') ?? 'The OAuth sign-in failed.')
       : error === 'auth'
-        ? 'The confirmation link is invalid or expired. Please try again.'
+        ? 'The confirmation or recovery link is invalid or expired. Request a new email and try again.'
         : error === 'deleted'
           ? 'Your account and all chat data were permanently deleted.'
           : '';
@@ -46,41 +51,43 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
     setError('');
     setMessage('');
 
-    const supabase = createClient();
-    const normalizedEmail = email.trim().toLowerCase();
+    try {
+      const supabase = createClient();
+      const normalizedEmail = email.trim().toLowerCase();
 
-    if (isSignUp) {
-      const { data, error: authError } = await supabase.auth.signUp({
-        email: normalizedEmail,
-        password,
-        options: {
-          emailRedirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/callback?next=/`,
-        },
-      });
+      if (isSignUp) {
+        const { data, error: authError } = await supabase.auth.signUp({
+          email: normalizedEmail,
+          password,
+          options: { emailRedirectTo: callbackUrl('/') },
+        });
 
-      if (authError) {
-        setError(authError.message);
-      } else if (data.session) {
-        router.replace('/');
-        router.refresh();
+        if (authError) {
+          setError(authError.message);
+        } else if (data.session) {
+          router.replace('/');
+          router.refresh();
+        } else {
+          setMessage('Check your email and follow the confirmation link to activate your account.');
+        }
       } else {
-        setMessage('Check your email and follow the confirmation link to activate your account.');
-      }
-    } else {
-      const { error: authError } = await supabase.auth.signInWithPassword({
-        email: normalizedEmail,
-        password,
-      });
+        const { error: authError } = await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
 
-      if (authError) {
-        setError(authError.message);
-      } else {
-        router.replace(safeRelativePath(searchParams.get('next'), window.location.origin));
-        router.refresh();
+        if (authError) {
+          setError(authError.message);
+        } else {
+          router.replace(safeRelativePath(searchParams.get('next'), window.location.origin));
+          router.refresh();
+        }
       }
+    } catch {
+      setError('Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
     }
-
-    setBusy(false);
   }
 
   return (
@@ -122,10 +129,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         </div>
       </label>
       {error && (
-        <p
-          role="alert"
-          className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger"
-        >
+        <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
           {error}
         </p>
       )}
@@ -133,6 +137,13 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         <p role="status" className="rounded-md border border-line px-3 py-2 text-xs text-muted">
           {message}
         </p>
+      )}
+      {!isSignUp && (
+        <div className="-mt-1 text-right text-xs">
+          <Link href="/forgot-password" className="text-accent hover:underline">
+            Forgot password?
+          </Link>
+        </div>
       )}
       <button
         type="submit"
@@ -142,6 +153,174 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         {busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
       </button>
     </form>
+  );
+}
+
+export function ForgotPasswordForm() {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    try {
+      const supabase = createClient();
+      const { error: authError } = await supabase.auth.resetPasswordForEmail(
+        email.trim().toLowerCase(),
+        { redirectTo: callbackUrl('/reset-password') },
+      );
+
+      if (authError) setError(authError.message);
+      else setMessage('If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.');
+    } catch {
+      setError('Could not send the email. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="font-display text-3xl">Reset password</h1>
+        <p className="mt-1 text-sm text-muted">Enter the email address linked to your MindLarp account.</p>
+      </div>
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <label className="flex flex-col gap-1.5 text-sm">
+          <span className="text-muted">Email</span>
+          <input
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            placeholder="you@example.com"
+            className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
+          />
+        </label>
+        {error && <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">{error}</p>}
+        {message && <p role="status" className="rounded-md border border-line px-3 py-2 text-xs text-muted">{message}</p>}
+        <button
+          type="submit"
+          disabled={busy}
+          className="flex h-10 items-center justify-center rounded-md bg-ink text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {busy ? 'Sending…' : 'Send reset link'}
+        </button>
+      </form>
+      <p className="text-center text-sm text-muted">
+        Remembered your password? <Link href="/sign-in" className="text-accent hover:underline">Sign in</Link>
+      </p>
+    </div>
+  );
+}
+
+export function ResetPasswordForm() {
+  const router = useRouter();
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [ready, setReady] = useState<boolean | null>(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    createClient().auth.getSession().then(({ data }) => {
+      if (active) setReady(Boolean(data.session));
+    });
+    return () => { active = false; };
+  }, []);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setError('');
+    setMessage('');
+
+    if (password.length < 6) {
+      setError('Password must contain at least 6 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    setBusy(true);
+    try {
+      const { error: authError } = await createClient().auth.updateUser({ password });
+      if (authError) {
+        setError(authError.message);
+      } else {
+        setMessage('Your password has been updated. Redirecting…');
+        router.replace('/');
+        router.refresh();
+      }
+    } catch {
+      setError('Could not update the password. Request a new reset link and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="font-display text-3xl">Choose a new password</h1>
+        <p className="mt-1 text-sm text-muted">Create a new password for your MindLarp account.</p>
+      </div>
+      {ready === false ? (
+        <div className="flex flex-col gap-4">
+          <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
+            This reset link is invalid or expired. Request a new one to continue.
+          </p>
+          <Link href="/forgot-password" className="text-center text-sm text-accent hover:underline">Request another link</Link>
+        </div>
+      ) : (
+        <form onSubmit={submit} className="flex flex-col gap-3">
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-muted">New password</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={6}
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              placeholder="At least 6 characters"
+              className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
+            />
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="text-muted">Confirm new password</span>
+            <input
+              type="password"
+              autoComplete="new-password"
+              minLength={6}
+              required
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              placeholder="Repeat your password"
+              className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
+            />
+          </label>
+          {error && <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">{error}</p>}
+          {message && <p role="status" className="rounded-md border border-line px-3 py-2 text-xs text-muted">{message}</p>}
+          <button
+            type="submit"
+            disabled={busy || ready !== true}
+            className="flex h-10 items-center justify-center rounded-md bg-ink text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {busy ? 'Saving…' : 'Save new password'}
+          </button>
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -161,10 +340,7 @@ export function SignInForm() {
       </div>
       <OAuthButtons />
       <p className="text-center text-sm text-muted">
-        New here?{' '}
-        <Link href="/sign-up" className="text-accent hover:underline">
-          Create an account
-        </Link>
+        New here? <Link href="/sign-up" className="text-accent hover:underline">Create an account</Link>
       </p>
     </div>
   );
@@ -175,9 +351,7 @@ export function SignUpForm() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="font-display text-3xl">Create account</h1>
-        <p className="mt-1 text-sm text-muted">
-          Use your email and a password, or continue with a provider.
-        </p>
+        <p className="mt-1 text-sm text-muted">Use your email and a password, or continue with a provider.</p>
       </div>
       <AuthError />
       <PasswordForm mode="sign-up" />
@@ -188,10 +362,7 @@ export function SignUpForm() {
       </div>
       <OAuthButtons />
       <p className="text-center text-sm text-muted">
-        Already registered?{' '}
-        <Link href="/sign-in" className="text-accent hover:underline">
-          Sign in
-        </Link>
+        Already registered? <Link href="/sign-in" className="text-accent hover:underline">Sign in</Link>
       </p>
     </div>
   );
