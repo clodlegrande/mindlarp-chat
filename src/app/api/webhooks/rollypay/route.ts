@@ -21,8 +21,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'RollyPay webhook is not configured on chat.' }, { status: 503 });
   }
 
-  // Verify the exact bytes sent by RollyPay; parsing/re-serializing JSON first
-  // would invalidate the HMAC signature.
   const rawBody = await request.text();
   const timestamp = request.headers.get('x-timestamp') ?? '';
   const signature = request.headers.get('x-signature') ?? '';
@@ -37,9 +35,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid webhook headers.' }, { status: 401 });
   }
 
-  const expected = createHmac('sha256', secret)
-    .update(`${timestamp}.${rawBody}`)
-    .digest();
+  const expected = createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest();
   const received = Buffer.from(signature, 'hex');
   if (received.length !== expected.length || !timingSafeEqual(received, expected)) {
     return NextResponse.json({ error: 'Invalid webhook signature.' }, { status: 401 });
@@ -52,13 +48,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
 
+  // Payout notifications are unrelated to checkout payments and may not
+  // contain payment fields. Acknowledge them without touching billing.
+  if (event.event_type?.startsWith('payout.')) {
+    return NextResponse.json({ received: true, ignored: true });
+  }
+
   if (!event.order_id || !event.payment_id || !event.status ||
       event.amount === undefined || !event.currency) {
     return NextResponse.json({ error: 'Incomplete payment event.' }, { status: 400 });
   }
 
-  // This chat deployment is currently configured for Sandbox verification
-  // only. A live callback is not accepted or used to grant a subscription.
+  // Sandbox only: live callbacks are deliberately rejected.
   const isTestEvent = event.test === true ||
     request.headers.get('x-test-mode')?.toLowerCase() === 'true';
   if (!isTestEvent) {
@@ -72,19 +73,23 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ received: true, ignored: true });
   }
 
-  const admin = createAdminClient();
-  const { data, error } = await admin.schema('mindlarp').rpc('apply_rollypay_event', {
-    p_order_id: event.order_id,
-    p_payment_id: event.payment_id,
-    p_status: event.status,
-    p_amount: String(event.amount),
-    p_currency: event.currency,
-    p_test: true,
-  });
+  try {
+    const admin = createAdminClient();
+    const { data, error } = await admin.schema('mindlarp').rpc('apply_rollypay_event', {
+      p_order_id: event.order_id,
+      p_payment_id: event.payment_id,
+      p_status: event.status,
+      p_amount: String(event.amount),
+      p_currency: event.currency,
+      p_test: true,
+    });
 
-  if (error) {
-    return NextResponse.json({ error: 'Payment event could not be recorded.' }, { status: 503 });
+    if (error) {
+      return NextResponse.json({ error: 'Payment event could not be recorded.' }, { status: 503 });
+    }
+
+    return NextResponse.json({ received: true, accepted: Boolean(data) });
+  } catch {
+    return NextResponse.json({ error: 'Billing database is not configured.' }, { status: 503 });
   }
-
-  return NextResponse.json({ received: true, accepted: Boolean(data) });
 }
