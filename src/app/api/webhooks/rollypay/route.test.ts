@@ -21,7 +21,7 @@ function paymentEvent(overrides: Record<string, unknown> = {}): string {
     status: 'paid',
     amount: '1600.00',
     currency: 'RUB',
-    test: false,
+    test: true,
     ...overrides,
   });
 }
@@ -95,7 +95,7 @@ describe('RollyPay webhook', () => {
     expect(mockRpc).not.toHaveBeenCalled();
   });
 
-  it('applies a paid event through the idempotent database function', async () => {
+  it('applies a Sandbox paid event through the idempotent database function', async () => {
     const response = await POST(signedRequest(paymentEvent()));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ received: true, accepted: true });
@@ -105,7 +105,7 @@ describe('RollyPay webhook', () => {
       p_status: 'paid',
       p_amount: '1600.00',
       p_currency: 'RUB',
-      p_test: false,
+      p_test: true,
     });
   });
 
@@ -154,6 +154,12 @@ describe('RollyPay webhook', () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     const response = await POST(signedRequest(paymentEvent()));
     expect(response.status).toBe(503);
+    expect(mockRpc).not.toHaveBeenCalled();
+  });
+
+  it('rejects live payment callbacks', async () => {
+    const response = await POST(signedRequest(paymentEvent({ test: false })));
+    expect(response.status).toBe(403);
     expect(mockRpc).not.toHaveBeenCalled();
   });
 });
