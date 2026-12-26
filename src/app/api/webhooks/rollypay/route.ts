@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
   const timestampNumber = Number(timestamp);
 
   if (
-    !/^\\d+$/.test(timestamp) ||
+    !/^\d+$/.test(timestamp) ||
     !Number.isFinite(timestampNumber) ||
     Math.abs(Date.now() / 1000 - timestampNumber) > 300 ||
     !/^[a-f0-9]{64}$/i.test(signature)
