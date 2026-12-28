@@ -19,7 +19,7 @@ export const metadata: Metadata = { title: 'Billing' };
 const PLANS = [
   { id: 'pro', name: 'Pro', usd: '$19', rub: '1,600 ₽', quota: '500 requests / day' },
   { id: 'plus', name: 'Plus', usd: '$79', rub: '6,600 ₽', quota: '2,500 requests / day' },
-  { id: 'studio', name: 'Studio', usd: '$199', rub: '16,600 ₽', quota: '10,000 requests / day' },
+  { id: 'studio', name: 'Studio', usd: '$120', rub: '10,000 ₽', quota: '10,000 requests / day' },
 ] as const;
 
 const CHECKOUT_NOTICES: Record<string, string> = {
