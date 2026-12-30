@@ -38,7 +38,7 @@ export function ModePicker({
             title={entry.description}
             onClick={() => onChange(entry.value)}
             className={cn(
-              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[5px] px-2 text-xs font-medium transition-colors',
+              'flex h-7 cursor-pointer items-center gap-1 rounded-[5px] px-1.5 text-xs sm:gap-1.5 sm:px-2 font-medium transition-colors',
               active
                 ? entry.value === 'coding'
                   ? 'mode-coding-active bg-accent-soft text-accent'
