@@ -26,14 +26,14 @@ export function SkillsPicker({
           aria-expanded={open}
           title="Skills"
           className={cn(
-            'flex h-8 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium transition-colors',
+            'flex h-8 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors',
             enabled.length > 0
               ? 'border-accent/40 bg-accent-soft text-accent'
               : 'border-line bg-raised text-ink hover:bg-surface',
           )}
         >
           <Wand2 size={13} />
-          Skills
+          <span className="hidden sm:inline">Skills</span>
           {enabled.length > 0 && <span className="tabular-nums">{enabled.length}</span>}
         </button>
       )}
