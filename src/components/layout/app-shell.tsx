@@ -88,10 +88,12 @@ export function AppShell({
 
     updateViewportHeight();
     viewport.addEventListener('resize', updateViewportHeight);
+    viewport.addEventListener('scroll', updateViewportHeight);
     window.addEventListener('resize', updateViewportHeight);
 
     return () => {
       viewport.removeEventListener('resize', updateViewportHeight);
+      viewport.removeEventListener('scroll', updateViewportHeight);
       window.removeEventListener('resize', updateViewportHeight);
       document.documentElement.style.removeProperty('--app-viewport-height');
     };
@@ -109,7 +111,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex overflow-hidden" style={{ height: "var(--app-viewport-height, 100dvh)" }}>
+    <div className="flex min-h-0 min-w-0 overflow-hidden" style={{ height: "var(--app-viewport-height, 100dvh)" }}>
       {/* Icon rail */}
       <nav className="hidden w-14 shrink-0 flex-col items-center border-r border-line bg-surface py-3 lg:flex">
         <Link
