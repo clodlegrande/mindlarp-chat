@@ -15,14 +15,12 @@ export function Composer({
   toolbar,
   onSend,
   onStop,
-  autoFocus,
 }: {
   streaming: boolean;
   sendOnEnter: boolean;
   toolbar: React.ReactNode;
   onSend: (text: string, files: File[]) => void;
   onStop: () => void;
-  autoFocus?: boolean;
 }) {
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
