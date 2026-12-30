@@ -117,7 +117,7 @@ export function Composer({
         className="max-h-50 min-w-0 w-full resize-none overflow-y-hidden bg-transparent px-4 py-3 text-[0.9375rem] leading-relaxed placeholder:text-muted/70 focus:outline-none"
       />
 
-      <div className="flex min-w-0 flex-nowrap items-center gap-1.5 px-2.5 pb-2.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-2.5 pb-2.5">
         <input
           ref={fileInputRef}
           type="file"
@@ -135,10 +135,8 @@ export function Composer({
         >
           <Paperclip size={15} />
         </Button>
-        <div className="flex min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <div className="flex w-max min-w-max items-center gap-1.5">
-            {toolbar}
-          </div>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+          {toolbar}
         </div>
         <div className="ml-auto shrink-0">
           {streaming ? (
