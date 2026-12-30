@@ -34,7 +34,9 @@ export function Composer({
     const textarea = textareaRef.current;
     if (!textarea) return;
     textarea.style.height = 'auto';
-    textarea.style.height = `${Math.min(textarea.scrollHeight, 200)}px`;
+    const nextHeight = Math.min(textarea.scrollHeight, 200);
+    textarea.style.height = `${nextHeight}px`;
+    textarea.style.overflowY = textarea.scrollHeight > nextHeight ? 'auto' : 'hidden';
   }
 
   function submit() {
@@ -95,7 +97,7 @@ export function Composer({
       <textarea
         ref={textareaRef}
         value={text}
-        autoFocus={autoFocus}
+        autoFocus={false}
         rows={1}
         placeholder="Message your models…"
         aria-label="Message"
@@ -114,7 +116,7 @@ export function Composer({
             submit();
           }
         }}
-        className="max-h-50 w-full resize-none bg-transparent px-4 py-3 text-[0.9375rem] leading-relaxed placeholder:text-muted/70 focus:outline-none"
+        className="max-h-50 min-w-0 w-full resize-none overflow-y-hidden bg-transparent px-4 py-3 text-[0.9375rem] leading-relaxed placeholder:text-muted/70 focus:outline-none"
       />
 
       <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5">
