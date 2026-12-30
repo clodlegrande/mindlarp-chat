@@ -24,7 +24,7 @@ export function ModelPicker({
           type="button"
           onClick={toggle}
           aria-expanded={open}
-          className="flex h-8 max-w-52 cursor-pointer items-center gap-1.5 rounded-md border border-line bg-raised px-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface"
+          className="flex h-8 max-w-36 shrink cursor-pointer items-center gap-1.5 rounded-md border border-line bg-raised px-2.5 text-xs font-medium text-ink transition-colors hover:bg-surface sm:max-w-52"
         >
           <span className="truncate">{currentLabel}</span>
           <ChevronDown size={12} className="shrink-0 text-muted" />
