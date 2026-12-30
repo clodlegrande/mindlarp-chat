@@ -146,7 +146,7 @@ export function ChatView({
   }
 
   return (
-    <div className={cn('flex h-full flex-col', coding && 'mode-coding-shell')}>
+    <div className={cn('flex h-full min-w-0 flex-col', coding && 'mode-coding-shell')}>
       {/* Thread header */}
       <header className="flex items-center gap-2 border-b border-line px-4 py-2.5 md:px-6">
         <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{conversation.title}</h1>
@@ -296,7 +296,6 @@ export function ChatView({
             sendOnEnter={sendOnEnter}
             onSend={handleSend}
             onStop={() => void stop()}
-            autoFocus
             toolbar={
               <>
                 <ModelPicker currentModel={model} onSelect={handleSelectModel} />
