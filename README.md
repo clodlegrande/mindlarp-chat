@@ -58,7 +58,7 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   immediate subscription cancellation, email changes, password resets,
   authenticator-app (TOTP) resets, bans, account deletion and
   appointing/dismissing other admins. Admin access and
-  every admin action require TOTP/MFA (AAL2) plus a sign-in no older than 15
+  every admin action require TOTP/MFA (AAL2) plus a sign-in no older than 60
   minutes; mutations are written to the append-only `chat.admin_audit_log` and
   affected users are notified by email when Resend is configured. Promote the
   first account with `node scripts/make-admin.mjs <email>` (`--off` to demote).
@@ -66,6 +66,9 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   to the new address); admins can request a change from `/admin`, which also
   requires confirmation by the user before it takes effect. Plans and chats
   stay attached to the account.
+- **Password change** — users change their password in Settings (or set one
+  for an OAuth-only account) by confirming the current password; the same
+  password policy as sign-up applies.
 - **Usage** — per-request token / latency statistics, stored in the shared database.
 - **Sync** — one account with the MindLarp site. Sign-in is
   **Google / GitHub / Discord** via Supabase OAuth (same client ids as

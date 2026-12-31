@@ -454,7 +454,7 @@ export function AdminClient({
         {error && <p className="mb-4 text-xs text-danger">{error}</p>}
         {!freshAuth && (
           <p className="mb-4 rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
-            Admin actions are locked because your sign-in is older than 15 minutes. Sign out and
+            Admin actions are locked because your sign-in is older than 60 minutes. Sign out and
             sign back in (with 2FA) to continue.
           </p>
         )}
