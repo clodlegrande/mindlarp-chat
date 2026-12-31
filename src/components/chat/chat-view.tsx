@@ -55,7 +55,9 @@ export function ChatView({
   const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
     id: conversation.id,
     messages: initialMessages,
-    transport: new DefaultChatTransport({ api: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/chat` }),
+    transport: new DefaultChatTransport({
+      api: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/chat`,
+    }),
     onFinish: () => router.refresh(),
   });
 
@@ -194,13 +196,15 @@ export function ChatView({
   return (
     <div className={cn('flex h-full min-w-0 flex-col', coding && 'mode-coding-shell')}>
       {/* Thread header */}
-      <header className="flex items-center gap-2 border-b border-line px-4 py-2.5 md:px-6">
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium">{conversation.title}</h1>
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:px-5">
+        <h1 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
+          {conversation.title}
+        </h1>
         {isAgentMode(mode) && (
           <span
             className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium',
-              coding ? 'mode-coding-badge' : 'bg-accent-soft text-accent',
+              'flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] font-medium',
+              coding ? 'mode-coding-badge' : 'bg-raised text-muted',
             )}
           >
             {coding ? <CodingSteps /> : <AgentSteps />}
@@ -223,7 +227,7 @@ export function ChatView({
       </header>
 
       {(errorMessage || actionError) && (
-        <div className="rise-in flex items-start gap-2 border-b border-line bg-accent-soft/40 px-4 py-2.5 text-[0.8125rem] md:px-6">
+        <div className="rise-in flex items-start gap-2 border-b border-line bg-danger/5 px-4 py-2.5 text-[13px] md:px-5">
           <AlertCircle size={15} className="mt-0.5 shrink-0 text-danger" />
           <p className="flex-1">{errorMessage || actionError}</p>
           <button
@@ -260,22 +264,25 @@ export function ChatView({
             )}
           />
         )}
-        <div className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-6 md:px-6">
+        <div className="relative mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 px-4 py-6 md:px-6">
           {messages.length === 0 ? (
-            <div className="flex flex-col items-center gap-4 py-7 text-center sm:gap-6 sm:py-14">
-              <div>
-                <p className="label mb-3">MindLarp Chat</p>
-                <h2 className="font-display text-3xl leading-tight sm:text-4xl md:text-5xl">
-                  What are we <em className="text-accent">making</em> today?
-                </h2>
+            <div className="flex flex-1 flex-col items-center justify-center gap-5 py-12 text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-raised text-lg font-semibold text-ink shadow-sm">
+                M
               </div>
-              <div className="flex max-w-lg flex-wrap justify-center gap-2 px-1">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-[-0.03em] text-ink">New session</h2>
+                <p className="mt-2 text-sm text-muted">
+                  Ask a question or start with one of these prompts.
+                </p>
+              </div>
+              <div className="grid w-full max-w-xl grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
                 {SUGGESTIONS.map((suggestion) => (
                   <button
                     key={suggestion}
                     type="button"
                     onClick={() => handleSend(suggestion, [])}
-                    className="cursor-pointer rounded-full border border-line bg-raised px-3.5 py-1.5 text-[0.8125rem] text-muted transition-colors hover:border-accent/40 hover:text-ink"
+                    className="h-full cursor-pointer rounded-lg border border-line bg-surface px-3.5 py-3 text-left text-[13px] leading-snug text-muted transition-colors hover:bg-raised hover:text-ink"
                   >
                     {suggestion}
                   </button>
@@ -294,7 +301,7 @@ export function ChatView({
             ))
           )}
           {status === 'submitted' && (
-            <div className="flex items-center gap-2 text-sm text-muted">
+            <div className="flex w-fit items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[13px] text-muted">
               {coding ? (
                 <>
                   <CodingSteps /> Coding agent is planning…
@@ -314,7 +321,7 @@ export function ChatView({
       </div>
 
       {/* Composer */}
-      <div className="shrink-0 border-t border-line bg-paper px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4 sm:py-3 md:px-6">
+      <div className="shrink-0 bg-paper px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 md:px-6">
         <div className="mx-auto w-full max-w-3xl">
           {coding && latestPlan && <TaskPlanCard plan={latestPlan} className="mb-2" />}
           {agentWorking && (
@@ -322,8 +329,8 @@ export function ChatView({
               className={cn(
                 'rise-in mb-2 flex items-center gap-2.5 rounded-md border px-3 py-1.5 text-xs font-medium',
                 coding
-                  ? 'mode-coding-banner border-accent/30 bg-accent-soft/60 text-accent'
-                  : 'border-accent/30 bg-accent-soft/60 text-accent',
+                  ? 'mode-coding-banner border-line bg-surface text-muted'
+                  : 'border-line bg-surface text-muted',
               )}
             >
               {coding ? <CodingSteps /> : <AgentSteps />}
@@ -356,7 +363,7 @@ export function ChatView({
               </>
             }
           />
-          <p className="mt-2 text-center text-[0.6875rem] text-muted">
+          <p className="mt-2 text-center text-[11px] text-muted/80">
             {isAgentMode(mode)
               ? modeMeta(mode).description
               : 'Enter to send · Shift+Enter for a new line'}

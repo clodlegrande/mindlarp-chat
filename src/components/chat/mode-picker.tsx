@@ -24,7 +24,7 @@ export function ModePicker({
     <div
       role="radiogroup"
       aria-label="Conversation mode"
-      className="flex h-8 items-center gap-0.5 rounded-md border border-line bg-raised p-0.5"
+      className="flex h-8 items-center gap-0.5 rounded-md border border-line bg-surface p-0.5"
     >
       {MODES.map((entry) => {
         const Icon = MODE_ICONS[entry.value];
@@ -41,9 +41,9 @@ export function ModePicker({
               'flex h-7 cursor-pointer items-center gap-1 rounded-[5px] px-1.5 text-xs sm:gap-1.5 sm:px-2 font-medium transition-colors',
               active
                 ? entry.value === 'coding'
-                  ? 'mode-coding-active bg-accent-soft text-accent'
-                  : 'bg-accent-soft text-accent'
-                : 'text-muted hover:bg-surface hover:text-ink',
+                  ? 'mode-coding-active bg-raised text-ink shadow-sm'
+                  : 'bg-raised text-ink shadow-sm'
+                : 'text-muted hover:bg-raised/60 hover:text-ink',
             )}
           >
             <Icon

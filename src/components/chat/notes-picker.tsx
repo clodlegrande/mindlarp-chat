@@ -42,8 +42,8 @@ export function NotesPicker({
           className={cn(
             'flex h-8 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors',
             selected.length > 0
-              ? 'border-accent/40 bg-accent-soft text-accent'
-              : 'border-line bg-raised text-ink hover:bg-surface',
+              ? 'border-accent/30 bg-accent-soft text-accent'
+              : 'border-transparent bg-transparent text-muted hover:bg-raised hover:text-ink',
           )}
         >
           <NotebookPen size={13} />
@@ -95,7 +95,9 @@ export function NotesPicker({
                 <span className="min-w-0">
                   <span className="block truncate text-[0.8125rem] font-medium">{note.title}</span>
                   {note.folder && (
-                    <span className="block truncate text-[0.6875rem] text-muted">{note.folder}</span>
+                    <span className="block truncate text-[0.6875rem] text-muted">
+                      {note.folder}
+                    </span>
                   )}
                 </span>
               </button>

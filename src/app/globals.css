@@ -1,6 +1,4 @@
 @import 'tailwindcss';
-@import '@fontsource/instrument-serif/400.css';
-@import '@fontsource/instrument-serif/400-italic.css';
 
 @theme inline {
   --color-paper: var(--paper);
@@ -30,36 +28,36 @@
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: 'Instrument Serif', Georgia, serif;
+  --font-display: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
 
   --radius-sm: 4px;
   --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-lg: 8px;
 }
 
 :root {
-  --paper: #f7f6f3;
-  --surface: #fdfcfa;
+  --paper: #f8f8f8;
+  --surface: #fcfcfc;
   --raised: #ffffff;
-  --ink: #1a1917;
-  --muted: #6b675e;
-  --line: #e4e1da;
-  --accent: #0f3ddb;
-  --accent-soft: #e9edfd;
-  --danger: #b3261e;
+  --ink: #171717;
+  --muted: #6f6f6f;
+  --line: #e5e5e5;
+  --accent: #034cff;
+  --accent-soft: #ecf3ff;
+  --danger: #ed4831;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --paper: #121110;
-  --surface: #191816;
-  --raised: #211f1c;
-  --ink: #edebe6;
-  --muted: #9b968b;
-  --line: #2e2b26;
-  --accent: #8b9fff;
-  --accent-soft: #232b4d;
-  --danger: #f2b8b5;
+  --paper: #101010;
+  --surface: #121212;
+  --raised: #1c1c1c;
+  --ink: #ededed;
+  --muted: #9e9e9e;
+  --line: #282828;
+  --accent: #9dbefe;
+  --accent-soft: #0b1730;
+  --danger: #fc533a;
   color-scheme: dark;
 }
 
@@ -68,10 +66,9 @@ body {
   height: 100%;
 }
 
-/* Global UI scale: +10%. Tailwind spacing/type are rem-based, so the whole
-   interface scales from the root font size. */
+/* OpenCode-like compact UI baseline. */
 html {
-  font-size: 110%;
+  font-size: 100%;
 }
 
 body {
@@ -107,14 +104,14 @@ body {
 .label {
   font-size: 0.6875rem;
   font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
   color: var(--muted);
 }
 
 .font-display {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
 
 /* ---------------------------------------------------------------------------
@@ -277,17 +274,17 @@ body {
 .hljs-selector-tag,
 .hljs-literal,
 .hljs-doctag {
-  color: var(--accent);
+  color: var(--muted);
 }
 .hljs-string,
 .hljs-regexp,
 .hljs-addition {
-  color: #1e7a46;
+  color: #006656;
 }
 .hljs-number,
 .hljs-symbol,
 .hljs-bullet {
-  color: #9a5b00;
+  color: #fb4804;
 }
 .hljs-title,
 .hljs-section,
@@ -299,33 +296,39 @@ body {
 .hljs-attribute,
 .hljs-variable,
 .hljs-template-variable {
-  color: #7a3fa8;
+  color: #ed6dc8;
 }
 .hljs-built_in,
 .hljs-type,
 .hljs-class {
-  color: #0b6e8a;
+  color: #007b80;
 }
 .hljs-deletion {
   color: var(--danger);
 }
 
+[data-theme='dark'] .hljs-keyword,
+[data-theme='dark'] .hljs-selector-tag,
+[data-theme='dark'] .hljs-literal,
+[data-theme='dark'] .hljs-doctag {
+  color: #6b6b6b;
+}
 [data-theme='dark'] .hljs-string,
 [data-theme='dark'] .hljs-regexp,
 [data-theme='dark'] .hljs-addition {
-  color: #7fc99a;
+  color: #00ceb9;
 }
 [data-theme='dark'] .hljs-number,
 [data-theme='dark'] .hljs-symbol {
-  color: #e0a458;
+  color: #ffba92;
 }
 [data-theme='dark'] .hljs-attr,
 [data-theme='dark'] .hljs-variable {
-  color: #c9a0e8;
+  color: #ff9ae2;
 }
 [data-theme='dark'] .hljs-built_in,
 [data-theme='dark'] .hljs-type {
-  color: #7cc4de;
+  color: #93e9f6;
 }
 
 /* ---------------------------------------------------------------------------
@@ -762,8 +765,7 @@ body {
 
 /* Responsive sizing system: fluid type scale and viewport-safe defaults. */
 :root {
-  /* Rem-based UI dimensions now scale smoothly from compact phones to desktops. */
-  font-size: clamp(14px, calc(12px + 0.45vw), 18px);
+  font-size: 16px;
   --app-gutter: clamp(0.75rem, 2.2vw, 1.5rem);
   --app-content-width: min(100%, 52rem);
 }

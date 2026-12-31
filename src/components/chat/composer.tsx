@@ -71,14 +71,14 @@ export function Composer({
   }
 
   return (
-    <div className="chat-composer rounded-xl border border-line bg-raised shadow-sm">
+    <div className="chat-composer rounded-lg border border-line bg-surface transition-colors focus-within:border-accent/40">
       {(files.length > 0 || context) && (
         <div className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2">
           {context}
           {files.map((file, index) => (
             <span
               key={`${file.name}-${index}`}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1 text-xs"
             >
               {file.name}
               <span className="text-muted">{formatBytes(file.size)}</span>
@@ -118,10 +118,10 @@ export function Composer({
             submit();
           }
         }}
-        className="max-h-50 min-w-0 w-full resize-none overflow-y-hidden bg-transparent px-4 py-3 text-[0.9375rem] leading-relaxed placeholder:text-muted/70 focus:outline-none"
+        className="max-h-50 min-h-11 w-full min-w-0 resize-none overflow-y-hidden bg-transparent px-3.5 py-3 text-sm leading-[1.55] text-ink placeholder:text-muted/60 focus:outline-none"
       />
 
-      <div className="flex min-w-0 flex-nowrap items-center gap-1 px-2 pb-2.5 sm:gap-1.5 sm:px-2.5">
+      <div className="flex min-w-0 flex-nowrap items-center gap-1 px-2 pb-2 sm:gap-1.5">
         <input
           ref={fileInputRef}
           type="file"
@@ -136,6 +136,7 @@ export function Composer({
           aria-label="Attach files"
           title="Attach files"
           onClick={() => fileInputRef.current?.click()}
+          className="text-muted hover:bg-raised hover:text-ink"
         >
           <Paperclip size={15} />
         </Button>
@@ -144,19 +145,26 @@ export function Composer({
         </div>
         <div className="ml-auto shrink-0">
           {streaming ? (
-            <Button size="icon" variant="outline" aria-label="Stop generating" onClick={onStop}>
-              <Square size={13} />
-            </Button>
+            <button
+              type="button"
+              aria-label="Stop generating"
+              title="Stop generating"
+              onClick={onStop}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-line bg-raised text-ink transition-colors hover:bg-surface"
+            >
+              <Square size={12} />
+            </button>
           ) : (
-            <Button
-              size="icon"
-              variant="primary"
+            <button
+              type="button"
               aria-label="Send message"
+              title="Send message"
               disabled={!text.trim() && files.length === 0}
               onClick={submit}
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-ink text-paper transition-opacity hover:opacity-85 disabled:cursor-default disabled:opacity-25"
             >
               <ArrowUp size={15} />
-            </Button>
+            </button>
           )}
         </div>
       </div>

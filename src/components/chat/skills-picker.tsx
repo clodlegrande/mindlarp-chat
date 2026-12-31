@@ -28,8 +28,8 @@ export function SkillsPicker({
           className={cn(
             'flex h-8 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors',
             enabled.length > 0
-              ? 'border-accent/40 bg-accent-soft text-accent'
-              : 'border-line bg-raised text-ink hover:bg-surface',
+              ? 'border-accent/30 bg-accent-soft text-accent'
+              : 'border-transparent bg-transparent text-muted hover:bg-raised hover:text-ink',
           )}
         >
           <Wand2 size={13} />

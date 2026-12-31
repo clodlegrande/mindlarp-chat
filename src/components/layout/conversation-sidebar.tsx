@@ -46,9 +46,10 @@ export function ConversationSidebar({
   const router = useRouter();
   const rawPathname = usePathname();
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
-  const pathname = basePath && (rawPathname === basePath || rawPathname.startsWith(`${basePath}/`))
-    ? rawPathname.slice(basePath.length) || '/'
-    : rawPathname;
+  const pathname =
+    basePath && (rawPathname === basePath || rawPathname.startsWith(`${basePath}/`))
+      ? rawPathname.slice(basePath.length) || '/'
+      : rawPathname;
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<Conversation | null>(null);
@@ -196,8 +197,8 @@ export function ConversationSidebar({
             className={cn(
               'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors',
               selectMode
-                ? 'border-accent/40 bg-accent-soft text-accent'
-                : 'border-line text-muted hover:bg-raised hover:text-ink',
+                ? 'border-accent/30 bg-accent-soft text-accent'
+                : 'border-transparent text-muted hover:bg-raised hover:text-ink',
             )}
           >
             <CheckSquare size={16} />
@@ -209,7 +210,7 @@ export function ConversationSidebar({
               title="Hide chats"
               aria-label="Hide chats"
               aria-expanded
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-line text-muted transition-colors hover:bg-raised hover:text-ink"
+              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-raised hover:text-ink"
             >
               <PanelLeftClose size={16} />
             </button>
@@ -262,7 +263,9 @@ export function ConversationSidebar({
                       <label
                         className={cn(
                           'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[0.8125rem] transition-colors',
-                          isSelected ? 'bg-accent-soft text-ink' : 'text-ink hover:bg-raised',
+                          isSelected
+                            ? 'bg-raised text-ink'
+                            : 'text-muted hover:bg-raised hover:text-ink',
                         )}
                       >
                         <input
@@ -289,7 +292,9 @@ export function ConversationSidebar({
                           onClick={onNavigate}
                           className={cn(
                             'flex items-center gap-2 rounded-md px-2 py-1.5 pr-8 text-[0.8125rem] transition-colors',
-                            active ? 'bg-accent-soft text-ink' : 'text-ink hover:bg-raised',
+                            active
+                              ? 'bg-raised text-ink'
+                              : 'text-muted hover:bg-raised hover:text-ink',
                           )}
                         >
                           {project && (

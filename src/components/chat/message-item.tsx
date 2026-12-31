@@ -38,11 +38,15 @@ export function MessageItem({
 
   return (
     <article className="group rise-in">
-      <div className="mb-1.5 flex items-center gap-2">
-        <span className="label">{isUser ? 'You' : (message.metadata?.model ?? 'Assistant')}</span>
-        {message.metadata?.status === 'stopped' && <Badge>stopped</Badge>}
-        {message.metadata?.status === 'error' && <Badge tone="danger">error</Badge>}
-      </div>
+      {!isUser && (
+        <div className="mb-1.5 flex items-center gap-2">
+          <span className="text-[11px] font-medium text-muted">
+            {message.metadata?.model ?? 'Assistant'}
+          </span>
+          {message.metadata?.status === 'stopped' && <Badge>stopped</Badge>}
+          {message.metadata?.status === 'error' && <Badge tone="danger">error</Badge>}
+        </div>
+      )}
 
       <div
         className={cn(
@@ -54,7 +58,10 @@ export function MessageItem({
           if (part.type === 'text') {
             if (!part.text) return null;
             return isUser ? (
-              <p key={index} className="text-[0.9375rem] leading-relaxed whitespace-pre-wrap">
+              <p
+                key={index}
+                className="text-[0.9375rem] leading-[1.65] whitespace-pre-wrap text-ink"
+              >
                 {part.text}
               </p>
             ) : (
@@ -135,22 +142,25 @@ export function MessageItem({
       </div>
 
       {!isUser && text && (
-        <div className="mt-1.5 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
           <button
             type="button"
             onClick={() => void copyText()}
-            className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted transition-colors hover:bg-surface hover:text-ink"
+            title={copied ? 'Copied' : 'Copy response'}
+            aria-label={copied ? 'Copied' : 'Copy response'}
+            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink"
           >
-            {copied ? <Check size={12} /> : <Copy size={12} />}
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? <Check size={13} /> : <Copy size={13} />}
           </button>
           {isLast && !streaming && (
             <button
               type="button"
               onClick={() => onRegenerate(message.id)}
-              className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-xs text-muted transition-colors hover:bg-surface hover:text-ink"
+              title="Regenerate response"
+              aria-label="Regenerate response"
+              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink"
             >
-              <RefreshCw size={12} /> Regenerate
+              <RefreshCw size={13} />
             </button>
           )}
         </div>
