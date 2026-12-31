@@ -59,7 +59,7 @@ export function OAuthButtons() {
       options: { redirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/callback?next=/` },
     });
     if (authError) {
-      setError(authError.message);
+      setError('Could not start sign-in with that provider. Please try again.');
       setBusy(null);
     }
   }

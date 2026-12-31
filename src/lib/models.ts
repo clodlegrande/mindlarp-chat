@@ -35,3 +35,22 @@ export function modelLabel(modelId: string): string {
 export function isKnownModel(modelId: string): boolean {
   return GATEWAY_MODELS.some((model) => model.id === normalizeModelId(modelId));
 }
+
+/**
+ * Strict server-side allow-list. In production only catalog models are
+ * accepted. Local development against the loopback mock provider may also use
+ * its `mock-1` fixture model (never allowed against the real gateway).
+ */
+export function isAllowedModel(modelId: string): boolean {
+  if (typeof modelId !== 'string' || !modelId.trim()) return false;
+  const id = normalizeModelId(modelId.trim());
+  if (isKnownModel(id)) return true;
+  if (process.env.NODE_ENV === 'production' || id !== 'mock-1') return false;
+  const baseUrl = process.env.MINDLARP_GATEWAY_BASE_URL || '';
+  try {
+    const hostname = new URL(baseUrl).hostname;
+    return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+  } catch {
+    return false;
+  }
+}

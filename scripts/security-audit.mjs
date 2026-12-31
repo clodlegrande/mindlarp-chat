@@ -201,6 +201,62 @@ const PNG_1PX =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 
 // --- setup ------------------------------------------------------------------
+function totpCode(secret) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const clean = secret.toUpperCase().replace(/[^A-Z2-7]/g, '');
+  const bytes = [];
+  let bits = 0;
+  let value = 0;
+  for (const char of clean) {
+    value = (value << 5) | alphabet.indexOf(char);
+    bits += 5;
+    while (bits >= 8) {
+      bits -= 8;
+      bytes.push((value >>> bits) & 0xff);
+      value &= bits > 0 ? (1 << bits) - 1 : 0;
+    }
+  }
+  const counter = Math.floor(Date.now() / 30000);
+  const counterBytes = Buffer.alloc(8);
+  counterBytes.writeUInt32BE(Math.floor(counter / 2 ** 32), 0);
+  counterBytes.writeUInt32BE(counter >>> 0, 4);
+  const hmac = createHmac('sha1', Buffer.from(bytes)).update(counterBytes).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1000000;
+  return String(code).padStart(6, '0');
+}
+
+async function enableTotp(session) {
+  // Local audit reruns: clear old factors so a fresh secret can be enrolled.
+  const { data: listed } = await admin.auth.admin.mfa.listFactors({ userId: session.userId });
+  const existing = listed?.factors ?? [];
+  for (const factor of existing) {
+    await admin.auth.admin.mfa.deleteFactor({ userId: session.userId, id: factor.id });
+  }
+  if (existing.length > 0) {
+    // Deleting a verified factor logs out existing sessions; sign in again.
+    const retry = await session.client.auth.signInWithPassword({
+      email: session.email,
+      password: 'demo-password-123',
+    });
+    if (retry.error) throw new Error(`re-sign-in after MFA reset: ${retry.error.message}`);
+  }
+  const { data: enrolled, error: enrollError } = await session.client.auth.mfa.enroll({
+    factorType: 'totp',
+    friendlyName: 'Security audit',
+  });
+  if (enrollError || !enrolled?.totp) {
+    throw new Error(`TOTP enroll failed: ${enrollError?.message ?? 'no secret'}`);
+  }
+  const { error: verifyError } = await session.client.auth.mfa.challengeAndVerify({
+    factorId: enrolled.id,
+    code: totpCode(enrolled.totp.secret),
+  });
+  if (verifyError) throw new Error(`TOTP verify failed: ${verifyError.message}`);
+  const { data: refreshed } = await session.client.auth.getSession();
+  if (refreshed.session?.access_token) session.accessToken = refreshed.session.access_token;
+}
+
 const victim = makeSession();
 const { data: victimAuth, error: victimError } = await victim.client.auth.signInWithPassword({
   email: 'demo@mindlarp.local',
@@ -212,6 +268,8 @@ if (victimError) {
 }
 victim.accessToken = victimAuth.session.access_token;
 victim.userId = victimAuth.user.id;
+victim.email = 'demo@mindlarp.local';
+await enableTotp(victim);
 const { data: victimLink } = await admin
   .from('sso_identity_links')
   .select('site_user_id')
@@ -1024,14 +1082,20 @@ await check('C14 admin appointment via service key grants /admin, demotion revok
     .from('settings')
     .upsert({ user_id: attacker.userId, role: 'admin' }, { onConflict: 'user_id' });
   const granted = await appFetch(attacker, '/admin');
+  const grantedHtml = await granted.text();
   const demote = await admin
     .schema('chat')
     .from('settings')
     .upsert({ user_id: attacker.userId, role: 'user' }, { onConflict: 'user_id' });
   const revoked = await appFetch(attacker, '/admin');
   expect(
-    !promote.error && granted.status === 200 && !demote.error && revoked.status === 404,
-    'C14 service-key role write grants /admin; demotion revokes it',
+    !promote.error &&
+      granted.status === 200 &&
+      grantedHtml.includes('Two-factor authentication required') &&
+      !grantedHtml.includes('Users &amp; subscriptions') &&
+      !demote.error &&
+      revoked.status === 404,
+    'C14 service-key role write grants /admin (MFA gate until enrolled); demotion revokes it',
     `granted=${granted.status} revoked=${revoked.status}`,
   );
 });
@@ -1193,7 +1257,7 @@ await check('E1 aborted stream still consumes quota', async () => {
   );
 });
 
-await check('E2 regular Free requests are unlimited under parallel load', async () => {
+await check('E2 regular Free requests within the daily cap pass under parallel load', async () => {
   const conversation = await createConversation(racer);
   const attempts = 15;
   const responses = await Promise.all(
@@ -1207,7 +1271,7 @@ await check('E2 regular Free requests are unlimited under parallel load', async 
   const okCount = responses.filter((status) => status === 200).length;
   expect(
     okCount === attempts,
-    'E2 all regular Free requests allowed (no daily cap)',
+    'E2 all regular Free requests within the daily cap allowed',
     `ok=${okCount}/${attempts}`,
   );
 });

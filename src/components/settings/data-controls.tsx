@@ -70,7 +70,7 @@ export function DataControls() {
         <h2 className="text-sm font-semibold">Export everything</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
           Downloads settings, projects, conversations, messages, skills, artifact metadata and usage
-          history as JSON. Provider keys are never exported.
+          history as JSON. The server-side gateway credential is never exported.
         </p>
         <Button onClick={() => void handleExport()} disabled={exporting}>
           {exporting ? <Spinner /> : <Download size={14} />} Export JSON

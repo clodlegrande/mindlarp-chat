@@ -47,8 +47,14 @@ Server-only:
 - `ROLLYPAY_TEST_MODE` — optional; `"true"` creates sandbox payments outside
   production (ignored when `VERCEL_ENV=production`)
 - `INFERENCE_DAILY_REQUEST_LIMIT_PRO/PLUS/STUDIO` — optional paid-plan overrides
-- `INFERENCE_WEEKLY_CODING_LIMIT_FREE` — optional; Free-plan coding cap per
-  rolling week (default 50; regular Free requests are unlimited)
+- `INFERENCE_DAILY_REQUEST_LIMIT_FREE` — optional; Free daily request limit
+  (default 50)
+- `INFERENCE_WEEKLY_CODING_LIMIT_FREE` — optional; Free-plan coding/agent cap
+  per rolling week (default 50)
+- `INFERENCE_MAX_OUTPUT_TOKENS` — optional server-side output-token ceiling
+  (default 8192)
+- `RESEND_API_KEY` / `ADMIN_NOTIFY_FROM` — optional; enable best-effort email
+  notifications to users affected by admin actions
 
 There are **no OAuth client secrets in this app**. Google / GitHub / Discord run
 through Supabase OAuth, so the provider credentials live in the Supabase
@@ -84,11 +90,13 @@ There are no `/auth/oauth/<provider>/callback` routes in this app.
 ## Database migrations
 
 Apply `supabase/migrations/` in filename order to the confirmed shared project.
-The latest, `20261212000000_chat_hardening.sql`, remaps stored model ids to
-`larp-1` / `larp-1-coder`, adds `chat.reserve_usage()`, rebuilds
-`public.chat_activity`, drops `public.sso_handoffs`, reconciles
-`public.sso_identity_links`, and removes blanket default privileges on future
-`chat` tables. **Never run `seed.sql` against production.**
+`20261212000000_chat_hardening.sql` remaps stored model ids to `larp-1` /
+`larp-1-coder`, adds `chat.reserve_usage()`, rebuilds `public.chat_activity`,
+drops `public.sso_handoffs`, reconciles `public.sso_identity_links`, and
+removes blanket default privileges on future `chat` tables.
+`20261231000000_security_hardening.sql` adds the latest RLS/ownership checks,
+model/text CHECK constraints, project-file quota trigger, `chat.admin_audit_log`
+and removes excess grants. **Never run `seed.sql` against production.**
 
 ### Service accounts
 
@@ -104,7 +112,10 @@ node scripts/make-admin.mjs you@example.com
 Admins then manage users and subscriptions at `https://chat.mindlarp.com/admin`.
 The role is trigger-guarded: only the service-role key can assign it. Further
 admins can be appointed directly from `/admin` (shield button on a user row) —
-the script is only needed for the first service account.
+the script is only needed for the first service account. Admin pages and
+actions require a verified TOTP factor (AAL2) and a sign-in within the last 15
+minutes; the first visit after sign-in walks the admin through TOTP enrollment.
+Every privileged mutation is recorded in `chat.admin_audit_log`.
 
 The canonical `mindlarp` schema (accounts, `payment_orders`,
 `apply_rollypay_event()`, `refund_requests`) is created by **this repo's**
@@ -135,9 +146,14 @@ Settings → API → Exposed schemas, or the site's `config.toml`
 fixture so `npm run setup:local` yields a working chat out of the box.
 
 Email confirmation **must stay enabled** in the cloud project (Supabase →
-Authentication → Providers → Email): account linking trusts
-`email_confirmed_at`, so auto-confirmed signups would let anyone register with
-another person's email and link their canonical MindLarp account.
+Authentication → Providers → Email): account linking requires a confirmed
+email identity (email/password `email_confirmed_at`; OAuth providers must
+return an explicit `email_verified` claim), so auto-confirming signups or
+providers returning unverified addresses would let someone link another
+person's canonical MindLarp account. Enable TOTP under Authentication → MFA,
+keep the password minimum at 12 characters, and restrict Redirect URLs to
+`https://chat.mindlarp.com/auth/callback` plus the local dev origins — remove
+any `https://*.vercel.app/auth/callback` wildcard.
 
 ## RollyPay payments
 
@@ -156,7 +172,7 @@ mindlarp-site). Docs: <https://docs.rollypay.io/>.
 4. Verify: start a checkout on `/billing`, pay (or use a sandbox payment), and
    confirm the webhook returns 200 and the plan activates. RollyPay retries
    failed deliveries 8 times over ~1 hour; "Check payment" on `/billing`
-   reconciles directly from RollyPay if a callback was missed.
+   re-reads the stored order and plan status.
 
 ## Domain
 

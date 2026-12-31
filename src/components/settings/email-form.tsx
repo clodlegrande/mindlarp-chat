@@ -26,7 +26,8 @@ export function EmailForm({ currentEmail }: { currentEmail: string }) {
     const { error: updateError } = await supabase.auth.updateUser({ email: normalized });
     setPending(false);
     if (updateError) {
-      setError(updateError.message);
+      console.error('[email-change] update failed:', updateError.message);
+      setError('Could not change your email. Check the address and try again.');
     } else {
       setEmail('');
       setMessage(

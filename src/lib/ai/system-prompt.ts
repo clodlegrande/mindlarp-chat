@@ -1,3 +1,11 @@
+import {
+  MAX_PROJECT_FILES_PER_USER,
+  MAX_PROJECT_INSTRUCTIONS_CHARS,
+  MAX_PROJECT_NAME_CHARS,
+  MAX_SKILL_INSTRUCTIONS_CHARS,
+  MAX_SKILL_NAME_CHARS,
+  MAX_SYSTEM_PROMPT_CHARS,
+} from '@/lib/limits';
 import { builtinSkill } from '@/lib/skills';
 import type { ChatMode, ChatSettings, Project, ProjectFile, Skill } from '@/lib/types';
 
@@ -38,32 +46,38 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
     sections.push(`Always respond in ${name}, regardless of the language of the question.`);
   }
 
-  if (input.settings.system_prompt.trim()) {
-    sections.push(`User instructions:\n${input.settings.system_prompt.trim()}`);
+  const customPrompt = input.settings.system_prompt.trim().slice(0, MAX_SYSTEM_PROMPT_CHARS);
+  if (customPrompt) {
+    sections.push(`User instructions:\n${customPrompt}`);
   }
 
   if (input.project) {
-    const projectLines = [`This conversation belongs to the project "${input.project.name}".`];
-    if (input.project.instructions.trim()) {
-      projectLines.push(`Project instructions:\n${input.project.instructions.trim()}`);
+    const projectName = input.project.name.slice(0, MAX_PROJECT_NAME_CHARS);
+    const projectLines = [`This conversation belongs to the project "${projectName}".`];
+    const instructions = input.project.instructions
+      .trim()
+      .slice(0, MAX_PROJECT_INSTRUCTIONS_CHARS);
+    if (instructions) {
+      projectLines.push(`Project instructions:\n${instructions}`);
     }
     sections.push(projectLines.join('\n'));
   }
 
-  const files = input.projectFiles ?? [];
+  const files = (input.projectFiles ?? []).slice(0, MAX_PROJECT_FILES_PER_USER);
   if (files.length > 0) {
-    const listing = files.map((file) => `- ${file.name}`).join('\n');
+    const listing = files.map((file) => `- ${file.name.slice(0, 200)}`).join('\n');
     sections.push(`Project knowledge files (use readProjectFile to read them):\n${listing}`);
   }
 
   const skillInstructions: string[] = [];
-  for (const key of input.enabledSkillKeys ?? []) {
+  for (const key of (input.enabledSkillKeys ?? []).slice(0, 20)) {
     const skill = builtinSkill(key);
     if (skill) skillInstructions.push(`[${skill.name}]\n${skill.instructions}`);
   }
-  for (const skill of input.customSkills ?? []) {
-    if (skill.instructions.trim()) {
-      skillInstructions.push(`[${skill.name}]\n${skill.instructions.trim()}`);
+  for (const skill of (input.customSkills ?? []).slice(0, 20)) {
+    const instructions = skill.instructions.trim().slice(0, MAX_SKILL_INSTRUCTIONS_CHARS);
+    if (instructions) {
+      skillInstructions.push(`[${skill.name.slice(0, MAX_SKILL_NAME_CHARS)}]\n${instructions}`);
     }
   }
   if (skillInstructions.length > 0) {

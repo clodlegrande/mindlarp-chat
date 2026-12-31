@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { User } from '@supabase/supabase-js';
 
+import { PublicError } from '@/lib/action-result';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 /**
@@ -13,11 +14,12 @@ import { createAdminClient } from '@/lib/supabase/admin';
  * a browser token.
  */
 
-export class AccountError extends Error {
+export class AccountError extends PublicError {
   status: number;
 
   constructor(status: number, message: string) {
     super(message);
+    this.name = 'AccountError';
     this.status = status;
   }
 }
@@ -65,6 +67,39 @@ function dbUnavailable(): never {
   throw new AccountError(503, 'Billing database is temporarily unavailable.');
 }
 
+function isTrueFlag(value: unknown): boolean {
+  return value === true || value === 'true';
+}
+
+/**
+ * True when the signed-in auth identity has an email verified by its provider.
+ * Supabase sets email_confirmed_at for OAuth too, but some providers (GitHub,
+ * Discord) can return addresses they have not verified. Auto-linking a
+ * canonical billing account therefore requires an explicit verified flag from
+ * the identity for OAuth users, not only email_confirmed_at.
+ */
+export function hasVerifiedEmailIdentity(user: User): boolean {
+  const email = user.email?.trim().toLowerCase();
+  if (!email || !user.email_confirmed_at) return false;
+
+  const provider =
+    typeof user.app_metadata?.provider === 'string' ? user.app_metadata.provider : '';
+  if (provider === 'email') return true;
+
+  const identities = user.identities ?? [];
+  const matching = identities.filter((identity) => {
+    const identityEmail =
+      typeof identity.identity_data?.email === 'string'
+        ? identity.identity_data.email.trim().toLowerCase()
+        : '';
+    return identityEmail === email;
+  });
+  if (matching.length === 0) return false;
+  return matching.some((identity) =>
+    isTrueFlag(identity.identity_data?.email_verified),
+  );
+}
+
 /**
  * Map the signed-in Supabase user to the canonical MindLarp account. Existing
  * accounts are linked once by an exact, verified email match; never auto-link
@@ -85,7 +120,12 @@ export async function resolveCanonicalAccount(user: User): Promise<CanonicalAcco
   // stays attached to the same user regardless of the new address.
   const linkEmail = links?.[0]?.email as string | undefined;
   const currentEmail = user.email?.trim().toLowerCase();
-  if (siteUserId && currentEmail && linkEmail !== currentEmail) {
+  if (
+    siteUserId &&
+    currentEmail &&
+    linkEmail !== currentEmail &&
+    hasVerifiedEmailIdentity(user)
+  ) {
     await admin
       .from('sso_identity_links')
       .update({ email: currentEmail })
@@ -94,10 +134,10 @@ export async function resolveCanonicalAccount(user: User): Promise<CanonicalAcco
 
   if (!siteUserId) {
     const email = user.email?.trim().toLowerCase();
-    if (!email || !user.email_confirmed_at) {
+    if (!email || !hasVerifiedEmailIdentity(user)) {
       throw new AccountError(
         403,
-        'Verify your email address before linking your MindLarp account.',
+        'Verify your email address with your sign-in provider before linking your MindLarp account.',
       );
     }
 

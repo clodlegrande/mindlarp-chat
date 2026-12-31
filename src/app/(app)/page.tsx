@@ -37,7 +37,8 @@ export default async function NewChatPage() {
   try {
     newId = await createConversationRow(supabase, user.id);
   } catch (error) {
-    createError = error instanceof Error ? error.message : 'Could not create the chat.';
+    console.error('[new-chat] creation failed:', error);
+    createError = 'Could not create the chat. Please try again.';
   }
   if (newId) redirect(`/${newId}`);
 

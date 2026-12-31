@@ -27,7 +27,8 @@ export default async function SkillsPage() {
     .schema('chat')
     .from('skills')
     .select('*')
-    .order('created_at');
+    .order('created_at')
+    .limit(200);
 
   return (
     <div className="h-full overflow-y-auto">
@@ -65,7 +66,7 @@ export default async function SkillsPage() {
           </div>
           <p className="mt-3 text-xs text-muted">
             Agent mode enables every built-in skill at once and lets the model chain up to 12 tool
-            steps.
+            steps on paid plans (6 on Free).
           </p>
         </section>
 

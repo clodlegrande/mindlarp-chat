@@ -36,8 +36,9 @@ cross-site HTTP hop):
 - `countApiUsageToday` — API requests recorded against the account today.
 - `createCheckout` — creates a `mindlarp.payment_orders` row and a RollyPay
   payment (`POST https://rollypay.io/api/v1/payments`), returns the pay URL.
-- `readPaymentStatus` — latest order; when the webhook has not landed,
-  reconciles from RollyPay through `mindlarp.apply_rollypay_event()`.
+- `readPaymentStatus` — latest stored order and canonical billing record.
+  Payment state changes only through the verified webhook below; "Check
+  payment" on `/billing` re-reads the stored status.
 
 RollyPay callbacks arrive at **`POST /api/webhooks/rollypay`** on this app. The
 route verifies `X-Signature` (HMAC-SHA256 over `timestamp.rawBody` with
@@ -55,9 +56,11 @@ mindlarp-site on 2026-12-15 so the chat is self-contained; the site is
 marketing-only. The site's former `/api/chat-console` bridge and webhook route
 are gone.
 
-Limits: Free — unlimited regular requests, 50 coding requests per rolling week
-(`INFERENCE_WEEKLY_CODING_LIMIT_FREE`) · Pro 500/day · Plus 2500/day ·
+Limits: Free — 50 requests per day (`INFERENCE_DAILY_REQUEST_LIMIT_FREE`) and a
+rolling weekly cap of 50 coding/agent requests (`INFERENCE_WEEKLY_CODING_LIMIT_FREE`;
+agent mode and the coding model count too) · Pro 500/day · Plus 2500/day ·
 Studio 10000/day, overridable with `INFERENCE_DAILY_REQUEST_LIMIT_PRO/PLUS/STUDIO`.
+Output tokens are clamped server-side (`INFERENCE_MAX_OUTPUT_TOKENS`, default 8192).
 
 Subscriptions cancel automatically: users can schedule cancellation on
 `/billing` (access until `currentPeriodEnd`), and every plan — RollyPay-paid or

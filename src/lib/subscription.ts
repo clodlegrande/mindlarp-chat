@@ -3,6 +3,7 @@ import 'server-only';
 import type { User } from '@supabase/supabase-js';
 
 import { countApiUsageToday, resolveCanonicalAccount, type BillingRecord } from '@/lib/account';
+import { MAX_OUTPUT_TOKENS } from '@/lib/limits';
 import { CODE_MODEL } from '@/lib/models';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ChatMode } from '@/lib/types';
@@ -21,25 +22,35 @@ const PLANS: Record<string, PlanDef> = {
 
 const FREE_PLAN_NAME = 'Free';
 
+function envPositiveInt(name: string, fallback: number): number {
+  const parsed = Number(process.env[name] || fallback);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+}
+
 /**
- * Free plan: regular models are unlimited; the coding model / coding mode is
- * capped per rolling week. Paid plans keep their daily request limits.
+ * Free plan: capped daily requests AND a rolling weekly cap on coding/agent
+ * mode (the coding model counts as coding in any mode). Paid plans keep their
+ * daily request limits and are not subject to the weekly cap.
  */
+function freeDailyLimit(): number {
+  return envPositiveInt('INFERENCE_DAILY_REQUEST_LIMIT_FREE', 50);
+}
+
 function freeCodingWeeklyLimit(): number {
-  return Number(process.env.INFERENCE_WEEKLY_CODING_LIMIT_FREE || 50);
+  return envPositiveInt('INFERENCE_WEEKLY_CODING_LIMIT_FREE', 50);
 }
 
 function planDailyLimit(plan: PlanDef): number {
-  return Number(process.env[plan.limitEnv] || plan.dailyLimit);
+  return envPositiveInt(plan.limitEnv, plan.dailyLimit);
 }
 
 export interface Subscription {
   active: boolean;
   planId: string | null;
   planName: string;
-  /** null = no daily limit (Free plan). */
+  /** Daily request ceiling. Every plan, including Free, has a finite limit. */
   dailyLimit: number | null;
-  /** null = no weekly coding cap (paid plans). */
+  /** null = no weekly coding/agent cap (paid plans). */
   codingWeeklyLimit: number | null;
   currentPeriodEnd: string | null;
   /** User cancelled: access stays until currentPeriodEnd, then auto-cancels. */
@@ -66,7 +77,7 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
     active: false,
     planId: null,
     planName: FREE_PLAN_NAME,
-    dailyLimit: null,
+    dailyLimit: freeDailyLimit(),
     codingWeeklyLimit: freeCodingWeeklyLimit(),
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
@@ -147,16 +158,34 @@ export async function countCodingRequestsThisWeek(user: User): Promise<number> {
     .from('usage_events')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
-    .or(`mode.eq.coding,model.eq.${CODE_MODEL}`)
+    .or(`mode.eq.coding,mode.eq.agent,model.eq.${CODE_MODEL}`)
     .gte('created_at', weekAgo);
   if (error) throw new Error(error.message);
   return count ?? 0;
 }
 
+/** Per-request model-step ceiling. Free gets smaller agent loops. */
+export function maxModelSteps(subscription: Subscription, mode: ChatMode): number {
+  if (subscription.active) {
+    return mode === 'coding' ? 24 : mode === 'agent' ? 12 : 6;
+  }
+  return mode === 'coding' ? 12 : mode === 'agent' ? 6 : 3;
+}
+
+/** Hard server-side output-token ceiling, regardless of stored/requested value. */
+export function effectiveMaxOutputTokens(subscription: Subscription, requested: number): number {
+  const globalCap = Number.isFinite(MAX_OUTPUT_TOKENS) && MAX_OUTPUT_TOKENS > 0
+    ? Math.floor(MAX_OUTPUT_TOKENS)
+    : 8192;
+  const planCap = subscription.active ? globalCap : Math.min(globalCap, 4096);
+  const value = Number.isFinite(requested) ? Math.floor(requested) : planCap;
+  return Math.min(Math.max(value, 1), planCap);
+}
+
 export interface QuotaStatus {
   allowed: boolean;
   used: number;
-  /** null = unlimited regular requests (Free plan). */
+  /** Daily request ceiling (null only if a plan explicitly has no daily cap). */
   limit: number | null;
   remaining: number | null;
   codingUsed: number;
@@ -226,9 +255,10 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
     };
   }
 
-  // The weekly coding cap applies to coding mode and to the coding model in
-  // any mode; regular requests on the Free plan are unlimited.
-  const isCoding = input.mode === 'coding' || input.model === CODE_MODEL;
+  // The weekly coding cap applies to coding and agent modes and to the coding
+  // model in any mode. Regular requests are bounded by the daily plan limit.
+  const isCoding =
+    input.mode === 'coding' || input.mode === 'agent' || input.model === CODE_MODEL;
   const codingWeeklyLimit = isCoding ? subscription.codingWeeklyLimit : null;
 
   const admin = createAdminClient();
@@ -245,7 +275,14 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
     p_coding_weekly_limit: codingWeeklyLimit,
   });
 
-  if (error) return { ok: false, reason: 'unavailable', message: error.message };
+  if (error) {
+    console.error('[quota] reserve_usage failed:', error.message);
+    return {
+      ok: false,
+      reason: 'unavailable',
+      message: 'Request quota is temporarily unavailable. Please try again shortly.',
+    };
+  }
 
   const result = data as {
     id: number | null;

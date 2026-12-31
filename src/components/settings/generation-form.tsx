@@ -61,13 +61,13 @@ export function GenerationForm({ settings }: { settings: ChatSettings }) {
       <Field
         label="Max output tokens"
         htmlFor="max-tokens"
-        hint="Upper bound per response; the gateway may cap this further."
+        hint="Upper bound per response. The server caps this at 8192 tokens (4096 on Free)."
       >
         <Input
           id="max-tokens"
           type="number"
           min={1}
-          max={200000}
+          max={8192}
           value={maxTokens}
           onChange={(event) => setMaxTokens(Number(event.target.value))}
         />

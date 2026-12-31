@@ -3,6 +3,7 @@ import 'server-only';
 import type { User } from '@supabase/supabase-js';
 
 import { resolveCanonicalAccount } from '@/lib/account';
+import { PublicError } from '@/lib/action-result';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 const DAY_MS = 86_400_000;
@@ -73,7 +74,7 @@ export async function getRefundQuote(user: User): Promise<RefundQuote | null> {
 export async function createRefundRequest(user: User, reason: string): Promise<RefundQuote> {
   const quote = await getRefundQuote(user);
   if (!quote) {
-    throw new Error('No refundable paid subscription (admin-granted plans are not refundable).');
+    throw new PublicError('No refundable paid subscription (admin-granted plans are not refundable).');
   }
   const account = await resolveCanonicalAccount(user);
   const { error } = await createAdminClient()
@@ -91,7 +92,7 @@ export async function createRefundRequest(user: User, reason: string): Promise<R
     });
   if (error) {
     if (error.code === '23505') {
-      throw new Error('A refund request for this payment is already open.');
+      throw new PublicError('A refund request for this payment is already open.');
     }
     throw new Error(error.message);
   }
@@ -142,7 +143,10 @@ export async function getOpenRefundRequestFor(user: User): Promise<RefundRequest
  * manually in the RollyPay dashboard; the refunded webhook completes it).
  * Reject: leave the plan untouched.
  */
-export async function resolveRefundRequest(id: string, approve: boolean): Promise<void> {
+export async function resolveRefundRequest(
+  id: string,
+  approve: boolean,
+): Promise<{ email: string | null; amountRub: number; daysUnused: number }> {
   const admin = createAdminClient();
   const { data: request, error } = await admin
     .schema('mindlarp')
@@ -150,8 +154,8 @@ export async function resolveRefundRequest(id: string, approve: boolean): Promis
     .select('*')
     .eq('id', id)
     .maybeSingle();
-  if (error || !request) throw new Error('Refund request not found.');
-  if (request.status !== 'pending') throw new Error('This request is already resolved.');
+  if (error || !request) throw new PublicError('Refund request not found.');
+  if (request.status !== 'pending') throw new PublicError('This request is already resolved.');
 
   const now = new Date().toISOString();
   // Conditional update: concurrent admins cannot overwrite each other —
@@ -168,17 +172,18 @@ export async function resolveRefundRequest(id: string, approve: boolean): Promis
     .eq('status', 'pending')
     .select('id');
   if (updateError) throw new Error(updateError.message);
-  if (!updated?.length) throw new Error('This request is already resolved.');
+  if (!updated?.length) throw new PublicError('This request is already resolved.');
+
+  const { data: account } = await admin
+    .schema('mindlarp')
+    .from('users')
+    .select('email, billing')
+    .eq('id', request.user_id)
+    .maybeSingle();
 
   if (approve) {
-    const { data: account } = await admin
-      .schema('mindlarp')
-      .from('users')
-      .select('billing')
-      .eq('id', request.user_id)
-      .single();
     const billing = (account?.billing ?? {}) as Record<string, unknown>;
-    await admin
+    const { error: cancelError } = await admin
       .schema('mindlarp')
       .from('users')
       .update({
@@ -186,14 +191,21 @@ export async function resolveRefundRequest(id: string, approve: boolean): Promis
         updated_at: now,
       })
       .eq('id', request.user_id);
+    if (cancelError) throw new Error(cancelError.message);
   }
+
+  return {
+    email: (account?.email as string | undefined) ?? null,
+    amountRub: Number(request.amount_rub),
+    daysUnused: Number(request.days_unused),
+  };
 }
 
 /** Admin-initiated pro-rata refund: approved request + immediate cancellation. */
 export async function adminRefundCancel(userId: string): Promise<RefundQuote> {
   const admin = createAdminClient();
   const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
-  if (targetError || !target.user?.email) throw new Error('User not found.');
+  if (targetError || !target.user?.email) throw new PublicError('User not found.');
 
   const { data: link } = await admin
     .from('sso_identity_links')
@@ -201,7 +213,7 @@ export async function adminRefundCancel(userId: string): Promise<RefundQuote> {
     .eq('auth_user_id', userId)
     .maybeSingle();
   const canonicalId = link?.site_user_id as string | undefined;
-  if (!canonicalId) throw new Error('This user has no refundable subscription.');
+  if (!canonicalId) throw new PublicError('This user has no refundable subscription.');
 
   const { data: account, error: accountError } = await admin
     .schema('mindlarp')
@@ -221,7 +233,7 @@ export async function adminRefundCancel(userId: string): Promise<RefundQuote> {
     Boolean(billing.currentPeriodEnd) &&
     Date.parse(billing.currentPeriodEnd!) > Date.now();
   if (!active || billing.provider !== 'rollypay' || !billing.paymentId) {
-    throw new Error('Only real RollyPay-paid plans can be refunded.');
+    throw new PublicError('Only real RollyPay-paid plans can be refunded.');
   }
 
   const { data: orders } = await admin
@@ -233,14 +245,14 @@ export async function adminRefundCancel(userId: string): Promise<RefundQuote> {
     .limit(1);
   const order = orders?.[0];
   if (!order || order.test_mode || !order.paid_at) {
-    throw new Error('No refundable payment found.');
+    throw new PublicError('No refundable payment found.');
   }
   const quote = computeRefundQuote(
     Number(order.amount_rub),
     order.paid_at,
     billing.currentPeriodEnd!,
   );
-  if (!quote) throw new Error('The paid period is already used up — nothing to refund.');
+  if (!quote) throw new PublicError('The paid period is already used up — nothing to refund.');
 
   const now = new Date().toISOString();
   const { error: insertError } = await admin.schema('mindlarp').from('refund_requests').insert({
@@ -256,12 +268,12 @@ export async function adminRefundCancel(userId: string): Promise<RefundQuote> {
   });
   if (insertError) {
     if (insertError.code === '23505') {
-      throw new Error('A refund request for this payment is already open.');
+      throw new PublicError('A refund request for this payment is already open.');
     }
     throw new Error(insertError.message);
   }
 
-  await admin
+  const { error: cancelError } = await admin
     .schema('mindlarp')
     .from('users')
     .update({
@@ -269,6 +281,7 @@ export async function adminRefundCancel(userId: string): Promise<RefundQuote> {
       updated_at: now,
     })
     .eq('id', canonicalId);
+  if (cancelError) throw new Error(cancelError.message);
 
   return { orderId: order.order_id, periodEnd: billing.currentPeriodEnd!, ...quote };
 }

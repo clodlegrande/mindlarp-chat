@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, Input, Select } from '@/components/ui/field';
 import { Badge, Spinner } from '@/components/ui/misc';
+import { MIN_PASSWORD_LENGTH, validatePassword } from '@/lib/password-policy';
 import { formatDate, formatNumber } from '@/lib/utils';
 
 export interface ManagedUser {
@@ -73,6 +74,14 @@ export interface AdminRefund {
   requestedBy: 'user' | 'admin';
   status: 'pending' | 'approved';
   createdAt: string;
+}
+
+export interface AdminAuditRow {
+  id: number | string;
+  actor_email: string;
+  action: string;
+  target_user_id: string | null;
+  created_at: string;
 }
 
 function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClose: () => void }) {
@@ -147,7 +156,7 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
             value={plan}
             onChange={(event) => setPlan(event.target.value as ManagedPlan)}
           >
-            <option value="free">Free — unlimited regular, 50 coding / week</option>
+            <option value="free">Free — 50 requests / day, coding capped per week</option>
             <option value="pro">Pro — 500 / day</option>
             <option value="plus">Plus — 2500 / day</option>
             <option value="studio">Studio — 10000 / day</option>
@@ -246,8 +255,8 @@ function EmailDialog({ user, onClose }: { user: ManagedUser | null; onClose: () 
           />
         </Field>
         <p className="text-xs text-muted">
-          Applied immediately, no confirmation email. The user signs in with the new address; their
-          plan and chats stay attached.
+          The new address must confirm the change via the emailed link. The current address stays
+          active until confirmation; the user&apos;s plan and chats stay attached.
         </p>
         <div className="flex justify-end gap-2">
           <Button variant="ghost" onClick={onClose}>
@@ -269,6 +278,11 @@ function ResetPasswordDialog({ user, onClose }: { user: ManagedUser | null; onCl
 
   async function submit() {
     if (!user) return;
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      setError(passwordError);
+      return;
+    }
     setPending(true);
     setError('');
     const result = await resetUserPassword(user.id, password);
@@ -291,8 +305,8 @@ function ResetPasswordDialog({ user, onClose }: { user: ManagedUser | null; onCl
             type="text"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            placeholder="At least 6 characters"
-            minLength={6}
+            placeholder={`At least ${MIN_PASSWORD_LENGTH} characters, with letters, numbers and a symbol`}
+            minLength={MIN_PASSWORD_LENGTH}
             autoFocus
           />
         </Field>
@@ -303,7 +317,7 @@ function ResetPasswordDialog({ user, onClose }: { user: ManagedUser | null; onCl
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => void submit()} disabled={pending || password.length < 6}>
+          <Button onClick={() => void submit()} disabled={pending || password.length < MIN_PASSWORD_LENGTH}>
             {pending && <Spinner />} Reset password
           </Button>
         </div>
@@ -316,10 +330,14 @@ export function AdminClient({
   users,
   currentUserId,
   refunds,
+  audit,
+  freshAuth,
 }: {
   users: ManagedUser[];
   currentUserId: string;
   refunds: AdminRefund[];
+  audit: AdminAuditRow[];
+  freshAuth: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState('');
@@ -390,6 +408,12 @@ export function AdminClient({
         </p>
 
         {error && <p className="mb-4 text-xs text-danger">{error}</p>}
+        {!freshAuth && (
+          <p className="mb-4 rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
+            Admin actions are locked because your sign-in is older than 15 minutes. Sign out and
+            sign back in (with 2FA) to continue.
+          </p>
+        )}
 
         {refunds.length > 0 && (
           <section className="mb-6 rounded-lg border border-line bg-raised p-5">
@@ -576,6 +600,25 @@ export function AdminClient({
           </table>
         </div>
       </div>
+
+      {audit.length > 0 && (
+        <section className="mt-8 rounded-lg border border-line bg-raised p-5">
+          <h2 className="mb-1 text-sm font-semibold">Recent admin actions</h2>
+          <p className="mb-3 text-xs text-muted">Append-only audit trail of privileged changes.</p>
+          <ul className="flex flex-col gap-2">
+            {audit.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                <span className="font-mono text-muted">{formatDate(entry.created_at)}</span>
+                <span className="font-medium">{entry.action}</span>
+                <span className="text-muted">by {entry.actor_email || 'unknown'}</span>
+                {entry.target_user_id && (
+                  <span className="font-mono text-muted">→ {entry.target_user_id}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <SubscriptionDialog user={subscriptionTarget} onClose={() => setSubscriptionTarget(null)} />
       <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />

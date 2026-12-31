@@ -61,7 +61,10 @@ export default async function OverviewPage() {
             <p className="mt-1 text-xs text-muted">
               {quota.limit !== null
                 ? `${formatNumber(quota.remaining ?? 0)} remaining`
-                : `No daily limit · coding ${quota.codingUsed}/${quota.codingLimit} per week`}
+                : 'No daily limit'}
+              {quota.codingLimit !== null
+                ? ` · coding/agent ${quota.codingUsed}/${quota.codingLimit} per week`
+                : ''}
             </p>
           </div>
         </section>

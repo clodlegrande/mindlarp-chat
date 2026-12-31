@@ -21,10 +21,29 @@ import {
   persistAssistantMessage,
   persistUserMessage,
   touchConversation,
+  validateUserMessageInput,
 } from '@/lib/chat-store';
-import { CODE_MODEL, DEFAULT_MODEL, GATEWAY_PROVIDER, normalizeModelId } from '@/lib/models';
+import { PayloadTooLargeError, readJsonBody } from '@/lib/http';
+import {
+  MAX_CHAT_BODY_BYTES,
+  MAX_ENABLED_SKILLS,
+  MAX_HISTORY_MESSAGES,
+  MAX_PROJECT_FILES_PER_USER,
+  MAX_PROMPT_HISTORY_CHARS,
+} from '@/lib/limits';
+import {
+  CODE_MODEL,
+  DEFAULT_MODEL,
+  GATEWAY_PROVIDER,
+  isAllowedModel,
+  normalizeModelId,
+} from '@/lib/models';
 import { builtinSkill, BUILTIN_SKILLS } from '@/lib/skills';
-import { reserveRequest } from '@/lib/subscription';
+import {
+  effectiveMaxOutputTokens,
+  maxModelSteps,
+  reserveRequest,
+} from '@/lib/subscription';
 import { createClient } from '@/lib/supabase/server';
 import type { ChatUIMessage, Project, ProjectFile, Skill } from '@/lib/types';
 import { titleFromText } from '@/lib/utils';
@@ -38,6 +57,25 @@ interface ChatRequestBody {
   messageId?: string;
 }
 
+function trimPromptHistory(messages: ChatUIMessage[]): ChatUIMessage[] {
+  const kept: ChatUIMessage[] = [];
+  let chars = 0;
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    if (kept.length >= MAX_HISTORY_MESSAGES) break;
+    const message = messages[index];
+    let size = 0;
+    try {
+      size = JSON.stringify(message.parts ?? []).length;
+    } catch {
+      size = MAX_PROMPT_HISTORY_CHARS + 1;
+    }
+    if (kept.length > 0 && chars + size > MAX_PROMPT_HISTORY_CHARS) break;
+    kept.push(message);
+    chars += size;
+  }
+  return kept.reverse();
+}
+
 export async function POST(request: Request) {
   const supabase = await createClient();
   const {
@@ -47,13 +85,20 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  let body: ChatRequestBody;
+  let rawBody: unknown;
   try {
-    body = (await request.json()) as ChatRequestBody;
-  } catch {
+    rawBody = await readJsonBody(request, MAX_CHAT_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) {
+      return Response.json({ error: 'Request body is too large.' }, { status: 413 });
+    }
     return Response.json({ error: 'Invalid JSON body.' }, { status: 400 });
   }
-  if (!body || typeof body.id !== 'string') {
+  if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+    return Response.json({ error: 'Invalid JSON body.' }, { status: 400 });
+  }
+  const body = rawBody as Partial<ChatRequestBody>;
+  if (typeof body.id !== 'string' || !body.id.trim()) {
     return Response.json({ error: 'Expected a conversation id.' }, { status: 400 });
   }
   const conversation = await loadConversation(body.id);
@@ -75,6 +120,9 @@ export async function POST(request: Request) {
     conversation.model ||
       (mode === 'coding' ? CODE_MODEL : settings.default_model || DEFAULT_MODEL),
   );
+  if (!isAllowedModel(modelId)) {
+    return Response.json({ error: 'Unknown or unavailable model.' }, { status: 400 });
+  }
 
   let project: Project | null = null;
   let projectFiles: ProjectFile[] = [];
@@ -91,20 +139,27 @@ export async function POST(request: Request) {
         .schema('chat')
         .from('project_files')
         .select('*')
-        .eq('project_id', project.id);
+        .eq('project_id', project.id)
+        .limit(MAX_PROJECT_FILES_PER_USER);
       projectFiles = (files ?? []) as ProjectFile[];
     }
   }
 
-  const builtinKeys = conversation.enabled_skills.filter((entry) => builtinSkill(entry));
-  const customSkillIds = conversation.enabled_skills.filter((entry) => !builtinSkill(entry));
+  const conversationSkills = Array.isArray(conversation.enabled_skills)
+    ? conversation.enabled_skills.slice(0, MAX_ENABLED_SKILLS)
+    : [];
+  const builtinKeys = conversationSkills.filter((entry) => builtinSkill(entry));
+  const customSkillIds = conversationSkills
+    .filter((entry) => !builtinSkill(entry))
+    .slice(0, MAX_ENABLED_SKILLS);
   let customSkills: Skill[] = [];
   if (customSkillIds.length > 0) {
     const { data } = await supabase
       .schema('chat')
       .from('skills')
       .select('*')
-      .in('id', customSkillIds);
+      .in('id', customSkillIds)
+      .limit(MAX_ENABLED_SKILLS);
     customSkills = (data ?? []) as Skill[];
   }
 
@@ -132,6 +187,33 @@ export async function POST(request: Request) {
     enabledSkillKeys: BUILTIN_SKILLS.map((skill) => skill.key),
   });
 
+  // Validate the untrusted message payload BEFORE claiming quota, so malformed
+  // or oversized input never consumes a request or reaches storage.
+  let regenerateMessageId: string | null = null;
+  let incomingMessage: ChatUIMessage | null = null;
+  if (body.trigger === 'regenerate-message') {
+    if (typeof body.messageId !== 'string' || !body.messageId || body.messageId.length > 256) {
+      return Response.json({ error: 'Expected a message id to regenerate.' }, { status: 400 });
+    }
+    regenerateMessageId = body.messageId;
+  } else {
+    const incoming = Array.isArray(body.messages)
+      ? body.messages[body.messages.length - 1]
+      : undefined;
+    if (!incoming || typeof incoming !== 'object' || incoming.role !== 'user') {
+      return Response.json({ error: 'Expected a user message.' }, { status: 400 });
+    }
+    try {
+      validateUserMessageInput(incoming);
+    } catch (error) {
+      if (error instanceof ChatInputError) {
+        return Response.json({ error: error.message }, { status: 400 });
+      }
+      throw error;
+    }
+    incomingMessage = incoming;
+  }
+
   // Claim the quota slot BEFORE any mutation (regenerate deletes the old
   // answer, submit persists the message): a 429/503 must not destroy data.
   const quota = await reserveRequest({
@@ -140,7 +222,7 @@ export async function POST(request: Request) {
     provider: GATEWAY_PROVIDER,
     model: modelId,
     mode,
-    skills: conversation.enabled_skills,
+    skills: conversationSkills,
   });
   if (!quota.ok) {
     if (quota.reason === 'unavailable') {
@@ -164,14 +246,12 @@ export async function POST(request: Request) {
   }
 
   let uiMessages: ChatUIMessage[];
-  if (body.trigger === 'regenerate-message' && body.messageId) {
-    await deleteMessagesFrom(conversation.id, body.messageId);
+  if (regenerateMessageId) {
+    await deleteMessagesFrom(conversation.id, regenerateMessageId);
     uiMessages = await loadMessages(conversation.id);
   } else {
-    const incoming = Array.isArray(body.messages)
-      ? body.messages[body.messages.length - 1]
-      : undefined;
-    if (!incoming || typeof incoming !== 'object' || incoming.role !== 'user') {
+    const incoming = incomingMessage;
+    if (!incoming) {
       return Response.json({ error: 'Expected a user message.' }, { status: 400 });
     }
     const previous = await loadMessages(conversation.id);
@@ -197,6 +277,8 @@ export async function POST(request: Request) {
   if (uiMessages.length === 0) {
     return Response.json({ error: 'Nothing to respond to.' }, { status: 400 });
   }
+
+  uiMessages = trimPromptHistory(uiMessages);
 
   const validated = await validateUIMessages({
     messages: uiMessages,
@@ -226,10 +308,10 @@ export async function POST(request: Request) {
     system,
     messages: modelMessages,
     tools,
-    stopWhen: stepCountIs(mode === 'coding' ? 24 : mode === 'agent' ? 12 : 6),
-    temperature: settings.temperature,
-    maxOutputTokens: settings.max_tokens,
-    topP: settings.top_p,
+    stopWhen: stepCountIs(maxModelSteps(quota.subscription, mode)),
+    temperature: Math.min(Math.max(Number(settings.temperature) || 0, 0), 2),
+    maxOutputTokens: effectiveMaxOutputTokens(quota.subscription, Number(settings.max_tokens)),
+    topP: Math.min(Math.max(Number(settings.top_p) || 1, 0), 1),
     abortSignal: request.signal,
   });
 
@@ -239,7 +321,8 @@ export async function POST(request: Request) {
       originalMessages: uiMessages,
       sendReasoning: true,
       onError: (error) => {
-        streamError = error instanceof Error ? error.message : 'The model request failed.';
+        console.error('[chat] model stream failed:', error);
+        streamError = 'The model request failed.';
         return streamError;
       },
       onEnd: async ({ messages, isAborted }) => {

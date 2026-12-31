@@ -5,7 +5,11 @@ import { randomUUID } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { loadSettings } from '@/lib/auth';
-import { GATEWAY_PROVIDER } from '@/lib/models';
+import {
+  MAX_ATTACHMENT_TOTAL_BYTES,
+  MAX_HISTORY_MESSAGES,
+} from '@/lib/limits';
+import { DEFAULT_MODEL, GATEWAY_PROVIDER, isAllowedModel, normalizeModelId } from '@/lib/models';
 import type { ChatUIMessage, Conversation, MessageRow, MessageStatus, Project } from '@/lib/types';
 import { safeStorageContentType } from '@/lib/utils';
 
@@ -54,6 +58,12 @@ export async function createConversationRow(
       };
     }
   }
+
+  const requestedModel = normalizeModelId(defaults.model || DEFAULT_MODEL);
+  defaults = {
+    ...defaults,
+    model: isAllowedModel(requestedModel) ? requestedModel : DEFAULT_MODEL,
+  };
 
   const { data, error } = await supabase
     .schema('chat')
@@ -133,10 +143,11 @@ export async function loadMessages(conversationId: string): Promise<ChatUIMessag
     .from('messages')
     .select('*')
     .eq('conversation_id', conversationId)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: false })
+    .limit(MAX_HISTORY_MESSAGES);
 
   if (error) throw new Error(error.message);
-  const rows = (data ?? []) as MessageRow[];
+  const rows = ((data ?? []) as MessageRow[]).slice().reverse();
   return Promise.all(rows.map(rowToUIMessage));
 }
 
@@ -179,6 +190,86 @@ async function rowToUIMessage(row: MessageRow): Promise<ChatUIMessage> {
   };
 }
 
+/** Validate untrusted client message input before it touches quota/storage. */
+export function validateUserMessageInput(message: unknown): asserts message is ChatUIMessage {
+  if (!message || typeof message !== 'object' || Array.isArray(message)) {
+    throw new ChatInputError('Message is required.');
+  }
+  const candidate = message as {
+    id?: unknown;
+    parts?: unknown;
+  };
+  if (typeof candidate.id !== 'string' || !candidate.id || candidate.id.length > 256) {
+    throw new ChatInputError('Message id is invalid.');
+  }
+  if (!Array.isArray(candidate.parts)) {
+    throw new ChatInputError('Message parts are required.');
+  }
+  if (candidate.parts.length > 100) {
+    throw new ChatInputError('Message has too many parts.');
+  }
+  const fileParts: { url: string; filename?: unknown; mediaType?: unknown }[] = [];
+  let textChars = 0;
+  for (const rawPart of candidate.parts) {
+    if (!rawPart || typeof rawPart !== 'object' || Array.isArray(rawPart)) {
+      throw new ChatInputError('Message part is invalid.');
+    }
+    const part = rawPart as { type?: unknown; text?: unknown; url?: unknown; filename?: unknown; mediaType?: unknown };
+    if (typeof part.type !== 'string' || !part.type) {
+      throw new ChatInputError('Message part type is invalid.');
+    }
+    if (part.type === 'text') {
+      if (typeof part.text !== 'string') {
+        throw new ChatInputError('Text parts must contain a string.');
+      }
+      textChars += part.text.length;
+    } else if (part.type === 'file') {
+      if (typeof part.url !== 'string') {
+        throw new ChatInputError('File parts must contain a URL.');
+      }
+      if (part.filename !== undefined && typeof part.filename !== 'string') {
+        throw new ChatInputError('Attachment filename is invalid.');
+      }
+      if (part.mediaType !== undefined && typeof part.mediaType !== 'string') {
+        throw new ChatInputError('Attachment media type is invalid.');
+      }
+      fileParts.push({ url: part.url, filename: part.filename, mediaType: part.mediaType });
+    }
+  }
+  if (textChars > MAX_TEXT_CHARS) {
+    throw new ChatInputError('Message is too long.');
+  }
+  if (fileParts.length > MAX_FILES) {
+    throw new ChatInputError(`Up to ${MAX_FILES} files per message.`);
+  }
+  let estimatedAttachmentBytes = 0;
+  for (const part of fileParts) {
+    if (part.url.startsWith('data:')) {
+      const match = /^data:([^;]+);base64,([A-Za-z0-9+/]+={0,2})$/s.exec(part.url);
+      if (!match) throw new ChatInputError('Attachment must be a base64 data URL.');
+      const bytes = Math.floor((match[2].length * 3) / 4);
+      if (bytes > MAX_ATTACHMENT_BYTES) {
+        throw new ChatInputError('Attachment is larger than 10 MB.');
+      }
+      estimatedAttachmentBytes += bytes;
+    } else {
+      let urlOrigin: string;
+      try {
+        urlOrigin = new URL(part.url).origin;
+      } catch {
+        throw new ChatInputError('Attachment URL is invalid.');
+      }
+      const storageOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin;
+      if (urlOrigin !== storageOrigin) {
+        throw new ChatInputError('Attachments must be uploaded through the chat.');
+      }
+    }
+  }
+  if (estimatedAttachmentBytes > MAX_ATTACHMENT_TOTAL_BYTES) {
+    throw new ChatInputError('Attachments are larger than 20 MB in total.');
+  }
+}
+
 /**
  * Persist a user message. Data-URL attachments are moved to private storage
  * and replaced with signed URLs before both model conversion and persistence.
@@ -188,27 +279,7 @@ export async function persistUserMessage(
   userId: string,
   message: ChatUIMessage,
 ): Promise<ChatUIMessage> {
-  if (!Array.isArray(message.parts)) {
-    throw new ChatInputError('Message parts are required.');
-  }
-  for (const part of message.parts) {
-    if (part.type === 'text' && typeof part.text !== 'string') {
-      throw new ChatInputError('Text parts must contain a string.');
-    }
-    if (part.type === 'file' && typeof part.url !== 'string') {
-      throw new ChatInputError('File parts must contain a URL.');
-    }
-  }
-  const fileParts = message.parts.filter((part) => part.type === 'file');
-  if (fileParts.length > MAX_FILES) {
-    throw new ChatInputError(`Up to ${MAX_FILES} files per message.`);
-  }
-  const textChars = message.parts
-    .filter((part) => part.type === 'text')
-    .reduce((total, part) => total + part.text.length, 0);
-  if (textChars > MAX_TEXT_CHARS) {
-    throw new ChatInputError('Message is too long.');
-  }
+  validateUserMessageInput(message);
 
   const storageOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin;
   const admin = createAdminClient();
@@ -240,14 +311,14 @@ export async function persistUserMessage(
         return part;
       }
 
-      const match = /^data:([^;]+);base64,(.+)$/s.exec(part.url);
+      const match = /^data:([^;]+);base64,([A-Za-z0-9+/]+={0,2})$/s.exec(part.url);
       if (!match) throw new ChatInputError('Attachment must be a base64 data URL.');
       if ((match[2].length * 3) / 4 > MAX_ATTACHMENT_BYTES) {
         throw new ChatInputError('Attachment is larger than 10 MB.');
       }
 
       const bytes = Buffer.from(match[2], 'base64');
-      const safeName = (part.filename ?? 'attachment').replace(/[^\w.\-]+/g, '_');
+      const safeName = (part.filename ?? 'attachment').replace(/[^\w.\-]+/g, '_').slice(0, 100) || 'attachment';
       const storagePath = `${userId}/${conversationId}/${randomUUID()}-${safeName}`;
 
       const { error } = await admin.storage

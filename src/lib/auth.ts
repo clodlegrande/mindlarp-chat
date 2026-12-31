@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { PublicError } from '@/lib/action-result';
 import { DEFAULT_MODEL } from '@/lib/models';
 import { createClient } from '@/lib/supabase/server';
 import type { ChatSettings } from '@/lib/types';
@@ -9,7 +10,7 @@ export async function requireUser() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) throw new Error('Unauthorized');
+  if (!user) throw new PublicError('Please sign in to continue.');
   return { supabase, user };
 }
 

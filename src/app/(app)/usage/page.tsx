@@ -61,37 +61,36 @@ export default async function UsagePage() {
               {quota.subscription.active ? ' · active' : ' · free'}
             </Badge>
           </div>
-          {quota.limit === null ? (
-            <>
-              <p className="text-[0.8125rem] text-muted">
-                Today: <span className="font-medium text-ink">{quota.used}</span> requests · no
-                daily limit on Free. Coding:{' '}
+          <p className="text-[0.8125rem] text-muted">
+            Today: <span className="font-medium text-ink">{quota.used}</span>
+            {quota.limit !== null ? ` / ${quota.limit}` : ''} requests
+            {quota.remaining !== null ? ` · ${quota.remaining} remaining` : ''}.
+            {quota.codingLimit !== null && (
+              <>
+                {' '}Coding/agent:{' '}
                 <span className="font-medium text-ink">{quota.codingUsed}</span> /{' '}
-                {quota.codingLimit} this week. Your subscription is shared across MindLarp services.
-              </p>
-              <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
-                <div
-                  className="h-1.5 rounded-full bg-accent"
-                  style={{
-                    width: `${Math.min((quota.codingUsed / (quota.codingLimit || 1)) * 100, 100)}%`,
-                  }}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="text-[0.8125rem] text-muted">
-                Today: <span className="font-medium text-ink">{quota.used}</span> / {quota.limit}{' '}
-                requests · {quota.remaining} remaining. Your subscription is shared across MindLarp
-                services.
-              </p>
-              <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
-                <div
-                  className="h-1.5 rounded-full bg-accent"
-                  style={{ width: `${Math.min((quota.used / quota.limit) * 100, 100)}%` }}
-                />
-              </div>
-            </>
+                {quota.codingLimit} this week.
+              </>
+            )}{' '}
+            Your subscription is shared across MindLarp services.
+          </p>
+          {quota.limit !== null && (
+            <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
+              <div
+                className="h-1.5 rounded-full bg-accent"
+                style={{ width: `${Math.min((quota.used / (quota.limit || 1)) * 100, 100)}%` }}
+              />
+            </div>
+          )}
+          {quota.codingLimit !== null && (
+            <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
+              <div
+                className="h-1.5 rounded-full bg-accent"
+                style={{
+                  width: `${Math.min((quota.codingUsed / (quota.codingLimit || 1)) * 100, 100)}%`,
+                }}
+              />
+            </div>
           )}
         </section>
 

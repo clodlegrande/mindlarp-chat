@@ -26,7 +26,8 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
       .from('skills')
       .select('id, name, description')
       .eq('enabled', true)
-      .order('created_at'),
+      .order('created_at')
+      .limit(100),
     conversation.project_id
       ? supabase
           .schema('chat')

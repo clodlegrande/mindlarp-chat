@@ -38,7 +38,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       .from('project_files')
       .select('*')
       .eq('project_id', id)
-      .order('created_at'),
+      .order('created_at')
+      .limit(50),
     supabase
       .schema('chat')
       .from('conversations')

@@ -95,7 +95,7 @@ export default async function BillingPage({
               <p className="mt-2 text-sm text-muted">
                 {subscription.active
                   ? 'Your subscription is active.'
-                  : `You are currently using the free plan: unlimited regular requests, ${subscription.codingWeeklyLimit} coding requests per week.`}
+                  : `You are currently using the free plan: ${subscription.dailyLimit ?? 50} requests per day, with ${subscription.codingWeeklyLimit ?? 50} coding/agent requests per week.`}
               </p>
             </div>
             <span className="rounded-full border border-line px-3 py-1 text-xs text-muted">

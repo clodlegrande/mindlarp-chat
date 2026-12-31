@@ -24,7 +24,8 @@ export default async function ProjectsPage() {
     .from('projects')
     .select('*, conversations(count)')
     .eq('archived', false)
-    .order('updated_at', { ascending: false });
+    .order('updated_at', { ascending: false })
+    .limit(200);
 
   const rows = (projects ?? []) as (Project & { conversations: { count: number }[] })[];
 

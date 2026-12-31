@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 
 import { createClient } from '@/lib/supabase/client';
 import { OAuthButtons } from '@/components/auth/oauth-buttons';
+import { MIN_PASSWORD_LENGTH, validatePassword } from '@/lib/password-policy';
 import { safeRelativePath } from '@/lib/utils';
 
 function callbackUrl(next: string) {
@@ -14,17 +15,18 @@ function callbackUrl(next: string) {
   return `${window.location.origin}${basePath}/auth/callback?next=${encodeURIComponent(next)}`;
 }
 
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  oauth: 'The OAuth sign-in failed. Please try again.',
+  auth: 'The confirmation or recovery link is invalid or expired. Request a new email and try again.',
+  deleted: 'Your account and all chat data were permanently deleted.',
+};
+
 function AuthError() {
   const searchParams = useSearchParams();
-  const error = searchParams.get('error');
-  const message =
-    error === 'oauth'
-      ? (searchParams.get('message') ?? 'The OAuth sign-in failed.')
-      : error === 'auth'
-        ? 'The confirmation or recovery link is invalid or expired. Request a new email and try again.'
-        : error === 'deleted'
-          ? 'Your account and all chat data were permanently deleted.'
-          : '';
+  const error = searchParams.get('error') ?? '';
+  // Never render arbitrary query-string text here: attackers used the
+  // ?error=oauth&message=... banner for phishing.
+  const message = AUTH_ERROR_MESSAGES[error] ?? '';
 
   if (!message) return null;
   return (
@@ -56,6 +58,11 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       const normalizedEmail = email.trim().toLowerCase();
 
       if (isSignUp) {
+        const passwordError = validatePassword(password);
+        if (passwordError) {
+          setError(passwordError);
+          return;
+        }
         const { data, error: authError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
@@ -63,7 +70,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         });
 
         if (authError) {
-          setError(authError.message);
+          setError('Could not create your account. Check the details and try again.');
         } else if (data.session) {
           router.replace('/');
           router.refresh();
@@ -77,7 +84,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         });
 
         if (authError) {
-          setError(authError.message);
+          setError('Sign-in failed. Check your email and password and try again.');
         } else {
           router.replace(safeRelativePath(searchParams.get('next'), window.location.origin));
           router.refresh();
@@ -110,11 +117,15 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           <input
             type={showPassword ? 'text' : 'password'}
             autoComplete={isSignUp ? 'new-password' : 'current-password'}
-            minLength={6}
+            minLength={isSignUp ? MIN_PASSWORD_LENGTH : undefined}
             required
             value={password}
             onChange={(event) => setPassword(event.target.value)}
-            placeholder={isSignUp ? 'At least 6 characters' : 'Your password'}
+            placeholder={
+              isSignUp
+                ? `At least ${MIN_PASSWORD_LENGTH} characters, with letters, numbers and a symbol`
+                : 'Your password'
+            }
             className="h-10 w-full rounded-md border border-line bg-raised px-3 pr-10 outline-none transition focus:border-accent"
           />
           <button
@@ -175,8 +186,13 @@ export function ForgotPasswordForm() {
         { redirectTo: callbackUrl('/reset-password') },
       );
 
-      if (authError) setError(authError.message);
-      else setMessage('If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.');
+      if (authError) {
+        setError('Could not send the reset email. Please try again.');
+      } else {
+        setMessage(
+          'If an account exists for this email, a password reset link has been sent. Check your inbox and spam folder.',
+        );
+      }
     } catch {
       setError('Could not send the email. Please try again.');
     } finally {
@@ -242,8 +258,9 @@ export function ResetPasswordForm() {
     setError('');
     setMessage('');
 
-    if (password.length < 6) {
-      setError('Password must contain at least 6 characters.');
+    const passwordError = validatePassword(password);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
     if (password !== confirmPassword) {
@@ -255,7 +272,7 @@ export function ResetPasswordForm() {
     try {
       const { error: authError } = await createClient().auth.updateUser({ password });
       if (authError) {
-        setError(authError.message);
+        setError('Could not update the password. Request a new reset link and try again.');
       } else {
         setMessage('Your password has been updated. Redirecting…');
         router.replace('/');
@@ -288,11 +305,11 @@ export function ResetPasswordForm() {
             <input
               type="password"
               autoComplete="new-password"
-              minLength={6}
+              minLength={MIN_PASSWORD_LENGTH}
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              placeholder="At least 6 characters"
+              placeholder={`At least ${MIN_PASSWORD_LENGTH} characters, with letters, numbers and a symbol`}
               className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
             />
           </label>
@@ -301,7 +318,7 @@ export function ResetPasswordForm() {
             <input
               type="password"
               autoComplete="new-password"
-              minLength={6}
+              minLength={MIN_PASSWORD_LENGTH}
               required
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}

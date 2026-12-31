@@ -13,10 +13,12 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   searchable history, per-chat model selection.
 - **Three modes** — a segmented selector in the composer:
   - **Chat** — plain conversation.
-  - **Agent** — the model chains up to 12 tool steps and produces real files.
+  - **Agent** — the model chains up to 12 tool steps on paid plans (6 on
+    Free) and produces real files.
   - **Coding agent** — an autonomous coding loop (plan → implement → review)
     that publishes a task plan and writes complete code files as artifacts
-    (up to 24 steps). Defaults to the `larp-1-coder` model.
+    (up to 24 steps on paid plans, 12 on Free). Defaults to the `larp-1-coder`
+    model.
 - **Projects** — group chats around a goal with shared instructions, knowledge
   files (text extracted for the model) and per-project defaults.
 - **Skills** — built-in capability packs plus your own instruction packs:
@@ -32,7 +34,7 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   No per-user API keys.
 - **Subscriptions & payments** — the plan is read from the canonical MindLarp
   billing record (shared Supabase, linked by verified email) and sets the
-  request limits: **Free — unlimited regular requests, 50 coding requests per
+  request limits: **Free — 50 requests/day, with 50 coding/agent requests per
   rolling week** · Pro 500/day · Plus 2500/day · Studio 10000/day. Checkout runs
   through **RollyPay** in this app (`/billing` + `/api/webhooks/rollypay`); a
   plan activates only after a verified payment callback. Each request
@@ -54,11 +56,15 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
 - **Service accounts** — admins manage users and subscriptions at `/admin`
   without opening Supabase: plans (Free/Pro/Plus/Studio, paid-through date),
   immediate subscription cancellation, email changes, password resets, bans,
-  account deletion and appointing/dismissing other admins. Promote the first
-  account with `node scripts/make-admin.mjs <email>` (`--off` to demote).
+  account deletion and appointing/dismissing other admins. Admin access and
+  every admin action require TOTP/MFA (AAL2) plus a sign-in no older than 15
+  minutes; mutations are written to the append-only `chat.admin_audit_log` and
+  affected users are notified by email when Resend is configured. Promote the
+  first account with `node scripts/make-admin.mjs <email>` (`--off` to demote).
 - **Email change** — users change their address in Settings (confirmation link
-  to the new address); admins can change it instantly from `/admin`. Plans and
-  chats stay attached to the account.
+  to the new address); admins can request a change from `/admin`, which also
+  requires confirmation by the user before it takes effect. Plans and chats
+  stay attached to the account.
 - **Usage** — per-request token / latency statistics, shared with the console.
 - **Sync** — one account with the MindLarp site. Sign-in is
   **Google / GitHub / Discord** via Supabase OAuth (same client ids as
@@ -200,9 +206,12 @@ docs/SYNC.md           site / console integration guide
 - Request quotas are enforced server-side in `/api/chat`: a usage row is
   reserved inside a per-user Postgres advisory lock before the stream opens, so
   parallel requests cannot overshoot the limit and an aborted or crashed stream
-  is still counted. Free regular requests are unlimited; coding mode / the
-  coding model on Free is capped per rolling week; paid plans keep daily
-  limits. An unreadable canonical account fails closed (503).
+  is still counted. Every plan has a finite daily limit (Free 50/day by
+  default); coding/agent mode and the coding model also count against the Free
+  weekly cap; paid plans keep their daily limits. An unreadable canonical
+  account fails closed (503). Request bodies, message text, attachments,
+  history, project files and output tokens are bounded server-side, and model
+  ids are checked against the catalog allow-list.
 - RollyPay webhooks are verified with HMAC-SHA256 (`X-Signature` over
   `timestamp.rawBody`, ±300 s window) and applied idempotently through
   `mindlarp.apply_rollypay_event()`; a plan activates only after a verified
@@ -221,5 +230,12 @@ docs/SYNC.md           site / console integration guide
   stack; run it after security-relevant changes.
 - The admin role lives in `chat.settings.role` and is guarded by a trigger:
   only the service-role key can assign it (a column-level revoke alone is
-  ineffective against table-level UPDATE). `/admin` and every management
-  action re-check the role server-side; admins cannot ban/delete themselves.
+  ineffective against table-level UPDATE). `/admin` and every management action
+  re-check the role server-side, require AAL2 (TOTP) and a recent sign-in, and
+  audit privileged mutations; admins cannot ban/delete themselves.
+- Database hardening (`20261231000000_security_hardening.sql`) enforces parent
+  ownership in RLS, makes `usage_events` read-only to clients, validates model
+  ids and text quotas with CHECK constraints, enforces project storage quotas
+  in a trigger, and removes excess schema/table/sequence privileges.
+- Responses include CSP, HSTS (production), nosniff, frame and referrer
+  policies; auth forms never render arbitrary query-string error text.

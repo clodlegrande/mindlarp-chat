@@ -3,13 +3,28 @@
 import { randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
 
-import { failure, type ActionResult } from '@/lib/action-result';
+import { failure, PublicError, type ActionResult } from '@/lib/action-result';
 import { requireUser } from '@/lib/auth';
+import {
+  MAX_ENABLED_SKILLS,
+  MAX_PROJECT_COLOR_CHARS,
+  MAX_PROJECT_DESCRIPTION_CHARS,
+  MAX_PROJECT_FILE_BYTES,
+  MAX_PROJECT_FILE_EXTRACTED_CHARS,
+  MAX_PROJECT_FILE_NAME_CHARS,
+  MAX_PROJECT_FILES_PER_USER,
+  MAX_PROJECT_FILES_TOTAL_BYTES,
+  MAX_PROJECT_ICON_CHARS,
+  MAX_PROJECT_INSTRUCTIONS_CHARS,
+  MAX_PROJECT_NAME_CHARS,
+  MAX_SKILL_NAME_CHARS,
+} from '@/lib/limits';
+import { isAllowedModel, normalizeModelId } from '@/lib/models';
+import { PROJECT_COLORS, PROJECT_ICONS } from '@/lib/project-options';
 import type { ChatMode } from '@/lib/types';
 import { safeStorageContentType } from '@/lib/utils';
 
-const MAX_FILE_BYTES = 20 * 1024 * 1024;
-const MAX_EXTRACTED_CHARS = 200_000;
+const MODES = new Set(['chat', 'agent', 'coding']);
 
 export interface ProjectInput {
   name: string;
@@ -22,34 +37,101 @@ export interface ProjectInput {
   mode: ChatMode;
 }
 
-/** Server actions receive untrusted input: copy only the editable columns. */
-function pickProjectFields(input: ProjectInput): ProjectInput {
+function cleanSkills(value: unknown): string[] {
+  if (!Array.isArray(value)) throw new PublicError('Enabled skills must be a list.');
+  if (value.length > MAX_ENABLED_SKILLS) {
+    throw new PublicError(`Choose at most ${MAX_ENABLED_SKILLS} skills.`);
+  }
+  const result: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'string') throw new PublicError('Invalid skill selection.');
+    const key = entry.trim();
+    if (!key || key.length > MAX_SKILL_NAME_CHARS) throw new PublicError('Invalid skill selection.');
+    if (!result.includes(key)) result.push(key);
+  }
+  return result;
+}
+
+/** Server actions receive untrusted input: validate and copy only editable columns. */
+function cleanProjectInput(input: unknown): ProjectInput {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    throw new PublicError('Invalid project details.');
+  }
+  const raw = input as Record<string, unknown>;
+  if (typeof raw.name !== 'string') throw new PublicError('Project name is required.');
+  const name = raw.name.trim();
+  if (!name) throw new PublicError('Project name is required.');
+  if (name.length > MAX_PROJECT_NAME_CHARS) {
+    throw new PublicError(`Project name must be at most ${MAX_PROJECT_NAME_CHARS} characters.`);
+  }
+
+  if (typeof raw.description !== 'string') throw new PublicError('Invalid description.');
+  if (raw.description.length > MAX_PROJECT_DESCRIPTION_CHARS) {
+    throw new PublicError(
+      `Description must be at most ${MAX_PROJECT_DESCRIPTION_CHARS} characters.`,
+    );
+  }
+  if (typeof raw.instructions !== 'string') throw new PublicError('Invalid instructions.');
+  if (raw.instructions.length > MAX_PROJECT_INSTRUCTIONS_CHARS) {
+    throw new PublicError(
+      `Instructions must be at most ${MAX_PROJECT_INSTRUCTIONS_CHARS} characters.`,
+    );
+  }
+
+  if (
+    typeof raw.icon !== 'string' ||
+    raw.icon.length > MAX_PROJECT_ICON_CHARS ||
+    !(PROJECT_ICONS as readonly string[]).includes(raw.icon)
+  ) {
+    throw new PublicError('Unknown project icon.');
+  }
+  if (
+    typeof raw.color !== 'string' ||
+    raw.color.length > MAX_PROJECT_COLOR_CHARS ||
+    !(PROJECT_COLORS as readonly string[]).includes(raw.color)
+  ) {
+    throw new PublicError('Unknown project color.');
+  }
+
+  let defaultModel = '';
+  if (raw.default_model !== undefined && raw.default_model !== '') {
+    if (typeof raw.default_model !== 'string') throw new PublicError('Unknown model.');
+    defaultModel = normalizeModelId(raw.default_model.trim());
+    if (!isAllowedModel(defaultModel)) throw new PublicError('Unknown model.');
+  }
+
+  if (typeof raw.mode !== 'string' || !MODES.has(raw.mode)) {
+    throw new PublicError('Unsupported mode.');
+  }
+
   return {
-    name: input.name,
-    description: input.description,
-    instructions: input.instructions,
-    icon: input.icon,
-    color: input.color,
-    default_model: input.default_model,
-    enabled_skills: input.enabled_skills,
-    mode: input.mode,
+    name,
+    description: raw.description,
+    instructions: raw.instructions,
+    icon: raw.icon,
+    color: raw.color,
+    default_model: defaultModel,
+    enabled_skills: cleanSkills(raw.enabled_skills ?? []),
+    mode: raw.mode as ChatMode,
   };
 }
 
 export async function createProject(input: ProjectInput): Promise<ActionResult<string>> {
   try {
     const { supabase, user } = await requireUser();
-    const name = input.name.trim();
-    if (!name) throw new Error('Project name is required.');
+    const clean = cleanProjectInput(input);
 
     const { data, error } = await supabase
       .schema('chat')
       .from('projects')
-      .insert({ ...pickProjectFields(input), name, user_id: user.id })
+      .insert({ ...clean, user_id: user.id })
       .select('id')
       .single();
 
-    if (error || !data) throw new Error(error?.message ?? 'Could not create the project.');
+    if (error || !data) {
+      if (error) console.error('[projects] create failed:', error.message);
+      throw new Error('Could not create the project.');
+    }
     revalidatePath('/projects');
     return { ok: true, data: data.id };
   } catch (error) {
@@ -60,12 +142,11 @@ export async function createProject(input: ProjectInput): Promise<ActionResult<s
 export async function updateProject(id: string, input: ProjectInput): Promise<ActionResult> {
   try {
     const { supabase } = await requireUser();
-    const name = input.name.trim();
-    if (!name) throw new Error('Project name is required.');
+    const clean = cleanProjectInput(input);
     const { error } = await supabase
       .schema('chat')
       .from('projects')
-      .update({ ...pickProjectFields(input), name })
+      .update(clean)
       .eq('id', id);
     if (error) throw new Error(error.message);
     revalidatePath('/projects');
@@ -84,7 +165,8 @@ export async function deleteProject(id: string): Promise<ActionResult> {
       .schema('chat')
       .from('project_files')
       .select('storage_path')
-      .eq('project_id', id);
+      .eq('project_id', id)
+      .limit(MAX_PROJECT_FILES_PER_USER);
     if (files?.length) {
       await supabase.storage
         .from('chat-project-files')
@@ -107,8 +189,11 @@ export async function uploadProjectFile(
   try {
     const { supabase, user } = await requireUser();
     const file = formData.get('file');
-    if (!(file instanceof File)) throw new Error('No file provided.');
-    if (file.size > MAX_FILE_BYTES) throw new Error('File is larger than 20 MB.');
+    if (!(file instanceof File)) throw new PublicError('No file provided.');
+    if (file.size > MAX_PROJECT_FILE_BYTES) {
+      throw new PublicError('File is larger than 20 MB.');
+    }
+    if (file.size < 0) throw new PublicError('Invalid file.');
 
     const { data: project } = await supabase
       .schema('chat')
@@ -116,10 +201,37 @@ export async function uploadProjectFile(
       .select('id')
       .eq('id', projectId)
       .maybeSingle();
-    if (!project) throw new Error('Project not found.');
+    if (!project) throw new PublicError('Project not found.');
+
+    const [{ count, error: countError }, { data: sizeRows, error: sizeError }] = await Promise.all(
+      [
+        supabase
+          .schema('chat')
+          .from('project_files')
+          .select('id', { count: 'exact', head: true })
+          .eq('user_id', user.id),
+        supabase
+          .schema('chat')
+          .from('project_files')
+          .select('size_bytes')
+          .eq('user_id', user.id)
+          .limit(MAX_PROJECT_FILES_PER_USER + 1),
+      ],
+    );
+    if (countError || sizeError) throw new Error((countError ?? sizeError)?.message ?? 'quota');
+    if ((count ?? 0) >= MAX_PROJECT_FILES_PER_USER) {
+      throw new PublicError(
+        `You can store up to ${MAX_PROJECT_FILES_PER_USER} project files. Delete some files first.`,
+      );
+    }
+    const usedBytes = (sizeRows ?? []).reduce((total, row) => total + Number(row.size_bytes ?? 0), 0);
+    if (usedBytes + file.size > MAX_PROJECT_FILES_TOTAL_BYTES) {
+      throw new PublicError('Project file storage quota exceeded (100 MB per account).');
+    }
 
     const bytes = Buffer.from(await file.arrayBuffer());
-    const safeName = file.name.replace(/[^\w.\-]+/g, '_');
+    const originalName = (file.name || 'file').slice(0, MAX_PROJECT_FILE_NAME_CHARS);
+    const safeName = originalName.replace(/[^\w.\-]+/g, '_').slice(0, 100) || 'file';
     const storagePath = `${user.id}/${projectId}/${randomUUID()}-${safeName}`;
 
     const { error: uploadError } = await supabase.storage
@@ -127,7 +239,7 @@ export async function uploadProjectFile(
       .upload(storagePath, bytes, { contentType: safeStorageContentType(file.type) });
     if (uploadError) throw new Error(uploadError.message);
 
-    const extractedText = extractText(file.name, file.type, bytes);
+    const extractedText = extractText(originalName, file.type, bytes);
 
     const { data, error } = await supabase
       .schema('chat')
@@ -135,16 +247,20 @@ export async function uploadProjectFile(
       .insert({
         project_id: projectId,
         user_id: user.id,
-        name: file.name,
+        name: originalName,
         storage_path: storagePath,
-        mime_type: file.type || 'application/octet-stream',
+        mime_type: (file.type || 'application/octet-stream').slice(0, 120),
         size_bytes: file.size,
         extracted_text: extractedText,
       })
       .select('id')
       .single();
 
-    if (error || !data) throw new Error(error?.message ?? 'Could not save the file.');
+    if (error || !data) {
+      await supabase.storage.from('chat-project-files').remove([storagePath]).catch(() => {});
+      if (error) console.error('[projects] file insert failed:', error.message);
+      throw new Error('Could not save the file.');
+    }
     revalidatePath(`/projects/${projectId}`);
     return { ok: true, data: data.id };
   } catch (error) {
@@ -161,7 +277,7 @@ export async function deleteProjectFile(id: string): Promise<ActionResult> {
       .select('storage_path, project_id')
       .eq('id', id)
       .maybeSingle();
-    if (!file) throw new Error('File not found.');
+    if (!file) throw new PublicError('File not found.');
 
     await supabase.storage.from('chat-project-files').remove([file.storage_path]);
     const { error } = await supabase.schema('chat').from('project_files').delete().eq('id', id);
@@ -180,5 +296,5 @@ function extractText(name: string, mimeType: string, bytes: Buffer): string {
   const isText =
     mimeType.startsWith('text/') || TEXT_EXTENSIONS.test(name) || mimeType === 'application/json';
   if (!isText) return '';
-  return bytes.toString('utf8').slice(0, MAX_EXTRACTED_CHARS);
+  return bytes.toString('utf8').slice(0, MAX_PROJECT_FILE_EXTRACTED_CHARS);
 }
