@@ -8,6 +8,24 @@ import { Field, Input } from '@/components/ui/field';
 import { Spinner } from '@/components/ui/misc';
 import { createClient } from '@/lib/supabase/client';
 
+function enrollErrorMessage(error: { code?: string } | null): string {
+  switch (error?.code) {
+    case 'mfa_totp_enroll_not_enabled':
+    case 'mfa_totp_verify_not_enabled':
+      return 'TOTP is disabled for this Supabase project. Enable App Authenticator (TOTP) in the project auth settings and try again.';
+    case 'too_many_enrolled_mfa_factors':
+      return 'Too many MFA factors are registered for this account. Remove an unused factor and try again.';
+    case 'mfa_factor_name_conflict':
+      return 'An authenticator with this name already exists. Remove it and try again.';
+    case 'insufficient_aal':
+      return 'Your session cannot enroll a new factor right now. Sign out, sign in again and retry.';
+    default:
+      return error?.code
+        ? `Could not start two-factor enrollment (${error.code}). Please try again.`
+        : 'Could not start two-factor enrollment. Please try again.';
+  }
+}
+
 /**
  * Admin pages require a verified second factor (AAL2). When an administrator
  * signs in with only a password/OAuth factor, enroll or challenge TOTP here
@@ -33,7 +51,9 @@ export function AdminMfaGate() {
         if (listError) {
           setError('Could not load your two-factor settings. Please try again.');
         } else {
-          const verified = (data?.totp ?? []).find((factor) => factor.status === 'verified');
+          const verified = (data?.all ?? []).find(
+            (factor) => factor.factor_type === 'totp' && factor.status === 'verified',
+          );
           if (verified) setFactorId(verified.id);
         }
         setLoading(false);
@@ -54,18 +74,27 @@ export function AdminMfaGate() {
     setError('');
     try {
       const supabase = createClient();
-      const { data: list } = await supabase.auth.mfa.listFactors();
-      for (const factor of list?.totp ?? []) {
-        if (factor.status !== 'verified') {
-          await supabase.auth.mfa.unenroll({ factorId: factor.id });
+      const { data: list, error: listError } = await supabase.auth.mfa.listFactors();
+      if (listError) {
+        setError('Could not load your two-factor settings. Please try again.');
+        return;
+      }
+      // `data.totp` only contains verified factors; unverified leftovers live in `data.all`.
+      for (const factor of list?.all ?? []) {
+        if (factor.factor_type === 'totp' && factor.status !== 'verified') {
+          const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+          if (unenrollError) {
+            setError(enrollErrorMessage(unenrollError));
+            return;
+          }
         }
       }
       const { data, error: enrollError } = await supabase.auth.mfa.enroll({
         factorType: 'totp',
-        friendlyName: 'MindLarp Admin',
+        friendlyName: `MindLarp Admin ${Date.now().toString(36)}`,
       });
       if (enrollError || !data || !('totp' in data)) {
-        setError('Could not start two-factor enrollment. Please try again.');
+        setError(enrollErrorMessage(enrollError));
         return;
       }
       setFactorId(data.id);
