@@ -58,8 +58,8 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   immediate subscription cancellation, email changes, password resets,
   authenticator-app (TOTP) resets, bans, account deletion and
   appointing/dismissing other admins. Admin access and
-  every admin action require TOTP/MFA (AAL2) plus a sign-in no older than 60
-  minutes; mutations are written to the append-only `chat.admin_audit_log` and
+  every admin action require TOTP/MFA (AAL2) plus a sign-in no older than 12
+  hours; mutations are written to the append-only `chat.admin_audit_log` and
   affected users are notified by email when Resend is configured. Promote the
   first account with `node scripts/make-admin.mjs <email>` (`--off` to demote).
 - **Email change** — users change their address in Settings (confirmation link

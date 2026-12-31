@@ -112,8 +112,8 @@ Admins then manage users and subscriptions at `https://chat.mindlarp.com/admin`.
 The role is trigger-guarded: only the service-role key can assign it. Further
 admins can be appointed directly from `/admin` (shield button on a user row) —
 the script is only needed for the first service account. Admin pages and
-actions require a verified TOTP factor (AAL2) and a sign-in within the last 60
-minutes; the first visit after sign-in walks the admin through TOTP enrollment.
+actions require a verified TOTP factor (AAL2) and a sign-in within the last 12
+hours; the first visit after sign-in walks the admin through TOTP enrollment.
 If an admin loses their authenticator, another admin can reset it from the
 phone button on the user row (or via the Supabase admin API/SQL); the reset
 logs the user out and forces a fresh enrollment. Every privileged mutation is

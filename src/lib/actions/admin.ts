@@ -28,7 +28,7 @@ async function adminContext(): Promise<User> {
   }
   if (!freshAuth) {
     throw new PublicError(
-      'Your admin session is older than 60 minutes. Sign out and sign back in to continue.',
+      'Your admin session is older than 12 hours. Sign out and sign back in to continue.',
     );
   }
   return user;
