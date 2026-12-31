@@ -7,14 +7,14 @@ import type { NoteGraphEdge, NoteGraphNode } from '@/lib/types';
 const WIDTH = 900;
 const HEIGHT = 620;
 const PALETTE = [
-  '#0f3ddb',
-  '#0b6e8a',
-  '#1e7a46',
-  '#9a5b00',
-  '#7a3fa8',
-  '#b3261e',
-  '#5b6470',
-  '#2a7f7f',
+  '#8b7cf6',
+  '#7aa2f7',
+  '#7dcfff',
+  '#9ece6a',
+  '#e0af68',
+  '#f7768e',
+  '#bb9af7',
+  '#73daca',
 ];
 
 interface Point {
@@ -48,9 +48,7 @@ function computeLayout(nodes: NoteGraphNode[], edges: NoteGraphEdge[]) {
 
   const validEdges = edges.filter(
     (edge) =>
-      edge.source !== edge.target &&
-      positions.has(edge.source) &&
-      positions.has(edge.target),
+      edge.source !== edge.target && positions.has(edge.source) && positions.has(edge.target),
   );
   const iterations = count > 300 ? 36 : count > 160 ? 60 : 90;
   const springLength = count > 150 ? 62 : count > 60 ? 82 : 100;
@@ -114,7 +112,7 @@ function computeLayout(nodes: NoteGraphNode[], edges: NoteGraphEdge[]) {
 }
 
 function folderColor(folder: string, folders: string[]) {
-  if (!folder) return 'var(--muted)';
+  if (!folder) return 'var(--obs-accent)';
   const index = Math.max(0, folders.indexOf(folder));
   return PALETTE[index % PALETTE.length];
 }
@@ -173,10 +171,7 @@ export function NoteGraph({
   const validEdges = useMemo(
     () =>
       edges.filter(
-        (edge) =>
-          edge.source !== edge.target &&
-          positions[edge.source] &&
-          positions[edge.target],
+        (edge) => edge.source !== edge.target && positions[edge.source] && positions[edge.target],
       ),
     [edges, positions],
   );
@@ -243,16 +238,24 @@ export function NoteGraph({
   if (nodes.length === 0) {
     return (
       <div className="flex h-full items-center justify-center px-6 text-center">
-        <p className="max-w-sm text-sm text-muted">
+        <p className="max-w-sm text-[13px] leading-relaxed text-obs-muted">
           The graph appears once you have notes. Create notes and link them with{' '}
-          <code className="rounded-sm bg-accent-soft px-1 text-ink">[[Note title]]</code>.
+          <code className="rounded-[4px] bg-obs-raised px-1 py-0.5 font-mono text-[12px] text-obs-text">
+            [[Note title]]
+          </code>
+          .
         </p>
       </div>
     );
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-paper">
+    <div
+      className="relative h-full w-full overflow-hidden"
+      style={{
+        background: 'radial-gradient(circle at 50% 45%, #232323 0%, var(--obs-bg) 72%)',
+      }}
+    >
       <svg
         ref={svgRef}
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
@@ -268,8 +271,7 @@ export function NoteGraph({
             const a = positions[edge.source];
             const b = positions[edge.target];
             if (!a || !b) return null;
-            const active =
-              !hoveredId || edge.source === hoveredId || edge.target === hoveredId;
+            const active = !hoveredId || edge.source === hoveredId || edge.target === hoveredId;
             return (
               <line
                 key={`${edge.source}-${edge.target}-${index}`}
@@ -277,9 +279,11 @@ export function NoteGraph({
                 y1={a.y}
                 x2={b.x}
                 y2={b.y}
-                stroke="var(--line)"
-                strokeWidth={active && hoveredId ? 1.6 : 1}
-                opacity={active ? 0.9 : 0.3}
+                stroke={
+                  active && hoveredId ? 'rgba(205, 205, 205, 0.55)' : 'rgba(180, 180, 180, 0.24)'
+                }
+                strokeWidth={active && hoveredId ? 1.3 : 0.9}
+                opacity={active ? 0.9 : 0.25}
               />
             );
           })}
@@ -294,15 +298,16 @@ export function NoteGraph({
             const selected = selectedId === node.id;
             const active = hoveredId === node.id || selected;
             const showLabel = showAllLabels || active || (neighbors?.has(node.id) ?? false);
-            const label =
-              node.title.length > 26 ? `${node.title.slice(0, 25)}…` : node.title;
+            const label = node.title.length > 26 ? `${node.title.slice(0, 25)}…` : node.title;
             return (
               <g
                 key={node.id}
                 transform={`translate(${point.x} ${point.y})`}
                 onPointerDown={(event) => startDrag(event, node.id)}
                 onPointerEnter={() => setHovered(node.id)}
-                onPointerLeave={() => setHovered((current) => (current === node.id ? null : current))}
+                onPointerLeave={() =>
+                  setHovered((current) => (current === node.id ? null : current))
+                }
                 style={{
                   cursor: draggingId === node.id ? 'grabbing' : 'pointer',
                   opacity: dimmed ? 0.28 : 1,
@@ -313,19 +318,20 @@ export function NoteGraph({
                 <circle
                   r={radius}
                   fill={folderColor(node.folder, folders)}
-                  stroke={selected ? 'var(--ink)' : 'var(--paper)'}
-                  strokeWidth={selected ? 2.2 : 1.5}
+                  stroke={selected ? '#ffffff' : 'var(--obs-bg)'}
+                  strokeWidth={selected ? 2.4 : 1.4}
+                  opacity={active ? 1 : 0.9}
                 />
                 {showLabel && (
                   <text
                     y={radius + 13}
                     textAnchor="middle"
-                    fill="var(--ink)"
+                    fill={selected || active ? '#ffffff' : '#c9c9c9'}
                     fontSize={10.5}
                     fontWeight={selected || active ? 600 : 400}
                     style={{
                       paintOrder: 'stroke',
-                      stroke: 'var(--paper)',
+                      stroke: 'var(--obs-bg)',
                       strokeWidth: 3,
                       pointerEvents: 'none',
                     }}
@@ -340,7 +346,7 @@ export function NoteGraph({
       </svg>
 
       {folders.length > 0 && (
-        <div className="pointer-events-none absolute top-3 left-3 flex max-w-[60%] flex-wrap gap-x-3 gap-y-1 rounded-md border border-line bg-raised/90 px-2.5 py-1.5 text-[0.6875rem] text-muted backdrop-blur">
+        <div className="pointer-events-none absolute top-3 left-3 flex max-w-[60%] flex-wrap gap-x-3 gap-y-1 rounded-md border border-obs-border bg-obs-panel/95 px-2.5 py-1.5 text-[0.6875rem] text-obs-muted shadow-lg backdrop-blur">
           {folders.map((folder) => (
             <span key={folder} className="inline-flex items-center gap-1.5">
               <span
@@ -352,7 +358,7 @@ export function NoteGraph({
           ))}
         </div>
       )}
-      <p className="pointer-events-none absolute right-3 bottom-3 text-[0.6875rem] text-muted">
+      <p className="pointer-events-none absolute right-3 bottom-3 rounded-md border border-obs-border/70 bg-obs-panel/90 px-2.5 py-1 text-[0.6875rem] text-obs-muted backdrop-blur">
         {nodes.length} {nodes.length === 1 ? 'note' : 'notes'} · {validEdges.length}{' '}
         {validEdges.length === 1 ? 'link' : 'links'} · drag nodes, click to open
       </p>

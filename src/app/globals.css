@@ -13,6 +13,21 @@
   --color-accent-soft: var(--accent-soft);
   --color-danger: var(--danger);
 
+  /* Obsidian-style Notes workspace palette. */
+  --color-obs-bg: var(--obs-bg);
+  --color-obs-panel: var(--obs-panel);
+  --color-obs-raised: var(--obs-raised);
+  --color-obs-hover: var(--obs-hover);
+  --color-obs-border: var(--obs-border);
+  --color-obs-border-light: var(--obs-border-light);
+  --color-obs-text: var(--obs-text);
+  --color-obs-muted: var(--obs-muted);
+  --color-obs-faint: var(--obs-faint);
+  --color-obs-accent: var(--obs-accent);
+  --color-obs-accent-soft: var(--obs-accent-soft);
+  --color-obs-danger: var(--obs-danger);
+  --color-obs-danger-soft: var(--obs-danger-soft);
+
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --font-display: 'Instrument Serif', Georgia, serif;
@@ -730,14 +745,20 @@ body {
   }
 }
 
-
 /* Mobile viewport and compact chat layout fixes. */
 @media (max-width: 1023px) {
-  html { font-size: 100%; }
-  html, body { height: 100%; overflow: hidden; }
-  body { overscroll-behavior: none; }
+  html {
+    font-size: 100%;
+  }
+  html,
+  body {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    overscroll-behavior: none;
+  }
 }
-
 
 /* Responsive sizing system: fluid type scale and viewport-safe defaults. */
 :root {
@@ -760,16 +781,21 @@ body {
   overflow-wrap: break-word;
 }
 
-img, video, canvas, svg {
+img,
+video,
+canvas,
+svg {
   max-width: 100%;
 }
 
-pre, code {
+pre,
+code {
   overflow-wrap: anywhere;
 }
 
 @supports (height: 100dvh) {
-  html, body {
+  html,
+  body {
     min-height: 100dvh;
   }
 }
@@ -788,7 +814,10 @@ pre, code {
     min-width: 320px;
   }
 
-  input, textarea, select, button {
+  input,
+  textarea,
+  select,
+  button {
     max-width: 100%;
   }
 
@@ -814,4 +843,267 @@ pre, code {
     padding-left: env(safe-area-inset-left);
     padding-right: env(safe-area-inset-right);
   }
+}
+
+/* ---------------------------------------------------------------------------
+   Notes workspace — Obsidian-like dark theme (scoped so the rest of the app
+   keeps its own palette). Overriding the shared theme variables also makes
+   the shared Markdown renderer inherit the dark Obsidian colours.
+--------------------------------------------------------------------------- */
+.notes-obsidian {
+  --obs-bg: #1e1e1e;
+  --obs-panel: #262626;
+  --obs-raised: #2c2c2c;
+  --obs-hover: #333333;
+  --obs-border: #363636;
+  --obs-border-light: #2b2b2b;
+  --obs-text: #dadada;
+  --obs-muted: #999999;
+  --obs-faint: #6f6f6f;
+  --obs-accent: #8b7cf6;
+  --obs-accent-soft: rgba(139, 124, 246, 0.16);
+  --obs-danger: #e06c75;
+  --obs-danger-soft: rgba(224, 108, 117, 0.14);
+
+  --paper: var(--obs-bg);
+  --surface: var(--obs-panel);
+  --raised: var(--obs-raised);
+  --ink: var(--obs-text);
+  --muted: var(--obs-muted);
+  --line: var(--obs-border);
+  --accent: var(--obs-accent);
+  --accent-soft: var(--obs-accent-soft);
+  --danger: var(--obs-danger);
+
+  color-scheme: dark;
+  background: var(--obs-bg);
+  color: var(--obs-text);
+  font-family: var(--font-sans);
+  accent-color: var(--obs-accent);
+}
+
+.notes-obsidian ::selection {
+  background: rgba(139, 124, 246, 0.38);
+  color: #ffffff;
+}
+
+.notes-obsidian input:focus-visible,
+.notes-obsidian textarea:focus-visible {
+  outline: none;
+}
+
+.notes-obsidian,
+.notes-obsidian * {
+  scrollbar-width: thin;
+  scrollbar-color: #4a4a4a transparent;
+}
+
+.notes-obsidian ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.notes-obsidian ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.notes-obsidian ::-webkit-scrollbar-thumb {
+  background: #444444;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-clip: content-box;
+}
+
+.notes-obsidian ::-webkit-scrollbar-thumb:hover {
+  background: #5c5c5c;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+
+/* Markdown preview inside Notes: closer to Obsidian's reading view. */
+.notes-obsidian .prose-chat {
+  font-size: 1rem;
+  line-height: 1.75;
+  color: var(--obs-text);
+}
+
+.notes-obsidian .prose-chat > :first-child {
+  margin-top: 0;
+}
+
+.notes-obsidian .prose-chat > * + * {
+  margin-top: 0.85em;
+}
+
+.notes-obsidian .prose-chat h1,
+.notes-obsidian .prose-chat h2,
+.notes-obsidian .prose-chat h3,
+.notes-obsidian .prose-chat h4 {
+  font-family: var(--font-sans);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  color: #f0f0f0;
+  line-height: 1.3;
+}
+
+.notes-obsidian .prose-chat h1 {
+  font-size: 1.7em;
+  margin-top: 1.5em;
+}
+
+.notes-obsidian .prose-chat h2 {
+  font-size: 1.4em;
+  margin-top: 1.45em;
+}
+
+.notes-obsidian .prose-chat h3 {
+  font-size: 1.18em;
+  margin-top: 1.35em;
+}
+
+.notes-obsidian .prose-chat h4 {
+  font-size: 1.03em;
+  margin-top: 1.25em;
+}
+
+.notes-obsidian .prose-chat a {
+  color: #a78bfa;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(167, 139, 250, 0.35);
+}
+
+.notes-obsidian .prose-chat a:hover {
+  border-bottom-color: #a78bfa;
+}
+
+.notes-obsidian .prose-chat a.wiki-link {
+  color: #a78bfa;
+  text-decoration: none;
+  border-bottom: none;
+  padding: 0;
+  border-radius: 2px;
+}
+
+.notes-obsidian .prose-chat a.wiki-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
+}
+
+.notes-obsidian .prose-chat a.wiki-link-missing {
+  color: var(--obs-muted);
+  text-decoration: none;
+  border-bottom: 1px dashed #555555;
+}
+
+.notes-obsidian .prose-chat a.wiki-link-missing:hover {
+  color: #a78bfa;
+  border-bottom-color: #a78bfa;
+}
+
+.notes-obsidian .prose-chat strong {
+  color: #ececec;
+  font-weight: 650;
+}
+
+.notes-obsidian .prose-chat blockquote {
+  border-left: 3px solid #4a4a4a;
+  padding-left: 1em;
+  color: #b3b3b3;
+  font-style: normal;
+}
+
+.notes-obsidian .prose-chat hr {
+  border-top: 1px solid var(--obs-border);
+}
+
+.notes-obsidian .prose-chat code:not(pre code) {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  background: #2a2a2a;
+  color: #e4e4e4;
+  border-radius: 4px;
+  padding: 0.15em 0.35em;
+}
+
+.notes-obsidian .prose-chat table th,
+.notes-obsidian .prose-chat table td {
+  border-color: #3a3a3a;
+}
+
+.notes-obsidian .prose-chat table th {
+  background: #262626;
+  color: #e8e8e8;
+}
+
+.notes-obsidian .prose-chat input[type='checkbox'] {
+  accent-color: var(--obs-accent);
+}
+
+.notes-obsidian .code-block {
+  background: #161616;
+  border-color: #2f2f2f;
+  border-radius: 6px;
+}
+
+.notes-obsidian .code-block-header {
+  background: #1b1b1b;
+  border-bottom-color: #2f2f2f;
+  color: #8a8a8a;
+}
+
+.notes-obsidian .code-block-header button:hover {
+  color: var(--obs-text);
+}
+
+.notes-obsidian .hljs-comment,
+.notes-obsidian .hljs-quote {
+  color: #7f848e;
+}
+
+.notes-obsidian .hljs-keyword,
+.notes-obsidian .hljs-selector-tag,
+.notes-obsidian .hljs-literal,
+.notes-obsidian .hljs-doctag {
+  color: #c678dd;
+}
+
+.notes-obsidian .hljs-string,
+.notes-obsidian .hljs-regexp,
+.notes-obsidian .hljs-addition {
+  color: #98c379;
+}
+
+.notes-obsidian .hljs-number,
+.notes-obsidian .hljs-symbol,
+.notes-obsidian .hljs-bullet {
+  color: #d19a66;
+}
+
+.notes-obsidian .hljs-title,
+.notes-obsidian .hljs-section,
+.notes-obsidian .hljs-name {
+  color: #e6e6e6;
+}
+
+.notes-obsidian .hljs-attr,
+.notes-obsidian .hljs-attribute,
+.notes-obsidian .hljs-variable,
+.notes-obsidian .hljs-template-variable {
+  color: #d19a66;
+}
+
+.notes-obsidian .hljs-built_in,
+.notes-obsidian .hljs-type,
+.notes-obsidian .hljs-class {
+  color: #56b6c2;
+}
+
+.notes-obsidian .hljs-deletion {
+  color: #e06c75;
+}
+
+.notes-obsidian .notes-editor-textarea::placeholder,
+.notes-obsidian .notes-prose-placeholder {
+  color: var(--obs-faint);
 }

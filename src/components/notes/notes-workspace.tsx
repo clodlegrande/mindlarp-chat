@@ -1,10 +1,17 @@
 'use client';
 
 import {
-  ArrowLeft,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  FilePlus2,
+  FileText,
+  Folder,
   FolderOpen,
+  Hash,
   Network,
   NotebookPen,
+  PanelRight,
   Pin,
   Plus,
   Search,
@@ -15,16 +22,84 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 
 import { NoteEditor } from '@/components/notes/note-editor';
 import { NoteGraph } from '@/components/notes/note-graph';
-import { Button } from '@/components/ui/button';
-import { EmptyState } from '@/components/ui/misc';
 import { createNote } from '@/lib/actions/notes';
-import type {
-  Note,
-  NoteGraphEdge,
-  NoteGraphNode,
-  NoteSummary,
-} from '@/lib/types';
+import type { Note, NoteGraphEdge, NoteGraphNode, NoteSummary } from '@/lib/types';
 import { cn, formatRelativeTime } from '@/lib/utils';
+
+interface FolderTreeNode {
+  name: string;
+  path: string;
+  notes: NoteSummary[];
+  children: FolderTreeNode[];
+}
+
+function buildFolderTree(notes: NoteSummary[]): {
+  rootNotes: NoteSummary[];
+  tree: FolderTreeNode[];
+} {
+  const rootNotes: NoteSummary[] = [];
+  const roots: FolderTreeNode[] = [];
+  const nodes = new Map<string, FolderTreeNode>();
+
+  function ensureNode(segments: string[]): FolderTreeNode {
+    const path = segments.join('/');
+    const existing = nodes.get(path);
+    if (existing) return existing;
+    const node: FolderTreeNode = {
+      name: segments[segments.length - 1],
+      path,
+      notes: [],
+      children: [],
+    };
+    nodes.set(path, node);
+    if (segments.length === 1) {
+      roots.push(node);
+    } else {
+      ensureNode(segments.slice(0, -1)).children.push(node);
+    }
+    return node;
+  }
+
+  for (const note of notes) {
+    const folder = note.folder.trim();
+    if (!folder) {
+      rootNotes.push(note);
+      continue;
+    }
+    const segments = folder
+      .split('/')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (segments.length === 0) {
+      rootNotes.push(note);
+      continue;
+    }
+    ensureNode(segments).notes.push(note);
+  }
+
+  const sortTree = (list: FolderTreeNode[]) => {
+    list.sort((a, b) => a.name.localeCompare(b.name));
+    for (const node of list) sortTree(node.children);
+  };
+  sortTree(roots);
+
+  return { rootNotes, tree: roots };
+}
+
+function collectFolderPaths(tree: FolderTreeNode[]): string[] {
+  const paths: string[] = [];
+  const visit = (nodes: FolderTreeNode[]) => {
+    for (const node of nodes) {
+      paths.push(node.path);
+      visit(node.children);
+    }
+  };
+  visit(tree);
+  return paths;
+}
+
+const WORKSPACE_ICON_BUTTON =
+  'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text disabled:pointer-events-none disabled:opacity-40';
 
 export function NotesWorkspace({
   notes,
@@ -48,9 +123,12 @@ export function NotesWorkspace({
   const router = useRouter();
   const [searchState, setSearchState] = useState({ query, value: query });
   const search = searchState.query === query ? searchState.value : query;
-  const [folderFilter, setFolderFilter] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [view, setView] = useState<'editor' | 'graph'>('editor');
+  const [graphOpen, setGraphOpen] = useState(false);
+  const [showBacklinks, setShowBacklinks] = useState(false);
+  const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() => new Set());
+  const [tagsOpen, setTagsOpen] = useState(true);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
   const dirtyRef = useRef(false);
@@ -91,16 +169,15 @@ export function NotesWorkspace({
     [router, search],
   );
 
-  async function handleCreate() {
-    if (
-      dirtyRef.current &&
-      !window.confirm('You have unsaved changes. Discard them?')
-    ) {
+  async function handleCreate(folder?: string) {
+    if (dirtyRef.current && !window.confirm('You have unsaved changes. Discard them?')) {
       return;
     }
     setCreating(true);
     setError('');
-    const result = await createNote({ folder: folderFilter ?? '' });
+    const result = await createNote({
+      folder: folder ?? selectedNote?.folder ?? '',
+    });
     setCreating(false);
     if (!result.ok) {
       setError(result.error);
@@ -116,26 +193,27 @@ export function NotesWorkspace({
 
   function handleDeleted() {
     dirtyRef.current = false;
-    setFolderFilter(null);
     setTagFilter(null);
     router.push('/notes', { scroll: false });
     router.refresh();
   }
 
-  const folderCounts = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const note of allNotes) {
-      map.set(note.folder, (map.get(note.folder) ?? 0) + 1);
+  function openGraph() {
+    if (view === 'graph') {
+      setGraphOpen(false);
+      setView('editor');
+      return;
     }
-    return map;
-  }, [allNotes]);
+    setGraphOpen(true);
+    setView('graph');
+  }
 
   const folders = useMemo(
     () =>
-      Array.from(folderCounts.keys())
-        .filter(Boolean)
-        .sort((a, b) => a.localeCompare(b)),
-    [folderCounts],
+      Array.from(new Set(allNotes.map((note) => note.folder).filter(Boolean))).sort((a, b) =>
+        a.localeCompare(b),
+      ),
+    [allNotes],
   );
 
   const tagList = useMemo(() => {
@@ -153,68 +231,166 @@ export function NotesWorkspace({
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [allNotes]);
 
-  const visibleNotes = useMemo(() => {
-    return notes.filter((note) => {
-      if (folderFilter === '') {
-        if (note.folder !== '') return false;
-      } else if (folderFilter !== null && note.folder !== folderFilter) {
-        return false;
-      }
-      if (
-        tagFilter !== null &&
-        !note.tags.some((tag) => tag.toLowerCase() === tagFilter.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [notes, folderFilter, tagFilter]);
+  const filteredNotes = useMemo(() => {
+    if (tagFilter === null) return notes;
+    return notes.filter((note) => note.tags.some((tag) => tag.toLowerCase() === tagFilter));
+  }, [notes, tagFilter]);
 
-  const unfiledCount = folderCounts.get('') ?? 0;
-  const hasFilters = folderFilter !== null || tagFilter !== null || query.trim() !== '';
+  const folderTree = useMemo(() => buildFolderTree(filteredNotes), [filteredNotes]);
+  const allFolderPaths = useMemo(() => collectFolderPaths(folderTree.tree), [folderTree.tree]);
+  const allCollapsed =
+    allFolderPaths.length > 0 && allFolderPaths.every((path) => collapsedFolders.has(path));
+
+  function toggleFolder(path: string) {
+    setCollapsedFolders((current) => {
+      const next = new Set(current);
+      if (next.has(path)) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }
+
+  function toggleAllFolders() {
+    setCollapsedFolders(allCollapsed ? new Set() : new Set(allFolderPaths));
+  }
+
+  function renderNoteRow(note: NoteSummary, depth: number) {
+    const active = selectedNote?.id === note.id && view === 'editor';
+    return (
+      <button
+        key={note.id}
+        type="button"
+        onClick={() => navigateToNote(note.id)}
+        title={`Updated ${formatRelativeTime(note.updated_at)}`}
+        style={{ paddingLeft: `${depth * 14 + 10}px` }}
+        className={cn(
+          'flex h-7 w-full cursor-pointer items-center gap-2 rounded-[4px] pr-2 text-left text-[13px] transition-colors',
+          active
+            ? 'bg-[#333333] text-white'
+            : 'text-obs-text/85 hover:bg-obs-hover hover:text-obs-text',
+        )}
+      >
+        <FileText
+          size={14}
+          className={cn('shrink-0', active ? 'text-obs-accent' : 'text-obs-faint')}
+        />
+        <span className="min-w-0 flex-1 truncate">{note.title || 'Untitled'}</span>
+        {note.pinned && <Pin size={11} className="shrink-0 text-obs-accent" />}
+      </button>
+    );
+  }
+
+  function renderFolder(node: FolderTreeNode, depth: number) {
+    const collapsed = collapsedFolders.has(node.path);
+    return (
+      <div key={node.path}>
+        <div className="group flex items-center">
+          <button
+            type="button"
+            onClick={() => toggleFolder(node.path)}
+            aria-expanded={!collapsed}
+            style={{ paddingLeft: `${depth * 14 + 4}px` }}
+            className="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[4px] pr-1 text-left text-[13px] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text"
+          >
+            {collapsed ? (
+              <ChevronRight size={13} className="shrink-0 text-obs-faint" />
+            ) : (
+              <ChevronDown size={13} className="shrink-0 text-obs-faint" />
+            )}
+            {collapsed ? (
+              <Folder size={14} className="shrink-0 text-obs-muted" />
+            ) : (
+              <FolderOpen size={14} className="shrink-0 text-obs-muted" />
+            )}
+            <span className="truncate">{node.name}</span>
+          </button>
+          <button
+            type="button"
+            title={`New note in ${node.path}`}
+            aria-label={`New note in ${node.path}`}
+            onClick={() => void handleCreate(node.path)}
+            className="mr-1 hidden h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-obs-muted hover:bg-obs-hover hover:text-obs-text group-hover:flex"
+          >
+            <Plus size={13} />
+          </button>
+        </div>
+        {!collapsed && (
+          <div>
+            {node.notes.map((note) => renderNoteRow(note, depth + 1))}
+            {node.children.map((child) => renderFolder(child, depth + 1))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const emptyMessage = query.trim()
+    ? `No notes match “${query.trim()}”.`
+    : tagFilter
+      ? `No notes tagged #${tagFilter}.`
+      : allNotes.length === 0
+        ? 'No notes yet. Create one to start building your vault.'
+        : 'No notes in this filter.';
 
   return (
-    <div className="flex h-full min-h-0 flex-col md:flex-row">
-      <aside className="flex max-h-[42%] w-full shrink-0 flex-col border-b border-line bg-surface md:max-h-none md:w-72 md:border-r md:border-b-0">
-        <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
-          <span className="label">Notes</span>
-          <div className="ml-auto flex items-center gap-1">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              title="Graph view"
-              aria-label="Graph view"
-              onClick={() => setView((current) => (current === 'graph' ? 'editor' : 'graph'))}
-              className={cn(view === 'graph' && 'bg-accent-soft text-accent')}
-            >
-              <Network size={15} />
-            </Button>
-            <Button
-              size="sm"
-              variant="primary"
+    <div className="notes-obsidian flex h-full min-h-0 flex-col overflow-hidden bg-obs-bg text-obs-text md:flex-row">
+      <aside className="flex max-h-[42%] w-full shrink-0 flex-col border-b border-obs-border bg-obs-panel md:max-h-none md:w-[17rem] md:border-r md:border-b-0">
+        <div className="flex h-10 shrink-0 items-center gap-1 border-b border-obs-border-light px-2.5">
+          <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-obs-muted">
+            Files
+          </span>
+          <div className="ml-auto flex items-center gap-0.5">
+            <button
+              type="button"
+              title="New note"
+              aria-label="New note"
               onClick={() => void handleCreate()}
               disabled={creating}
+              className={WORKSPACE_ICON_BUTTON}
             >
-              <Plus size={13} /> New
-            </Button>
+              <FilePlus2 size={15} />
+            </button>
+            <button
+              type="button"
+              title={view === 'graph' ? 'Close graph view' : 'Open graph view'}
+              aria-label={view === 'graph' ? 'Close graph view' : 'Open graph view'}
+              aria-pressed={view === 'graph'}
+              onClick={openGraph}
+              className={cn(
+                WORKSPACE_ICON_BUTTON,
+                view === 'graph' && 'bg-obs-hover text-obs-text',
+              )}
+            >
+              <Network size={15} />
+            </button>
+            <button
+              type="button"
+              title={allCollapsed ? 'Expand all folders' : 'Collapse all folders'}
+              aria-label={allCollapsed ? 'Expand all folders' : 'Collapse all folders'}
+              onClick={toggleAllFolders}
+              disabled={allFolderPaths.length === 0}
+              className={WORKSPACE_ICON_BUTTON}
+            >
+              <ChevronsDownUp size={15} />
+            </button>
           </div>
         </div>
 
         <form
-          className="px-3 py-2"
+          className="px-2.5 pt-2.5 pb-1.5"
           onSubmit={(event) => {
             event.preventDefault();
             applySearch(search);
           }}
         >
-          <label className="flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1.5 focus-within:border-accent">
-            <Search size={13} className="shrink-0 text-muted" />
+          <label className="flex items-center gap-2 rounded-[4px] border border-obs-border bg-obs-bg px-2 py-1.5 focus-within:border-obs-accent">
+            <Search size={13} className="shrink-0 text-obs-muted" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search notes…"
               aria-label="Search notes"
-              className="min-w-0 flex-1 bg-transparent text-xs outline-none placeholder:text-muted/70"
+              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-obs-text placeholder:text-obs-faint focus:outline-none"
             />
             {search && (
               <button
@@ -224,7 +400,7 @@ export function NotesWorkspace({
                   setSearch('');
                   applySearch('');
                 }}
-                className="cursor-pointer text-muted hover:text-ink"
+                className="cursor-pointer text-obs-muted hover:text-obs-text"
               >
                 <X size={12} />
               </button>
@@ -232,208 +408,273 @@ export function NotesWorkspace({
           </label>
         </form>
 
-        {error && <p className="px-3 pb-2 text-xs text-danger">{error}</p>}
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-          <div className="px-1 pt-1 pb-1">
-            <span className="label">Folders</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setFolderFilter(null);
-              setTagFilter(null);
-            }}
-            className={cn(
-              'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-raised',
-              folderFilter === null && tagFilter === null
-                ? 'bg-raised font-medium text-ink'
-                : 'text-muted hover:text-ink',
-            )}
-          >
-            <NotebookPen size={13} />
-            <span className="flex-1 truncate">All notes</span>
-            <span className="tabular-nums text-muted">{allNotes.length}</span>
-          </button>
-          {unfiledCount > 0 && (
+        {tagFilter !== null && (
+          <div className="mx-2.5 mb-1.5 flex items-center gap-1.5 rounded-[4px] bg-obs-accent-soft px-2 py-1 text-[12px] text-obs-accent">
+            <Hash size={11} className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate">{tagFilter}</span>
             <button
               type="button"
-              onClick={() => {
-                setFolderFilter('');
-                setTagFilter(null);
-              }}
-              className={cn(
-                'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-raised',
-                folderFilter === ''
-                  ? 'bg-raised font-medium text-ink'
-                  : 'text-muted hover:text-ink',
-              )}
+              aria-label="Clear tag filter"
+              title="Clear tag filter"
+              onClick={() => setTagFilter(null)}
+              className="shrink-0 cursor-pointer text-obs-accent/80 hover:text-obs-accent"
             >
-              <FolderOpen size={13} />
-              <span className="flex-1 truncate">Unfiled</span>
-              <span className="tabular-nums text-muted">{unfiledCount}</span>
+              <X size={12} />
             </button>
-          )}
-          {folders.map((folder) => (
-            <button
-              key={folder}
-              type="button"
-              onClick={() => {
-                setFolderFilter(folder);
-                setTagFilter(null);
-              }}
-              className={cn(
-                'flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-raised',
-                folderFilter === folder
-                  ? 'bg-raised font-medium text-ink'
-                  : 'text-muted hover:text-ink',
-              )}
-            >
-              <FolderOpen size={13} className="shrink-0" />
-              <span className="flex-1 truncate">{folder}</span>
-              <span className="tabular-nums text-muted">{folderCounts.get(folder) ?? 0}</span>
-            </button>
-          ))}
-
-          {tagList.length > 0 && (
-            <>
-              <div className="px-1 pt-4 pb-1.5">
-                <span className="label">Tags</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5 px-1">
-                {tagList.map((tag) => (
-                  <button
-                    key={tag.key}
-                    type="button"
-                    onClick={() => {
-                      setTagFilter(tagFilter === tag.key ? null : tag.key);
-                      setFolderFilter(null);
-                    }}
-                    className={cn(
-                      'cursor-pointer rounded-full border px-2 py-0.5 text-[0.6875rem] transition-colors',
-                      tagFilter === tag.key
-                        ? 'border-accent/40 bg-accent-soft text-accent'
-                        : 'border-line bg-raised text-muted hover:text-ink',
-                    )}
-                  >
-                    #{tag.label} <span className="opacity-70">{tag.count}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          <div className="flex items-center justify-between px-1 pt-4 pb-1.5">
-            <span className="label">Notes</span>
-            {hasFilters && (
-              <button
-                type="button"
-                onClick={() => {
-                  setFolderFilter(null);
-                  setTagFilter(null);
-                  setSearch('');
-                  applySearch('');
-                }}
-                className="cursor-pointer text-[0.6875rem] text-muted hover:text-ink"
-              >
-                Reset filters
-              </button>
-            )}
           </div>
+        )}
 
-          {visibleNotes.length === 0 ? (
-            <p className="px-2 py-4 text-xs leading-relaxed text-muted">
-              {query.trim()
-                ? `No notes match “${query.trim()}”.`
-                : allNotes.length === 0
-                  ? 'No notes yet. Create one to start building your vault.'
-                  : 'No notes in this filter.'}
-            </p>
+        {error && (
+          <p className="mx-2.5 mb-1.5 rounded-[4px] border border-obs-danger/30 bg-obs-danger-soft px-2 py-1.5 text-[12px] text-obs-danger">
+            {error}
+          </p>
+        )}
+
+        <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
+          {filteredNotes.length === 0 ? (
+            <p className="px-2 py-3 text-[12.5px] leading-relaxed text-obs-muted">{emptyMessage}</p>
           ) : (
-            <div className="flex flex-col gap-0.5">
-              {visibleNotes.map((note) => (
-                <button
-                  key={note.id}
-                  type="button"
-                  onClick={() => navigateToNote(note.id)}
-                  className={cn(
-                    'w-full cursor-pointer rounded-md px-2.5 py-2 text-left transition-colors hover:bg-raised',
-                    selectedNote?.id === note.id && 'bg-raised ring-1 ring-accent/30',
-                  )}
-                >
-                  <span className="flex items-center gap-1.5">
-                    {note.pinned && <Pin size={11} className="shrink-0 text-accent" />}
-                    <span className="truncate text-[0.8125rem] font-medium">{note.title}</span>
-                  </span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[0.6875rem] text-muted">
-                    {note.folder && <span>{note.folder}</span>}
-                    {note.tags.slice(0, 2).map((tag) => (
-                      <span key={tag}>#{tag}</span>
-                    ))}
-                    {note.tags.length > 2 && <span>+{note.tags.length - 2}</span>}
-                    <span className="ml-auto">{formatRelativeTime(note.updated_at)}</span>
-                  </span>
-                </button>
-              ))}
+            <div className="flex flex-col gap-0.5 pt-1">
+              {folderTree.rootNotes.map((note) => renderNoteRow(note, 0))}
+              {folderTree.tree.map((node) => renderFolder(node, 0))}
             </div>
           )}
+
+          <div className="mt-2 border-t border-obs-border-light px-1 pt-2">
+            <button
+              type="button"
+              onClick={() => setTagsOpen((value) => !value)}
+              aria-expanded={tagsOpen}
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text"
+            >
+              {tagsOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+              Tags
+            </button>
+            {tagsOpen &&
+              (tagList.length === 0 ? (
+                <p className="px-1.5 py-1 text-[12px] text-obs-faint">No tags yet.</p>
+              ) : (
+                <div className="mt-1 flex flex-col gap-0.5">
+                  {tagList.map((tag) => (
+                    <button
+                      key={tag.key}
+                      type="button"
+                      onClick={() =>
+                        setTagFilter((current) => (current === tag.key ? null : tag.key))
+                      }
+                      className={cn(
+                        'flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 text-left text-[12.5px] transition-colors',
+                        tagFilter === tag.key
+                          ? 'bg-obs-accent-soft text-obs-accent'
+                          : 'text-obs-muted hover:bg-obs-hover hover:text-obs-text',
+                      )}
+                    >
+                      <Hash size={11} className="shrink-0" />
+                      <span className="min-w-0 flex-1 truncate">{tag.label}</span>
+                      <span className="shrink-0 text-[11px] tabular-nums text-obs-faint">
+                        {tag.count}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+          </div>
         </div>
       </aside>
 
-      <section className="min-h-0 min-w-0 flex-1 overflow-hidden">
-        {view === 'graph' ? (
-          <div className="flex h-full min-h-0 flex-col">
-            <header className="flex items-center gap-2 border-b border-line bg-surface px-4 py-2.5 md:px-6">
-              <h1 className="font-display text-xl">Graph</h1>
-              <span className="text-xs text-muted">
-                {graphNodes.length} notes · {graphEdges.length} links
-              </span>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="ml-auto"
+      <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="flex h-[38px] shrink-0 items-center gap-0 border-b border-obs-border bg-[#181818] pr-2">
+          {selectedNote ? (
+            <div className="flex h-full min-w-0 max-w-[220px] items-center border-r border-obs-border-light">
+              <button
+                type="button"
                 onClick={() => setView('editor')}
+                className={cn(
+                  'flex h-full min-w-0 cursor-pointer items-center gap-1.5 px-3 text-[12.5px] transition-colors',
+                  view === 'editor'
+                    ? 'bg-obs-bg text-obs-text'
+                    : 'text-obs-muted hover:bg-[#222222] hover:text-obs-text',
+                )}
               >
-                <ArrowLeft size={13} /> Editor
-              </Button>
-            </header>
-            <div className="min-h-0 flex-1">
-              <NoteGraph
-                nodes={graphNodes}
-                edges={graphEdges}
-                selectedId={selectedNote?.id}
-                onOpen={(id) => navigateToNote(id, { force: true })}
-              />
+                <FileText
+                  size={13}
+                  className={cn(
+                    'shrink-0',
+                    view === 'editor' ? 'text-obs-accent' : 'text-obs-faint',
+                  )}
+                />
+                <span className="truncate">{selectedNote.title || 'Untitled'}</span>
+              </button>
             </div>
+          ) : (
+            <div className="flex h-full items-center gap-1.5 border-r border-obs-border-light px-3 text-[12.5px] text-obs-faint">
+              <FileText size={13} /> No note open
+            </div>
+          )}
+
+          {graphOpen && (
+            <div
+              className={cn(
+                'flex h-full min-w-0 max-w-[200px] items-center border-r border-obs-border-light',
+                view === 'graph' && 'bg-obs-bg',
+              )}
+            >
+              <button
+                type="button"
+                onClick={() => setView('graph')}
+                className={cn(
+                  'flex h-full min-w-0 cursor-pointer items-center gap-1.5 pr-1 pl-3 text-[12.5px] transition-colors',
+                  view === 'graph'
+                    ? 'text-obs-text'
+                    : 'text-obs-muted hover:bg-[#222222] hover:text-obs-text',
+                )}
+              >
+                <Network
+                  size={13}
+                  className={cn(
+                    'shrink-0',
+                    view === 'graph' ? 'text-obs-accent' : 'text-obs-faint',
+                  )}
+                />
+                <span className="truncate">Graph view</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Close graph view"
+                title="Close graph view"
+                onClick={() => {
+                  setGraphOpen(false);
+                  setView('editor');
+                }}
+                className="mx-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-[3px] text-obs-faint transition-colors hover:bg-obs-hover hover:text-obs-text"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            title="New note"
+            aria-label="New note"
+            onClick={() => void handleCreate()}
+            disabled={creating}
+            className={cn('ml-1', WORKSPACE_ICON_BUTTON)}
+          >
+            <Plus size={15} />
+          </button>
+
+          <div className="ml-auto flex h-full items-center gap-1">
+            {selectedNote && view === 'editor' && (
+              <button
+                type="button"
+                title={showBacklinks ? 'Hide backlinks' : 'Show backlinks'}
+                aria-label={showBacklinks ? 'Hide backlinks' : 'Show backlinks'}
+                aria-pressed={showBacklinks}
+                onClick={() => setShowBacklinks((value) => !value)}
+                className={cn(WORKSPACE_ICON_BUTTON, showBacklinks && 'bg-obs-hover text-obs-text')}
+              >
+                <PanelRight size={15} />
+              </button>
+            )}
           </div>
-        ) : selectedNote ? (
-          <NoteEditor
-            key={selectedNote.id}
-            note={selectedNote}
-            allNotes={allNotes}
-            folders={folders}
-            backlinks={backlinks}
-            onNavigate={navigateToNote}
-            onDirtyChange={handleDirtyChange}
-            onDeleted={handleDeleted}
-          />
-        ) : (
-          <div className="flex h-full items-center justify-center overflow-y-auto px-4">
-            <EmptyState
-              title={query.trim() ? 'No matching notes' : 'Your vault is empty'}
-              description={
-                query.trim()
-                  ? 'Try a different search phrase or clear the search field.'
-                  : 'Create Markdown notes, link them with [[wiki links]], explore the graph and attach them as context in chat.'
-              }
-              action={
-                <Button variant="primary" onClick={() => void handleCreate()} disabled={creating}>
+        </div>
+
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            {view === 'graph' ? (
+              <div className="min-h-0 flex-1">
+                <NoteGraph
+                  nodes={graphNodes}
+                  edges={graphEdges}
+                  selectedId={selectedNote?.id}
+                  onOpen={(id) => navigateToNote(id, { force: true })}
+                />
+              </div>
+            ) : selectedNote ? (
+              <NoteEditor
+                key={selectedNote.id}
+                note={selectedNote}
+                allNotes={allNotes}
+                folders={folders}
+                onNavigate={navigateToNote}
+                onDirtyChange={handleDirtyChange}
+                onDeleted={handleDeleted}
+              />
+            ) : (
+              <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-obs-border bg-obs-panel text-obs-muted">
+                  <NotebookPen size={22} />
+                </div>
+                <h2 className="text-lg font-semibold text-obs-text">
+                  {query.trim() ? 'No matching notes' : 'Your vault is empty'}
+                </h2>
+                <p className="max-w-sm text-[13px] leading-relaxed text-obs-muted">
+                  {query.trim()
+                    ? 'Try a different search phrase or clear the search field.'
+                    : 'Create Markdown notes, link them with [[wiki links]], explore the graph and attach them as context in chat.'}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleCreate()}
+                  disabled={creating}
+                  className="mt-1 flex h-8 cursor-pointer items-center gap-1.5 rounded-[5px] bg-obs-accent px-3 text-[12.5px] font-medium text-[#14121c] transition-colors hover:bg-obs-accent/90 disabled:opacity-50"
+                >
                   <Plus size={14} /> New note
-                </Button>
-              }
-            />
+                </button>
+              </div>
+            )}
           </div>
-        )}
+
+          {view === 'editor' && selectedNote && showBacklinks && (
+            <aside className="absolute inset-y-0 right-0 z-30 flex w-72 max-w-[85%] flex-col border-l border-obs-border bg-obs-panel shadow-2xl lg:static lg:z-auto lg:max-w-none lg:shadow-none">
+              <div className="flex h-10 shrink-0 items-center gap-2 border-b border-obs-border-light px-3">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-obs-muted">
+                  Backlinks
+                </span>
+                <span className="ml-auto text-[11px] tabular-nums text-obs-faint">
+                  {backlinks.length}
+                </span>
+                <button
+                  type="button"
+                  aria-label="Hide backlinks"
+                  title="Hide backlinks"
+                  onClick={() => setShowBacklinks(false)}
+                  className={WORKSPACE_ICON_BUTTON}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.06em] text-obs-faint">
+                  Linked mentions
+                </p>
+                {backlinks.length === 0 ? (
+                  <p className="text-[12.5px] leading-relaxed text-obs-muted">
+                    No backlinks found.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    {backlinks.map((entry) => (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => navigateToNote(entry.id)}
+                        className="group flex w-full cursor-pointer items-start gap-2 rounded-[5px] border border-obs-border bg-obs-bg px-2.5 py-2 text-left text-[13px] text-obs-text transition-colors hover:border-obs-accent/40 hover:bg-obs-hover"
+                      >
+                        <FileText
+                          size={14}
+                          className="mt-0.5 shrink-0 text-obs-muted transition-colors group-hover:text-obs-accent"
+                        />
+                        <span className="min-w-0 flex-1 truncate">{entry.title}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </aside>
+          )}
+        </div>
       </section>
     </div>
   );

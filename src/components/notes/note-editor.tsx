@@ -1,13 +1,21 @@
 'use client';
 
-import { Eye, Folder, Pencil, Pin, PinOff, Save, Tag, Trash2 } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  Folder,
+  Loader2,
+  Pencil,
+  Pin,
+  PinOff,
+  Save,
+  Tag,
+  Trash2,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { Markdown } from '@/components/chat/markdown';
-import { Button } from '@/components/ui/button';
-import { Dialog } from '@/components/ui/dialog';
-import { Spinner } from '@/components/ui/misc';
 import { createNote, deleteNote, toggleNotePin, updateNote } from '@/lib/actions/notes';
 import { noteTitleKey } from '@/lib/notes';
 import type { Note, NoteSummary } from '@/lib/types';
@@ -20,11 +28,13 @@ function parseTags(value: string): string[] {
     .filter(Boolean);
 }
 
+const ICON_BUTTON =
+  'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text disabled:pointer-events-none disabled:opacity-40';
+
 export function NoteEditor({
   note,
   allNotes,
   folders,
-  backlinks,
   onNavigate,
   onDirtyChange,
   onDeleted,
@@ -32,7 +42,6 @@ export function NoteEditor({
   note: Note;
   allNotes: NoteSummary[];
   folders: string[];
-  backlinks: { id: string; title: string }[];
   onNavigate: (id: string, options?: { force?: boolean }) => void;
   onDirtyChange: (dirty: boolean) => void;
   onDeleted: () => void;
@@ -50,8 +59,13 @@ export function NoteEditor({
   const [creatingLink, setCreatingLink] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const existingTitles = useMemo(() => allNotes.map((entry) => entry.title), [allNotes]);
+  const words = useMemo(() => {
+    const trimmed = content.trim();
+    return trimmed ? trimmed.split(/\s+/).length : 0;
+  }, [content]);
 
   useEffect(() => {
     onDirtyChange(dirty);
@@ -67,9 +81,29 @@ export function NoteEditor({
     return () => window.removeEventListener('beforeunload', handler);
   }, [dirty]);
 
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !deleting) setConfirmDelete(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [confirmDelete, deleting]);
+
   const markDirty = useCallback(() => {
     setDirty(true);
   }, []);
+
+  const resizeTextarea = useCallback(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(el.scrollHeight, 280)}px`;
+  }, []);
+
+  useEffect(() => {
+    if (mode === 'edit') resizeTextarea();
+  }, [content, mode, resizeTextarea]);
 
   const save = useCallback(async () => {
     if (saving) return;
@@ -160,9 +194,106 @@ export function NoteEditor({
   }
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="border-b border-line bg-surface px-4 py-3 md:px-6">
-        <div className="flex items-start gap-2">
+    <div className="flex h-full min-h-0 min-w-0 flex-col bg-obs-bg">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-obs-border-light px-3">
+        <div className="flex items-center gap-0.5 rounded-[5px] border border-obs-border bg-obs-bg p-0.5">
+          <button
+            type="button"
+            onClick={() => setMode('edit')}
+            aria-pressed={mode === 'edit'}
+            title="Editing view"
+            className={cn(
+              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[12px] font-medium transition-colors',
+              mode === 'edit' ? 'bg-obs-hover text-obs-text' : 'text-obs-muted hover:text-obs-text',
+            )}
+          >
+            <Pencil size={12} />
+            <span className="hidden sm:inline">Editing</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('preview')}
+            aria-pressed={mode === 'preview'}
+            title="Reading view"
+            className={cn(
+              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[12px] font-medium transition-colors',
+              mode === 'preview'
+                ? 'bg-obs-hover text-obs-text'
+                : 'text-obs-muted hover:text-obs-text',
+            )}
+          >
+            <BookOpen size={12} />
+            <span className="hidden sm:inline">Reading</span>
+          </button>
+        </div>
+
+        {folder && (
+          <span className="hidden min-w-0 items-center gap-1.5 text-[12px] text-obs-faint md:flex">
+            <Folder size={12} className="shrink-0" />
+            <span className="truncate">{folder}</span>
+          </span>
+        )}
+
+        <div className="ml-auto flex items-center gap-1">
+          {creatingLink && (
+            <span className="mr-1 hidden items-center gap-1 text-[11.5px] text-obs-muted sm:flex">
+              <Loader2 size={11} className="animate-spin" />
+              Creating note…
+            </span>
+          )}
+          <span
+            className={cn(
+              'mr-1 hidden text-[11.5px] sm:inline',
+              dirty ? 'text-obs-accent' : 'text-obs-faint',
+            )}
+          >
+            {dirty ? 'Unsaved changes' : 'Saved'}
+          </span>
+          <button
+            type="button"
+            onClick={() => void save()}
+            disabled={!dirty || saving}
+            title="Save note (Ctrl/⌘+S)"
+            className={cn(
+              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[12px] font-medium transition-colors disabled:cursor-default',
+              dirty && !saving
+                ? 'bg-obs-accent text-[#14121c] hover:bg-obs-accent/90'
+                : 'text-obs-faint opacity-70',
+            )}
+          >
+            {saving ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : dirty ? (
+              <Save size={13} />
+            ) : (
+              <Check size={13} />
+            )}
+            <span className="hidden sm:inline">Save</span>
+          </button>
+          <button
+            type="button"
+            title={pinned ? 'Unpin note' : 'Pin note'}
+            aria-label={pinned ? 'Unpin note' : 'Pin note'}
+            aria-pressed={pinned}
+            onClick={() => void handlePin()}
+            className={cn(ICON_BUTTON, pinned && 'text-obs-accent')}
+          >
+            {pinned ? <PinOff size={15} /> : <Pin size={15} />}
+          </button>
+          <button
+            type="button"
+            title="Delete note"
+            aria-label="Delete note"
+            onClick={() => setConfirmDelete(true)}
+            className={cn(ICON_BUTTON, 'hover:text-obs-danger')}
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col px-6 py-7 md:px-10 md:py-9">
           <input
             value={title}
             onChange={(event) => {
@@ -172,178 +303,146 @@ export function NoteEditor({
             maxLength={200}
             placeholder="Untitled note"
             aria-label="Note title"
-            className="min-w-0 flex-1 bg-transparent font-display text-2xl leading-tight text-ink placeholder:text-muted/50 focus:outline-none"
+            className="w-full bg-transparent text-[1.8rem] font-bold leading-[1.25] tracking-[-0.02em] text-[#e8e8e8] placeholder:text-obs-faint focus:outline-none"
           />
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            title={pinned ? 'Unpin note' : 'Pin note'}
-            aria-label={pinned ? 'Unpin note' : 'Pin note'}
-            onClick={() => void handlePin()}
-            className={cn('mt-1', pinned && 'text-accent')}
-          >
-            {pinned ? <PinOff size={15} /> : <Pin size={15} />}
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            onClick={() => void save()}
-            disabled={!dirty || saving}
-            className="mt-0.5"
-          >
-            {saving ? <Spinner className="border-paper/40 border-t-paper" /> : <Save size={13} />}
-            Save
-          </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            title="Delete note"
-            aria-label="Delete note"
-            onClick={() => setConfirmDelete(true)}
-            className="mt-1 text-danger"
-          >
-            <Trash2 size={15} />
-          </Button>
-        </div>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1 text-xs text-muted focus-within:border-accent">
-            <Folder size={12} className="shrink-0" />
-            <input
-              list="note-folders"
-              value={folder}
-              onChange={(event) => {
-                setFolder(event.target.value);
-                markDirty();
-              }}
-              placeholder="No folder"
-              aria-label="Folder"
-              maxLength={120}
-              className="w-28 bg-transparent text-ink outline-none placeholder:text-muted/70 sm:w-36"
-            />
-          </label>
-          <datalist id="note-folders">
-            {folders.map((name) => (
-              <option key={name} value={name} />
-            ))}
-          </datalist>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 rounded-[4px] border border-obs-border bg-obs-panel px-2 py-1 text-[12px] text-obs-muted focus-within:border-obs-accent">
+              <Folder size={12} className="shrink-0" />
+              <input
+                list="note-folders"
+                value={folder}
+                onChange={(event) => {
+                  setFolder(event.target.value);
+                  markDirty();
+                }}
+                placeholder="No folder"
+                aria-label="Folder"
+                maxLength={120}
+                className="w-24 bg-transparent text-[12px] text-obs-text outline-none placeholder:text-obs-faint sm:w-32"
+              />
+            </label>
+            <datalist id="note-folders">
+              {folders.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
 
-          <label className="flex min-w-0 items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1 text-xs text-muted focus-within:border-accent">
-            <Tag size={12} className="shrink-0" />
-            <input
-              value={tagsInput}
-              onChange={(event) => {
-                setTagsInput(event.target.value);
-                markDirty();
-              }}
-              placeholder="tags, comma separated"
-              aria-label="Tags"
-              className="w-44 min-w-0 bg-transparent text-ink outline-none placeholder:text-muted/70"
-            />
-          </label>
+            <label className="flex min-w-0 items-center gap-1.5 rounded-[4px] border border-obs-border bg-obs-panel px-2 py-1 text-[12px] text-obs-muted focus-within:border-obs-accent">
+              <Tag size={12} className="shrink-0" />
+              <input
+                value={tagsInput}
+                onChange={(event) => {
+                  setTagsInput(event.target.value);
+                  markDirty();
+                }}
+                placeholder="tags, separated by commas"
+                aria-label="Tags"
+                className="w-44 min-w-0 bg-transparent text-[12px] text-obs-text outline-none placeholder:text-obs-faint"
+              />
+            </label>
 
-          <span className="ml-auto text-[0.6875rem] text-muted">
-            Updated {formatRelativeTime(note.updated_at)}
-          </span>
+            <span className="ml-auto text-[11.5px] text-obs-faint">
+              Updated {formatRelativeTime(note.updated_at)}
+            </span>
+          </div>
+
+          {error && (
+            <p className="mt-4 rounded-[4px] border border-obs-danger/30 bg-obs-danger-soft px-3 py-2 text-[12.5px] text-obs-danger">
+              {error}
+            </p>
+          )}
+
+          <div className="mt-6 min-h-0 flex-1">
+            {mode === 'edit' ? (
+              <textarea
+                ref={textareaRef}
+                value={content}
+                onChange={(event) => {
+                  setContent(event.target.value);
+                  markDirty();
+                }}
+                rows={1}
+                maxLength={100_000}
+                placeholder="Write Markdown… Link another note with [[Note title]]."
+                aria-label="Note content"
+                className="notes-editor-textarea min-h-[38vh] w-full resize-none overflow-hidden bg-transparent p-0 font-sans text-[1rem] leading-[1.75] tracking-[0.005em] text-obs-text caret-[var(--obs-accent)] placeholder:text-obs-faint focus:outline-none"
+              />
+            ) : (
+              <div className="notes-prose">
+                {content.trim() ? (
+                  <Markdown
+                    text={content}
+                    onWikiLink={(linkTitle) => void handleWikiLink(linkTitle)}
+                    existingTitles={existingTitles}
+                  />
+                ) : (
+                  <p className="notes-prose-placeholder text-[13px]">This note is empty.</p>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-paper px-4 py-2 md:px-6">
-        <div className="flex items-center gap-0.5 rounded-md border border-line bg-raised p-0.5">
-          <button
-            type="button"
-            onClick={() => setMode('edit')}
-            className={cn(
-              'flex h-7 cursor-pointer items-center gap-1 rounded-[5px] px-2 text-xs font-medium transition-colors',
-              mode === 'edit' ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink',
-            )}
-          >
-            <Pencil size={12} /> Edit
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('preview')}
-            className={cn(
-              'flex h-7 cursor-pointer items-center gap-1 rounded-[5px] px-2 text-xs font-medium transition-colors',
-              mode === 'preview' ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink',
-            )}
-          >
-            <Eye size={12} /> Preview
-          </button>
-        </div>
-        {dirty && <span className="text-xs text-muted">Unsaved changes</span>}
-        {creatingLink && <span className="text-xs text-muted">Creating note…</span>}
-        {error && <span className="text-xs text-danger">{error}</span>}
-        <span className="ml-auto hidden text-[0.6875rem] text-muted sm:inline">
-          Ctrl/⌘ + S to save
+      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-obs-border-light bg-obs-bg px-3 text-[11px] text-obs-faint">
+        <span className={cn(dirty && 'text-obs-accent')}>
+          {dirty ? 'Unsaved changes' : 'Saved'}
         </span>
+        <span className="ml-auto tabular-nums">
+          {words} {words === 1 ? 'word' : 'words'}
+        </span>
+        <span className="tabular-nums">
+          {content.length} {content.length === 1 ? 'character' : 'characters'}
+        </span>
+        <span className="hidden sm:inline">Ctrl/⌘+S to save</span>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden">
-        {mode === 'edit' ? (
-          <textarea
-            value={content}
-            onChange={(event) => {
-              setContent(event.target.value);
-              markDirty();
-            }}
-            maxLength={100_000}
-            placeholder="Write Markdown… Link another note with [[Note title]]."
-            aria-label="Note content"
-            className="h-full w-full resize-none overflow-y-auto bg-transparent px-4 py-4 font-mono text-[0.875rem] leading-relaxed text-ink placeholder:text-muted/60 focus:outline-none md:px-6"
-          />
-        ) : (
-          <div className="h-full overflow-y-auto">
-            <div className="mx-auto w-full max-w-3xl px-4 py-5 md:px-6">
-              {content.trim() ? (
-                <Markdown
-                  text={content}
-                  onWikiLink={(linkTitle) => void handleWikiLink(linkTitle)}
-                  existingTitles={existingTitles}
-                />
-              ) : (
-                <p className="text-sm text-muted">This note is empty.</p>
-              )}
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deleting) {
+              setConfirmDelete(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-note-title"
+            className="w-full max-w-md rounded-lg border border-obs-border bg-obs-panel p-5 shadow-2xl"
+          >
+            <h2 id="delete-note-title" className="text-[15px] font-semibold text-obs-text">
+              Delete note?
+            </h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-obs-muted">
+              “{note.title}” will be removed permanently. Links from other notes to it will stay
+              unresolved.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(false)}
+                disabled={deleting}
+                className="h-8 cursor-pointer rounded-[4px] border border-obs-border px-3 text-[12.5px] text-obs-text transition-colors hover:bg-obs-hover disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleDelete()}
+                disabled={deleting}
+                className="flex h-8 cursor-pointer items-center gap-1.5 rounded-[4px] bg-obs-danger px-3 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+              >
+                {deleting && <Loader2 size={12} className="animate-spin" />}
+                Delete
+              </button>
             </div>
           </div>
-        )}
-      </div>
-
-      <div className="max-h-36 shrink-0 overflow-y-auto border-t border-line bg-surface px-4 py-2.5 md:px-6">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="label">Backlinks ({backlinks.length})</span>
-          {backlinks.length === 0 ? (
-            <span className="text-xs text-muted">No notes link here yet.</span>
-          ) : (
-            backlinks.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => onNavigate(entry.id)}
-                className="cursor-pointer rounded-md border border-line bg-raised px-2 py-0.5 text-xs transition-colors hover:border-accent/40 hover:text-accent"
-              >
-                {entry.title}
-              </button>
-            ))
-          )}
         </div>
-      </div>
-
-      <Dialog open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Delete note?">
-        <p className="text-sm text-muted">
-          “{note.title}” will be removed permanently. Links from other notes to it will stay
-          unresolved.
-        </p>
-        <div className="mt-4 flex justify-end gap-2">
-          <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-            Cancel
-          </Button>
-          <Button variant="danger" disabled={deleting} onClick={() => void handleDelete()}>
-            {deleting && <Spinner className="border-danger/40 border-t-danger" />}
-            Delete
-          </Button>
-        </div>
-      </Dialog>
+      )}
     </div>
   );
 }
