@@ -22,7 +22,6 @@ export default async function IntegrationPage() {
     }
   })();
 
-  const consoleUrl = process.env.NEXT_PUBLIC_CONSOLE_URL;
   const siteUrl = process.env.NEXT_PUBLIC_MAIN_SITE_URL;
 
   const rows = [
@@ -85,11 +84,6 @@ export default async function IntegrationPage() {
       ))}
 
       <div className="flex flex-wrap gap-3 text-sm">
-        {consoleUrl && (
-          <a href={consoleUrl} className="text-accent hover:underline">
-            MindLarp Console ↗
-          </a>
-        )}
         {siteUrl && (
           <a href={siteUrl} className="text-accent hover:underline">
             mindlarp.com ↗

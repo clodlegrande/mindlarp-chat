@@ -30,7 +30,6 @@ when started manually from Actions. Both workflows pin actions by commit SHA.
 Public:
 
 - `NEXT_PUBLIC_SITE_URL=https://chat.mindlarp.com`
-- `NEXT_PUBLIC_CONSOLE_URL=https://console.mindlarp.com`
 - `NEXT_PUBLIC_MAIN_SITE_URL=https://mindlarp.com`
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`

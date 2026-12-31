@@ -1,7 +1,7 @@
 # MindLarp Chat
 
 A minimal, full-featured chat interface for the MindLarp models — part of the
-MindLarp workspace (site + console + chat on one Supabase project).
+MindLarp workspace (site + chat on one Supabase project).
 
 **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 ·
 Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
@@ -66,7 +66,7 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   to the new address); admins can request a change from `/admin`, which also
   requires confirmation by the user before it takes effect. Plans and chats
   stay attached to the account.
-- **Usage** — per-request token / latency statistics, shared with the console.
+- **Usage** — per-request token / latency statistics, stored in the shared database.
 - **Sync** — one account with the MindLarp site. Sign-in is
   **Google / GitHub / Discord** via Supabase OAuth (same client ids as
   mindlarp.com) plus email/password. Accounts are linked by verified email;
@@ -94,8 +94,7 @@ providers in the Supabase dashboard; for local Google see
 The seeded `demo@mindlarp.local` account is used by the smoke script.
 
 Local Supabase: API `http://127.0.0.1:56321`, Studio `http://127.0.0.1:56323`,
-DB `postgres://postgres:postgres@127.0.0.1:56322/postgres`. Ports are offset
-from admin-console (`553xx`) so both stacks run simultaneously.
+DB `postgres://postgres:postgres@127.0.0.1:56322/postgres`.
 
 ### Chat without a real gateway key
 
@@ -145,7 +144,7 @@ sandbox.
 
 1. Push this repo and import it in Vercel.
 2. Set the environment variables from `.env.example` (production Supabase
-   project = the one used by mindlarp-site / admin-console). Crucially set
+   project = the one used by mindlarp-site). Crucially set
    `MINDLARP_API_KEY` to a valid MindLarp gateway key and the RollyPay cashier
    credentials (`ROLLYPAY_API_KEY`, `ROLLYPAY_SIGNING_SECRET`); point the
    cashier `callback_url` at `https://chat.mindlarp.com/api/webhooks/rollypay`
@@ -190,7 +189,7 @@ supabase/
   migrations/          chat schema + RLS + storage + integration views + modes/gateway
   seed.sql             local demo data only
 scripts/               mock provider + E2E smoke test
-docs/SYNC.md           site / console integration guide
+docs/SYNC.md           site / chat integration guide
 ```
 
 ## Security notes
