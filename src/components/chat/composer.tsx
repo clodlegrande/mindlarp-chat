@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUp, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, Plus, Square, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
@@ -71,7 +71,7 @@ export function Composer({
   }
 
   return (
-    <div className="chat-composer rounded-lg border border-line bg-surface transition-colors focus-within:border-accent/40">
+    <div className="chat-composer rounded-[18px] border border-line bg-raised shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-colors focus-within:border-accent/50">
       {(files.length > 0 || context) && (
         <div className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2">
           {context}
@@ -101,7 +101,7 @@ export function Composer({
         value={text}
         autoFocus={false}
         rows={1}
-        placeholder="Message your models…"
+        placeholder="How can I help you today?"
         aria-label="Message"
         onChange={(event) => {
           setText(event.target.value);
@@ -118,7 +118,7 @@ export function Composer({
             submit();
           }
         }}
-        className="max-h-50 min-h-11 w-full min-w-0 resize-none overflow-y-hidden bg-transparent px-3.5 py-3 text-sm leading-[1.55] text-ink placeholder:text-muted/60 focus:outline-none"
+        className="max-h-50 min-h-[68px] w-full min-w-0 resize-none overflow-y-hidden bg-transparent px-4 py-4 text-base leading-[1.55] text-ink placeholder:text-muted/65 focus:outline-none"
       />
 
       <div className="flex min-w-0 flex-nowrap items-center gap-1 px-2 pb-2 sm:gap-1.5">
@@ -138,7 +138,7 @@ export function Composer({
           onClick={() => fileInputRef.current?.click()}
           className="text-muted hover:bg-raised hover:text-ink"
         >
-          <Paperclip size={15} />
+          <Plus size={16} />
         </Button>
         <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden sm:gap-1.5">
           {toolbar}
@@ -150,7 +150,7 @@ export function Composer({
               aria-label="Stop generating"
               title="Stop generating"
               onClick={onStop}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border border-line bg-raised text-ink transition-colors hover:bg-surface"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-ink transition-colors hover:bg-surface"
             >
               <Square size={12} />
             </button>
@@ -161,7 +161,7 @@ export function Composer({
               title="Send message"
               disabled={!text.trim() && files.length === 0}
               onClick={submit}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md bg-ink text-paper transition-opacity hover:opacity-85 disabled:cursor-default disabled:opacity-25"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-accent text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-30"
             >
               <ArrowUp size={15} />
             </button>

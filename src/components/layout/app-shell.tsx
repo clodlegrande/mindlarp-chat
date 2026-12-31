@@ -118,10 +118,10 @@ export function AppShell({
       style={{ height: 'var(--app-viewport-height, 100dvh)' }}
     >
       {/* Icon rail */}
-      <nav className="hidden w-12 shrink-0 flex-col items-center border-r border-line bg-surface py-3 lg:flex">
+      <nav className="hidden w-14 shrink-0 flex-col items-center border-r border-line bg-surface py-3 lg:flex">
         <Link
           href="/"
-          className="font-display mb-4 flex h-9 w-9 items-center justify-center rounded-md bg-ink text-lg text-paper"
+          className="font-display mb-4 flex h-9 w-9 items-center justify-center rounded-lg bg-accent-soft text-xl text-accent"
           aria-label="MindLarp Chat home"
         >
           M
@@ -141,7 +141,9 @@ export function AppShell({
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex h-9 w-9 items-center justify-center rounded-md transition-colors',
-                  active ? 'bg-raised text-ink' : 'text-muted hover:bg-raised hover:text-ink',
+                  active
+                    ? 'bg-accent-soft text-accent'
+                    : 'text-muted hover:bg-raised hover:text-ink',
                 )}
               >
                 <item.icon size={17} />
@@ -232,12 +234,12 @@ export function AppShell({
         <aside
           className={cn(
             'relative hidden shrink-0 overflow-hidden border-r border-line bg-surface transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:block',
-            mounted && sidebarCollapsed ? 'w-12' : 'w-64',
+            mounted && sidebarCollapsed ? 'w-12' : 'w-72',
           )}
         >
           <div
             className={cn(
-              'absolute inset-0 w-64 transition-opacity duration-200 motion-reduce:transition-none',
+              'absolute inset-0 w-72 transition-opacity duration-200 motion-reduce:transition-none',
               mounted && sidebarCollapsed ? 'pointer-events-none opacity-0' : 'opacity-100',
             )}
           >

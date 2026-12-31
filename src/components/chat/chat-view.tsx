@@ -2,7 +2,7 @@
 
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, isToolUIPart } from 'ai';
-import { AlertCircle, NotebookPen, X } from 'lucide-react';
+import { AlertCircle, NotebookPen, Sparkles, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -193,18 +193,67 @@ export function ChatView({
       </>
     ) : undefined;
 
+  const composerBlock = (
+    <div className="mx-auto w-full max-w-3xl">
+      {coding && latestPlan && <TaskPlanCard plan={latestPlan} className="mb-2" />}
+      {agentWorking && (
+        <div
+          className={cn(
+            'rise-in mb-2 flex items-center gap-2.5 rounded-md border px-3 py-1.5 text-xs font-medium',
+            coding
+              ? 'mode-coding-banner border-line bg-surface text-muted'
+              : 'border-line bg-surface text-muted',
+          )}
+        >
+          {coding ? <CodingSteps /> : <AgentSteps />}
+          <span>{activeToolLabel ? `${activeToolLabel}…` : 'Agent is working…'}</span>
+          <span
+            className={cn(
+              'ml-auto h-0.5 w-16 rounded-full bg-accent/20',
+              coding ? 'mode-coding-track' : 'agent-track',
+            )}
+            aria-hidden
+          />
+        </div>
+      )}
+      <Composer
+        streaming={streaming}
+        sendOnEnter={sendOnEnter}
+        context={noteContext}
+        onSend={handleSend}
+        onStop={() => void stop()}
+        toolbar={
+          <>
+            <ModelPicker currentModel={model} onSelect={handleSelectModel} />
+            <NotesPicker notes={notes} selected={selectedNotes} onToggle={handleToggleNote} />
+            <SkillsPicker
+              enabled={enabledSkills}
+              customSkills={customSkills}
+              onToggle={handleToggleSkill}
+            />
+            <ModePicker mode={mode} onChange={handleModeChange} />
+          </>
+        }
+      />
+      <p className="mt-2 text-center text-[11px] text-muted/75">
+        {isAgentMode(mode)
+          ? modeMeta(mode).description
+          : 'Enter to send · Shift+Enter for a new line'}
+      </p>
+    </div>
+  );
+
   return (
     <div className={cn('flex h-full min-w-0 flex-col', coding && 'mode-coding-shell')}>
-      {/* Thread header */}
-      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 md:px-5">
-        <h1 className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
+      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line/70 bg-paper px-4 md:px-5">
+        <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
           {conversation.title}
         </h1>
         {isAgentMode(mode) && (
           <span
             className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11px] font-medium',
-              coding ? 'mode-coding-badge' : 'bg-raised text-muted',
+              'flex shrink-0 items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px] font-medium',
+              coding ? 'mode-coding-badge' : 'bg-surface text-muted',
             )}
           >
             {coding ? <CodingSteps /> : <AgentSteps />}
@@ -215,7 +264,7 @@ export function ChatView({
           <a
             href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/projects/${project.id}`}
             className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium',
+              'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
               colorClasses(project.color).soft,
               colorClasses(project.color).text,
             )}
@@ -244,132 +293,92 @@ export function ChatView({
         </div>
       )}
 
-      {/* Thread */}
-      <div
-        ref={scrollRef}
-        onScroll={(event) => {
-          const element = event.currentTarget;
-          stickToBottom.current =
-            element.scrollHeight - element.scrollTop - element.clientHeight < 80;
-        }}
-        className="relative min-h-0 flex-1 overflow-y-auto"
-      >
-        {isAgentMode(mode) && (
+      {messages.length === 0 ? (
+        <div
+          ref={scrollRef}
+          onScroll={(event) => {
+            const element = event.currentTarget;
+            stickToBottom.current =
+              element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+          }}
+          className="relative min-h-0 flex-1 overflow-y-auto"
+        >
+          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-4 py-10 text-center md:px-6">
+            <Sparkles size={32} strokeWidth={1.5} className="text-accent" />
+            <h2 className="mt-4 font-display text-[2.75rem] leading-[1.05] text-ink sm:text-[3.25rem]">
+              How can I help?
+            </h2>
+            <div className="mt-8 w-full max-w-2xl text-left">{composerBlock}</div>
+            <div className="mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
+              {SUGGESTIONS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => handleSend(suggestion, [])}
+                  className="cursor-pointer rounded-full border border-line bg-transparent px-3.5 py-1.5 text-[13px] text-muted transition-colors hover:bg-surface hover:text-ink"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
           <div
-            aria-hidden
-            className={cn(
-              'agent-ambient',
-              coding ? 'agent-ambient-coding' : 'agent-ambient-agent',
-              agentWorking && 'agent-ambient-active',
-            )}
-          />
-        )}
-        <div className="relative mx-auto flex min-h-full w-full max-w-3xl flex-col gap-5 px-4 py-6 md:px-6">
-          {messages.length === 0 ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-5 py-12 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-line bg-raised text-lg font-semibold text-ink shadow-sm">
-                M
-              </div>
-              <div>
-                <h2 className="text-2xl font-semibold tracking-[-0.03em] text-ink">New session</h2>
-                <p className="mt-2 text-sm text-muted">
-                  Ask a question or start with one of these prompts.
-                </p>
-              </div>
-              <div className="grid w-full max-w-xl grid-cols-1 gap-2 pt-2 sm:grid-cols-2">
-                {SUGGESTIONS.map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => handleSend(suggestion, [])}
-                    className="h-full cursor-pointer rounded-lg border border-line bg-surface px-3.5 py-3 text-left text-[13px] leading-snug text-muted transition-colors hover:bg-raised hover:text-ink"
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            messages.map((message, index) => (
-              <MessageItem
-                key={message.id}
-                message={message as ChatUIMessage}
-                isLast={index === messages.length - 1}
-                streaming={streaming}
-                onRegenerate={(messageId) => void regenerate({ messageId })}
-              />
-            ))
-          )}
-          {status === 'submitted' && (
-            <div className="flex w-fit items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[13px] text-muted">
-              {coding ? (
-                <>
-                  <CodingSteps /> Coding agent is planning…
-                </>
-              ) : isAgentMode(mode) ? (
-                <>
-                  <AgentSteps /> Agent is planning…
-                </>
-              ) : (
-                <>
-                  <Spinner /> Thinking…
-                </>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Composer */}
-      <div className="shrink-0 bg-paper px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 md:px-6">
-        <div className="mx-auto w-full max-w-3xl">
-          {coding && latestPlan && <TaskPlanCard plan={latestPlan} className="mb-2" />}
-          {agentWorking && (
-            <div
-              className={cn(
-                'rise-in mb-2 flex items-center gap-2.5 rounded-md border px-3 py-1.5 text-xs font-medium',
-                coding
-                  ? 'mode-coding-banner border-line bg-surface text-muted'
-                  : 'border-line bg-surface text-muted',
-              )}
-            >
-              {coding ? <CodingSteps /> : <AgentSteps />}
-              <span>{activeToolLabel ? `${activeToolLabel}…` : 'Agent is working…'}</span>
-              <span
-                className={cn(
-                  'ml-auto h-0.5 w-16 rounded-full bg-accent/20',
-                  coding ? 'mode-coding-track' : 'agent-track',
-                )}
+            ref={scrollRef}
+            onScroll={(event) => {
+              const element = event.currentTarget;
+              stickToBottom.current =
+                element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+            }}
+            className="relative min-h-0 flex-1 overflow-y-auto"
+          >
+            {isAgentMode(mode) && (
+              <div
                 aria-hidden
+                className={cn(
+                  'agent-ambient',
+                  coding ? 'agent-ambient-coding' : 'agent-ambient-agent',
+                  agentWorking && 'agent-ambient-active',
+                )}
               />
-            </div>
-          )}
-          <Composer
-            streaming={streaming}
-            sendOnEnter={sendOnEnter}
-            context={noteContext}
-            onSend={handleSend}
-            onStop={() => void stop()}
-            toolbar={
-              <>
-                <ModelPicker currentModel={model} onSelect={handleSelectModel} />
-                <NotesPicker notes={notes} selected={selectedNotes} onToggle={handleToggleNote} />
-                <SkillsPicker
-                  enabled={enabledSkills}
-                  customSkills={customSkills}
-                  onToggle={handleToggleSkill}
+            )}
+            <div className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-7 md:px-6">
+              {messages.map((message, index) => (
+                <MessageItem
+                  key={message.id}
+                  message={message as ChatUIMessage}
+                  isLast={index === messages.length - 1}
+                  streaming={streaming}
+                  onRegenerate={(messageId) => void regenerate({ messageId })}
                 />
-                <ModePicker mode={mode} onChange={handleModeChange} />
-              </>
-            }
-          />
-          <p className="mt-2 text-center text-[11px] text-muted/80">
-            {isAgentMode(mode)
-              ? modeMeta(mode).description
-              : 'Enter to send · Shift+Enter for a new line'}
-          </p>
-        </div>
-      </div>
+              ))}
+              {status === 'submitted' && (
+                <div className="flex w-fit items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[13px] text-muted">
+                  {coding ? (
+                    <>
+                      <CodingSteps /> Coding agent is planning…
+                    </>
+                  ) : isAgentMode(mode) ? (
+                    <>
+                      <AgentSteps /> Agent is planning…
+                    </>
+                  ) : (
+                    <>
+                      <Spinner /> Thinking…
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="shrink-0 bg-paper px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 md:px-6">
+            {composerBlock}
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -8,7 +8,7 @@ type Variant = 'primary' | 'accent' | 'outline' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'icon' | 'icon-sm';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-ink text-paper hover:opacity-85 border border-transparent',
+  primary: 'bg-accent text-white hover:opacity-90 border border-transparent',
   accent: 'bg-accent text-white hover:opacity-90 border border-transparent',
   outline: 'bg-transparent text-ink border border-line hover:bg-surface',
   ghost: 'bg-transparent text-ink border border-transparent hover:bg-surface',

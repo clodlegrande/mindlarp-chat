@@ -37,20 +37,18 @@ export function MessageItem({
   const showCaret = streaming && isLast && !isUser;
 
   return (
-    <article className="group rise-in">
-      {!isUser && (
-        <div className="mb-1.5 flex items-center gap-2">
-          <span className="text-[11px] font-medium text-muted">
-            {message.metadata?.model ?? 'Assistant'}
-          </span>
-          {message.metadata?.status === 'stopped' && <Badge>stopped</Badge>}
-          {message.metadata?.status === 'error' && <Badge tone="danger">error</Badge>}
-        </div>
-      )}
+    <article className={cn('group rise-in', isUser && 'flex justify-end')}>
+      {!isUser &&
+        (message.metadata?.status === 'stopped' || message.metadata?.status === 'error') && (
+          <div className="mb-1.5 flex items-center gap-2">
+            {message.metadata?.status === 'stopped' && <Badge>stopped</Badge>}
+            {message.metadata?.status === 'error' && <Badge tone="danger">error</Badge>}
+          </div>
+        )}
 
       <div
         className={cn(
-          isUser && 'rounded-lg border border-line bg-raised px-4 py-3',
+          isUser && 'max-w-[85%] rounded-2xl bg-line/60 px-4 py-2.5',
           !isUser && 'min-w-0',
         )}
       >
@@ -58,10 +56,7 @@ export function MessageItem({
           if (part.type === 'text') {
             if (!part.text) return null;
             return isUser ? (
-              <p
-                key={index}
-                className="text-[0.9375rem] leading-[1.65] whitespace-pre-wrap text-ink"
-              >
+              <p key={index} className="text-base leading-[1.6] whitespace-pre-wrap text-ink">
                 {part.text}
               </p>
             ) : (
