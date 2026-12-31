@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   ShieldOff,
   SlidersHorizontal,
+  Smartphone,
   Trash2,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -19,6 +20,7 @@ import {
   deleteUserAccountAdmin,
   refundCancelUser,
   rejectRefundRequest,
+  resetUserMfa,
   resetUserPassword,
   setUserBanned,
   setUserEmailAdmin,
@@ -326,6 +328,47 @@ function ResetPasswordDialog({ user, onClose }: { user: ManagedUser | null; onCl
   );
 }
 
+function ResetMfaDialog({ user, onClose }: { user: ManagedUser | null; onClose: () => void }) {
+  const router = useRouter();
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit() {
+    if (!user) return;
+    setPending(true);
+    setError('');
+    const result = await resetUserMfa(user.id);
+    setPending(false);
+    if (result.ok) {
+      onClose();
+      router.refresh();
+    } else {
+      setError(result.error);
+    }
+  }
+
+  return (
+    <Dialog open={user !== null} onClose={onClose} title={`Reset authenticator — ${user?.email ?? ''}`}>
+      <div className="flex flex-col gap-4">
+        {error && <p className="text-xs text-danger">{error}</p>}
+        <p className="text-sm text-muted">
+          Removes all authenticator apps configured for this account and signs it out of every
+          active session. On the next sign-in the user must set up a new authenticator app. Use this
+          if the device was lost, replaced or wiped.
+        </p>
+        <div className="flex justify-end gap-2">
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button variant="danger" onClick={() => void submit()} disabled={pending}>
+            {pending && <Spinner />} Reset authenticator
+          </Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 export function AdminClient({
   users,
   currentUserId,
@@ -343,6 +386,7 @@ export function AdminClient({
   const [search, setSearch] = useState('');
   const [subscriptionTarget, setSubscriptionTarget] = useState<ManagedUser | null>(null);
   const [resetting, setResetting] = useState<ManagedUser | null>(null);
+  const [mfaTarget, setMfaTarget] = useState<ManagedUser | null>(null);
   const [emailTarget, setEmailTarget] = useState<ManagedUser | null>(null);
   const [deleting, setDeleting] = useState<ManagedUser | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState('');
@@ -563,6 +607,15 @@ export function AdminClient({
                         </button>
                         <button
                           type="button"
+                          className="cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink"
+                          title="Reset authenticator app"
+                          aria-label={`Reset authenticator app of ${user.email}`}
+                          onClick={() => setMfaTarget(user)}
+                        >
+                          <Smartphone size={15} />
+                        </button>
+                        <button
+                          type="button"
                           className="cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                           title={isSelf ? 'You cannot ban yourself' : user.banned ? 'Unban' : 'Ban'}
                           aria-label={`${user.banned ? 'Unban' : 'Ban'} ${user.email}`}
@@ -622,6 +675,7 @@ export function AdminClient({
 
       <SubscriptionDialog user={subscriptionTarget} onClose={() => setSubscriptionTarget(null)} />
       <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />
+      <ResetMfaDialog user={mfaTarget} onClose={() => setMfaTarget(null)} />
       <EmailDialog user={emailTarget} onClose={() => setEmailTarget(null)} />
       <Dialog
         open={deleting !== null}

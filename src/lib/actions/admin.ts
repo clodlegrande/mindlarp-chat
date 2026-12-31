@@ -173,6 +173,53 @@ export async function resetUserPassword(userId: string, password: string): Promi
   }
 }
 
+/** Remove all enrolled MFA factors so the user can enroll a new authenticator.
+ * Supabase revokes the user's active sessions when a verified factor is deleted. */
+export async function resetUserMfa(userId: string): Promise<ActionResult> {
+  try {
+    const me = await adminContext();
+    if (typeof userId !== 'string' || !userId) throw new PublicError('User not found.');
+
+    const admin = createAdminClient();
+    const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
+    if (targetError || !target.user) throw new PublicError('User not found.');
+
+    const { data: list, error: listError } = await admin.auth.admin.mfa.listFactors({ userId });
+    if (listError) throw new Error(listError.message);
+    const factors = list?.factors ?? [];
+    if (factors.length === 0) {
+      throw new PublicError('This user has no authenticator app configured.');
+    }
+
+    let removed = 0;
+    for (const factor of factors) {
+      const { error } = await admin.auth.admin.mfa.deleteFactor({ id: factor.id, userId });
+      if (error) {
+        // Deleting the last verified factor can also remove recovery codes.
+        if (error.status === 404 || error.code === 'mfa_factor_not_found') continue;
+        throw new Error(error.message);
+      }
+      removed += 1;
+    }
+
+    await writeAdminAudit(me, 'reset_user_mfa', userId, {
+      removed,
+      factorTypes: factors.map((factor) => factor.factor_type),
+    });
+    await notifyUserOfAdminAction({
+      email: target.user.email,
+      subject: 'Your MindLarp two-factor authentication was reset',
+      message:
+        'An administrator removed the authenticator app configured for your MindLarp account. Sign in again and set up a new authenticator on the admin page.',
+    });
+
+    revalidatePath('/admin');
+    return { ok: true };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
 export async function setUserBanned(userId: string, banned: boolean): Promise<ActionResult> {
   try {
     const me = await adminContext();

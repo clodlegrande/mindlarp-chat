@@ -55,8 +55,9 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   and full account deletion.
 - **Service accounts** — admins manage users and subscriptions at `/admin`
   without opening Supabase: plans (Free/Pro/Plus/Studio, paid-through date),
-  immediate subscription cancellation, email changes, password resets, bans,
-  account deletion and appointing/dismissing other admins. Admin access and
+  immediate subscription cancellation, email changes, password resets,
+  authenticator-app (TOTP) resets, bans, account deletion and
+  appointing/dismissing other admins. Admin access and
   every admin action require TOTP/MFA (AAL2) plus a sign-in no older than 15
   minutes; mutations are written to the append-only `chat.admin_audit_log` and
   affected users are notified by email when Resend is configured. Promote the

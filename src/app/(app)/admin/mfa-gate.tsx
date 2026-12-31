@@ -105,9 +105,12 @@ export function AdminMfaGate() {
     }
   }
 
+  function changeCode(value: string) {
+    setCode(value.replace(/\D/g, '').slice(0, 6));
+  }
+
   async function verify() {
-    const trimmed = code.replace(/\s+/g, '');
-    if (!factorId || trimmed.length < 6) {
+    if (!factorId || !/^\d{6}$/.test(code)) {
       setError('Enter the 6-digit code from your authenticator app.');
       return;
     }
@@ -116,7 +119,7 @@ export function AdminMfaGate() {
     try {
       const { error: verifyError } = await createClient().auth.mfa.challengeAndVerify({
         factorId,
-        code: trimmed,
+        code,
       });
       if (verifyError) {
         setError('Invalid or expired code. Please try again.');
@@ -168,11 +171,12 @@ export function AdminMfaGate() {
               <Input
                 id="admin-totp-code"
                 inputMode="numeric"
+                pattern="[0-9]*"
                 autoComplete="one-time-code"
-                maxLength={10}
+                maxLength={6}
                 placeholder="123456"
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={(event) => changeCode(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') void verify();
                 }}
@@ -188,11 +192,12 @@ export function AdminMfaGate() {
               <Input
                 id="admin-totp-code"
                 inputMode="numeric"
+                pattern="[0-9]*"
                 autoComplete="one-time-code"
-                maxLength={10}
+                maxLength={6}
                 placeholder="123456"
                 value={code}
-                onChange={(event) => setCode(event.target.value)}
+                onChange={(event) => changeCode(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') void verify();
                 }}
