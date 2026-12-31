@@ -89,6 +89,8 @@ export interface ChatMessageMetadata {
     completionTokens: number;
     totalTokens: number;
   };
+  /** Notes attached as context when the message was sent. */
+  notes?: { id: string; title: string }[];
 }
 
 export type ChatUIMessage = UIMessage<ChatMessageMetadata>;
@@ -105,7 +107,41 @@ export interface MessageRow {
   error: string;
   prompt_tokens: number;
   completion_tokens: number;
+  note_ids?: string[];
   created_at: string;
+}
+
+export interface Note {
+  id: string;
+  user_id: string;
+  title: string;
+  content: string;
+  folder: string;
+  tags: string[];
+  pinned: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Note list/graph metadata without the (potentially large) body. */
+export type NoteSummary = Omit<Note, 'user_id' | 'content'>;
+
+export interface NoteLink {
+  id: string;
+  source_note_id: string;
+  target_note_id: string | null;
+  target_title: string;
+}
+
+export interface NoteGraphNode {
+  id: string;
+  title: string;
+  folder: string;
+}
+
+export interface NoteGraphEdge {
+  source: string;
+  target: string;
 }
 
 export interface Skill {

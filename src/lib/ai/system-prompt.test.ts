@@ -53,6 +53,29 @@ describe('buildSystemPrompt', () => {
     expect(prompt).toContain('Cite clauses.');
   });
 
+  it('includes selected notes as context', () => {
+    const prompt = buildSystemPrompt({
+      ...base,
+      notes: [{ title: 'Project brief', content: 'Ship in May.' }],
+    });
+    expect(prompt).toContain('[Note: Project brief]');
+    expect(prompt).toContain('Ship in May.');
+  });
+
+  it('skips selected notes when none are attached', () => {
+    expect(buildSystemPrompt(base)).not.toContain('[Note:');
+  });
+
+  it('bounds attached note context to the shared budget', () => {
+    const prompt = buildSystemPrompt({
+      ...base,
+      notes: [{ title: 'Big note', content: 'x'.repeat(60_000) }],
+    });
+    expect(prompt).toContain('[Note: Big note]');
+    expect(prompt.length).toBeLessThan(60_000);
+    expect(prompt).toContain('…');
+  });
+
   it('adds agent mode guidance only when enabled', () => {
     expect(buildSystemPrompt(base)).not.toContain('Agent mode is ON');
     expect(buildSystemPrompt({ ...base, mode: 'agent' })).toContain('Agent mode is ON');

@@ -202,6 +202,28 @@ body {
   border-radius: var(--radius-md);
 }
 
+/* Wiki links in note previews. */
+.prose-chat a.wiki-link {
+  text-decoration: none;
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+  border-radius: 0;
+  padding: 0 1px;
+}
+
+.prose-chat a.wiki-link:hover {
+  background: var(--accent-soft);
+}
+
+.prose-chat a.wiki-link-missing {
+  color: var(--muted);
+  border-bottom-color: var(--line);
+}
+
+.prose-chat a.wiki-link-missing:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
 /* Code blocks */
 .code-block {
   border: 1px solid var(--line);

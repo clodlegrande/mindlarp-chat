@@ -21,6 +21,12 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
     model.
 - **Projects** — group chats around a goal with shared instructions, knowledge
   files (text extracted for the model) and per-project defaults.
+- **Notes** — an Obsidian-style Markdown vault at `/notes`: folders, tags,
+  full-text search, a live preview with `[[wiki links]]` (unresolved links
+  create a note), backlinks, and an interactive graph of note connections.
+  Attach up to 8 notes as context in the chat composer; they are stored with
+  the message and passed to the model on send and regenerate (bounded by a
+  shared character budget). Notes are private to their owner.
 - **Skills** — built-in capability packs plus your own instruction packs:
   - Presentations → downloadable **PPTX**
   - PDF documents → typeset **PDF** (Unicode / Cyrillic safe)
@@ -175,7 +181,7 @@ sandbox.
 src/
   app/
     (auth)/            sign-in / sign-up
-    (app)/             chat, projects, skills, usage, settings (session-guarded)
+    (app)/             chat, projects, notes, skills, usage, settings (session-guarded)
     auth/              OAuth callback, sign-out
     api/               chat streaming, artifact downloads / sandboxed previews,
                        RollyPay payment webhook
@@ -199,7 +205,10 @@ docs/SYNC.md           site / chat integration guide
 
 - The gateway key is server-only (`MINDLARP_API_KEY`) and never reaches the
   browser; there are no per-user provider keys.
-- All chat tables have row-level security keyed to `auth.uid()`.
+- All chat tables have row-level security keyed to `auth.uid()`. Notes and
+  note links are owner-only (link rows must reference the caller's own source
+  and target notes); note fields, tags, per-user note count (500) and attached
+  note selection (8) are validated server-side.
 - Storage buckets are private; objects live under per-user folders and are
   served through short-lived signed URLs.
 - HTML artifacts preview in a sandboxed iframe (`allow-scripts`, no

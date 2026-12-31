@@ -1,13 +1,16 @@
 import {
+  MAX_NOTE_CONTEXT_CHARS,
+  MAX_NOTE_TITLE_CHARS,
   MAX_PROJECT_FILES_PER_USER,
   MAX_PROJECT_INSTRUCTIONS_CHARS,
   MAX_PROJECT_NAME_CHARS,
+  MAX_SELECTED_NOTES,
   MAX_SKILL_INSTRUCTIONS_CHARS,
   MAX_SKILL_NAME_CHARS,
   MAX_SYSTEM_PROMPT_CHARS,
 } from '@/lib/limits';
 import { builtinSkill } from '@/lib/skills';
-import type { ChatMode, ChatSettings, Project, ProjectFile, Skill } from '@/lib/types';
+import type { ChatMode, ChatSettings, Note, Project, ProjectFile, Skill } from '@/lib/types';
 
 export interface SystemPromptInput {
   settings: Pick<ChatSettings, 'system_prompt' | 'response_language'>;
@@ -15,6 +18,7 @@ export interface SystemPromptInput {
   projectFiles?: Pick<ProjectFile, 'name' | 'extracted_text'>[];
   enabledSkillKeys?: string[];
   customSkills?: Pick<Skill, 'name' | 'instructions'>[];
+  notes?: Pick<Note, 'title' | 'content'>[];
   mode?: ChatMode;
   now?: Date;
 }
@@ -67,6 +71,32 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
   if (files.length > 0) {
     const listing = files.map((file) => `- ${file.name.slice(0, 200)}`).join('\n');
     sections.push(`Project knowledge files (use readProjectFile to read them):\n${listing}`);
+  }
+
+  const selectedNotes = (input.notes ?? []).slice(0, MAX_SELECTED_NOTES);
+  if (selectedNotes.length > 0) {
+    const noteBlocks: string[] = [];
+    let remaining = MAX_NOTE_CONTEXT_CHARS;
+    for (const note of selectedNotes) {
+      if (remaining <= 0) break;
+      const title = note.title.trim().slice(0, MAX_NOTE_TITLE_CHARS) || 'Untitled';
+      const header = `[Note: ${title}]`;
+      const budget = remaining - header.length - 2;
+      if (budget <= 0) break;
+      const body = note.content.trim();
+      const clipped = body.length > budget ? `${body.slice(0, budget)}…` : body;
+      const block = `${header}\n${clipped || '(empty note)'}`;
+      noteBlocks.push(block);
+      remaining -= block.length + 2;
+    }
+    if (noteBlocks.length > 0) {
+      sections.push(
+        [
+          'The user attached the following notes as reference context for this message. Use them when relevant:',
+          noteBlocks.join('\n\n'),
+        ].join('\n\n'),
+      );
+    }
   }
 
   const skillInstructions: string[] = [];

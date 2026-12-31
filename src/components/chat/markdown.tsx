@@ -1,10 +1,13 @@
 'use client';
 
 import { Check, Copy } from 'lucide-react';
-import { memo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import rehypeHighlight from 'rehype-highlight';
 import remarkGfm from 'remark-gfm';
+
+import { decodeWikiHref, renderWikiLinks } from '@/lib/notes';
+import { cn } from '@/lib/utils';
 
 function CodeBlock({ children }: { children: React.ReactNode }) {
   const preRef = useRef<HTMLPreElement>(null);
@@ -41,7 +44,25 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
   );
 }
 
-export const Markdown = memo(function Markdown({ text }: { text: string }) {
+export const Markdown = memo(function Markdown({
+  text,
+  onWikiLink,
+  existingTitles,
+}: {
+  text: string;
+  /** When set, [[wiki links]] become clickable note links. */
+  onWikiLink?: (title: string) => void;
+  existingTitles?: string[];
+}) {
+  const processed = useMemo(
+    () => (onWikiLink ? renderWikiLinks(text) : text),
+    [text, onWikiLink],
+  );
+  const existingKeys = useMemo(
+    () => new Set((existingTitles ?? []).map((title) => title.toLowerCase())),
+    [existingTitles],
+  );
+
   return (
     <div className="prose-chat">
       <ReactMarkdown
@@ -49,14 +70,33 @@ export const Markdown = memo(function Markdown({ text }: { text: string }) {
         rehypePlugins={[rehypeHighlight]}
         components={{
           pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
-          a: ({ href, children }) => (
-            <a href={href} target="_blank" rel="noopener noreferrer">
-              {children}
-            </a>
-          ),
+          a: ({ href, children }) => {
+            const wikiTitle = href ? decodeWikiHref(href) : null;
+            if (wikiTitle && onWikiLink) {
+              const missing = existingTitles !== undefined && !existingKeys.has(wikiTitle.toLowerCase());
+              return (
+                <a
+                  href={href}
+                  onClick={(event) => {
+                    event.preventDefault();
+                    onWikiLink(wikiTitle);
+                  }}
+                  className={cn('wiki-link', missing && 'wiki-link-missing')}
+                  title={missing ? `Create note "${wikiTitle}"` : `Open note "${wikiTitle}"`}
+                >
+                  {children}
+                </a>
+              );
+            }
+            return (
+              <a href={href} target="_blank" rel="noopener noreferrer">
+                {children}
+              </a>
+            );
+          },
         }}
       >
-        {text}
+        {processed}
       </ReactMarkdown>
     </div>
   );

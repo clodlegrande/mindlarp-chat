@@ -160,7 +160,7 @@ export async function exportAccountData(): Promise<ActionResult<string>> {
     const { supabase, user } = await requireUser();
     const limit = MAX_EXPORT_ROWS;
 
-    const [settings, projects, conversations, messages, skills, artifacts, usage] =
+    const [settings, projects, conversations, messages, skills, artifacts, notes, noteLinks, usage] =
       await Promise.all([
         supabase.schema('chat').from('settings').select('*').eq('user_id', user.id).limit(1),
         supabase
@@ -196,6 +196,19 @@ export async function exportAccountData(): Promise<ActionResult<string>> {
           .limit(limit),
         supabase
           .schema('chat')
+          .from('notes')
+          .select('*')
+          .eq('user_id', user.id)
+          .order('updated_at', { ascending: false })
+          .limit(limit),
+        supabase
+          .schema('chat')
+          .from('note_links')
+          .select('source_note_id, target_note_id, target_title')
+          .eq('user_id', user.id)
+          .limit(limit),
+        supabase
+          .schema('chat')
           .from('usage_events')
           .select('*')
           .eq('user_id', user.id)
@@ -212,6 +225,8 @@ export async function exportAccountData(): Promise<ActionResult<string>> {
       messages: messages.data ?? [],
       skills: skills.data ?? [],
       artifacts: artifacts.data ?? [],
+      notes: notes.data ?? [],
+      noteLinks: noteLinks.data ?? [],
       usageEvents: usage.data ?? [],
     };
 
@@ -237,6 +252,7 @@ export async function deleteAllChatData(): Promise<ActionResult> {
       'conversations',
       'project_files',
       'projects',
+      'notes',
       'skills',
     ];
     for (const table of tables) {

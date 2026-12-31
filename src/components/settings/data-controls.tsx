@@ -69,8 +69,8 @@ export function DataControls() {
       <section className="rounded-lg border border-line bg-raised p-5">
         <h2 className="text-sm font-semibold">Export everything</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
-          Downloads settings, projects, conversations, messages, skills, artifact metadata and usage
-          history as JSON. The server-side gateway credential is never exported.
+          Downloads settings, projects, notes, conversations, messages, skills, artifact metadata
+          and usage history as JSON. The server-side gateway credential is never exported.
         </p>
         <Button onClick={() => void handleExport()} disabled={exporting}>
           {exporting ? <Spinner /> : <Download size={14} />} Export JSON
@@ -80,8 +80,8 @@ export function DataControls() {
       <section className="rounded-lg border border-danger/30 bg-raised p-5">
         <h2 className="text-sm font-semibold text-danger">Delete all chat data</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
-          Removes every conversation, project, skill, artifact and attachment. Usage history is
-          retained for billing and quota accounting. Your MindLarp account itself stays intact.
+          Removes every conversation, project, note, skill, artifact and attachment. Usage history
+          is retained for billing and quota accounting. Your MindLarp account itself stays intact.
         </p>
         <Button variant="danger" onClick={() => setDeleteOpen(true)}>
           <Trash2 size={14} /> Delete everything
@@ -91,8 +91,9 @@ export function DataControls() {
       <section className="rounded-lg border border-danger/30 bg-raised p-5">
         <h2 className="text-sm font-semibold text-danger">Delete account</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
-          Permanently deletes your account and everything in it: chats, projects, skills, artifacts
-          and attachments. Your MindLarp account on mindlarp.com and its subscription stay intact.
+          Permanently deletes your account and everything in it: chats, projects, notes, skills,
+          artifacts and attachments. Your MindLarp account on mindlarp.com and its subscription
+          stay intact.
         </p>
         <Button variant="danger" onClick={() => setAccountDeleteOpen(true)}>
           <Trash2 size={14} /> Delete account

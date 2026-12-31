@@ -10,6 +10,7 @@ import {
   MAX_HISTORY_MESSAGES,
 } from '@/lib/limits';
 import { DEFAULT_MODEL, GATEWAY_PROVIDER, isAllowedModel, normalizeModelId } from '@/lib/models';
+import { parseNoteIds } from '@/lib/notes';
 import type { ChatUIMessage, Conversation, MessageRow, MessageStatus, Project } from '@/lib/types';
 import { safeStorageContentType } from '@/lib/utils';
 
@@ -148,10 +149,31 @@ export async function loadMessages(conversationId: string): Promise<ChatUIMessag
 
   if (error) throw new Error(error.message);
   const rows = ((data ?? []) as MessageRow[]).slice().reverse();
-  return Promise.all(rows.map(rowToUIMessage));
+
+  const noteIds = Array.from(
+    new Set(rows.flatMap((row) => (Array.isArray(row.note_ids) ? row.note_ids : []))),
+  ).slice(0, 500);
+  const noteTitles = new Map<string, string>();
+  for (let index = 0; index < noteIds.length; index += 100) {
+    const batch = noteIds.slice(index, index + 100);
+    const { data: notes } = await supabase
+      .schema('chat')
+      .from('notes')
+      .select('id,title')
+      .in('id', batch)
+      .limit(batch.length);
+    for (const note of (notes ?? []) as { id: string; title: string }[]) {
+      noteTitles.set(note.id, note.title);
+    }
+  }
+
+  return Promise.all(rows.map((row) => rowToUIMessage(row, noteTitles)));
 }
 
-async function rowToUIMessage(row: MessageRow): Promise<ChatUIMessage> {
+async function rowToUIMessage(
+  row: MessageRow,
+  noteTitles: Map<string, string>,
+): Promise<ChatUIMessage> {
   const parts = await Promise.all(
     row.parts.map(async (part) => {
       if (part.type !== 'file') return part;
@@ -168,6 +190,10 @@ async function rowToUIMessage(row: MessageRow): Promise<ChatUIMessage> {
       return data ? { ...part, url: data.signedUrl } : part;
     }),
   );
+
+  const notes = (Array.isArray(row.note_ids) ? row.note_ids : [])
+    .map((id) => ({ id, title: noteTitles.get(id) }))
+    .filter((entry): entry is { id: string; title: string } => Boolean(entry.title));
 
   return {
     id: row.id,
@@ -186,8 +212,24 @@ async function rowToUIMessage(row: MessageRow): Promise<ChatUIMessage> {
               totalTokens: row.prompt_tokens + row.completion_tokens,
             }
           : undefined,
+      notes: notes.length > 0 ? notes : undefined,
     },
   };
+}
+
+/** Note ids attached to the most recent user message (used on regenerate). */
+export async function latestUserNoteIds(conversationId: string): Promise<string[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .schema('chat')
+    .from('messages')
+    .select('note_ids')
+    .eq('conversation_id', conversationId)
+    .eq('role', 'user')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  return parseNoteIds(data?.note_ids) ?? [];
 }
 
 /** Validate untrusted client message input before it touches quota/storage. */
@@ -278,8 +320,11 @@ export async function persistUserMessage(
   conversationId: string,
   userId: string,
   message: ChatUIMessage,
+  noteIds: string[] = [],
 ): Promise<ChatUIMessage> {
   validateUserMessageInput(message);
+  const cleanNoteIds = parseNoteIds(noteIds);
+  if (cleanNoteIds === null) throw new ChatInputError('Invalid note selection.');
 
   const storageOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin;
   const admin = createAdminClient();
@@ -364,6 +409,7 @@ export async function persistUserMessage(
     role: stored.role,
     parts: stored.parts,
     status: 'complete',
+    note_ids: cleanNoteIds,
   });
   if (error) {
     // A conflicting id owned by another user is invisible to the RLS-scoped

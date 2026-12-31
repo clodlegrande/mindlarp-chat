@@ -13,12 +13,15 @@ export function Composer({
   streaming,
   sendOnEnter,
   toolbar,
+  context,
   onSend,
   onStop,
 }: {
   streaming: boolean;
   sendOnEnter: boolean;
   toolbar: React.ReactNode;
+  /** Chips for attached context (e.g. selected notes), rendered above the input. */
+  context?: React.ReactNode;
   onSend: (text: string, files: File[]) => void;
   onStop: () => void;
 }) {
@@ -69,8 +72,9 @@ export function Composer({
 
   return (
     <div className="chat-composer rounded-xl border border-line bg-raised shadow-sm">
-      {files.length > 0 && (
+      {(files.length > 0 || context) && (
         <div className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2">
+          {context}
           {files.map((file, index) => (
             <span
               key={`${file.name}-${index}`}

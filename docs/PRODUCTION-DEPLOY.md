@@ -102,6 +102,13 @@ assigns a subscription to a chat user without a canonical MindLarp account yet.
 exists with a default on fresh/local databases (production already has it as
 `NOT NULL`); admin-created accounts supply a display name derived from chat
 settings, OAuth full name or the email local part.
+`20270101000002_notes.sql` adds `chat.notes` (owner-only Markdown notes with
+folder, tags, generated `search_vector` and a per-user quota trigger),
+`chat.note_links` (owner-only `[[wiki link]]` targets for backlinks and the
+graph), and `chat.messages.note_ids` (up to 8 note ids attached as chat
+context). It grants explicit `authenticated`/`service_role` access because
+default privileges in `chat` were revoked; apply it before deploying the
+Notes tab.
 **Never run `seed.sql` against production.**
 
 ### Service accounts

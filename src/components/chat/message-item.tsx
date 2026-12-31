@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Copy, FileIcon, RefreshCw } from 'lucide-react';
+import { Check, Copy, FileIcon, NotebookPen, RefreshCw } from 'lucide-react';
 import { isToolUIPart } from 'ai';
 import { useState } from 'react';
 
@@ -119,6 +119,19 @@ export function MessageItem({
 
           return null;
         })}
+        {isUser && message.metadata?.notes && message.metadata.notes.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {message.metadata.notes.map((note) => (
+              <span
+                key={note.id}
+                className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-0.5 text-[0.6875rem] text-muted"
+              >
+                <NotebookPen size={10} />
+                {note.title}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
       {!isUser && text && (

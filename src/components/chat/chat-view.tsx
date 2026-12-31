@@ -2,7 +2,7 @@
 
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, isToolUIPart } from 'ai';
-import { AlertCircle, X } from 'lucide-react';
+import { AlertCircle, NotebookPen, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -10,11 +10,13 @@ import { Composer } from '@/components/chat/composer';
 import { MessageItem } from '@/components/chat/message-item';
 import { ModePicker } from '@/components/chat/mode-picker';
 import { ModelPicker } from '@/components/chat/model-picker';
+import { NotesPicker, type NoteOption } from '@/components/chat/notes-picker';
 import { SkillsPicker } from '@/components/chat/skills-picker';
 import { TaskPlanCard, TOOL_LABELS, type TaskPlan } from '@/components/chat/tool-part';
 import { ProjectIcon } from '@/components/project-icon';
 import { AgentSteps, CodingSteps, Spinner } from '@/components/ui/misc';
 import { updateConversationSettings } from '@/lib/actions/conversations';
+import { MAX_SELECTED_NOTES } from '@/lib/limits';
 import { CODE_MODEL, DEFAULT_MODEL, GATEWAY_PROVIDER } from '@/lib/models';
 import { isAgentMode, modeMeta } from '@/lib/modes';
 import { colorClasses } from '@/lib/project-options';
@@ -33,18 +35,21 @@ export function ChatView({
   initialMessages,
   customSkills,
   project,
+  notes,
   sendOnEnter,
 }: {
   conversation: Conversation;
   initialMessages: ChatUIMessage[];
   customSkills: Pick<Skill, 'id' | 'name' | 'description'>[];
   project: Pick<Project, 'id' | 'name' | 'icon' | 'color'> | null;
+  notes: NoteOption[];
   sendOnEnter: boolean;
 }) {
   const router = useRouter();
   const [model, setModel] = useState(conversation.model);
   const [mode, setMode] = useState<ChatMode>(conversation.mode);
   const [enabledSkills, setEnabledSkills] = useState(conversation.enabled_skills);
+  const [selectedNotes, setSelectedNotes] = useState<string[]>([]);
   const [actionError, setActionError] = useState('');
 
   const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
@@ -138,12 +143,53 @@ export function ChatView({
     void patchConversation(patch);
   }
 
+  function handleToggleNote(id: string) {
+    if (selectedNotes.includes(id)) {
+      setSelectedNotes(selectedNotes.filter((entry) => entry !== id));
+      return;
+    }
+    if (selectedNotes.length >= MAX_SELECTED_NOTES) {
+      setActionError(`Up to ${MAX_SELECTED_NOTES} notes per message.`);
+      return;
+    }
+    setSelectedNotes([...selectedNotes, id]);
+  }
+
   function handleSend(text: string, files: File[]) {
     setActionError('');
     const transfer = new DataTransfer();
     for (const file of files) transfer.items.add(file);
-    void sendMessage({ text, files: transfer.files });
+    const noteIds = selectedNotes;
+    setSelectedNotes([]);
+    void sendMessage({ text, files: transfer.files }, { body: { noteIds } });
   }
+
+  const noteContext =
+    selectedNotes.length > 0 ? (
+      <>
+        {selectedNotes.map((id) => {
+          const note = notes.find((entry) => entry.id === id);
+          if (!note) return null;
+          return (
+            <span
+              key={id}
+              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-xs"
+            >
+              <NotebookPen size={11} className="text-muted" />
+              {note.title}
+              <button
+                type="button"
+                aria-label={`Remove note ${note.title}`}
+                onClick={() => handleToggleNote(id)}
+                className="cursor-pointer text-muted hover:text-ink"
+              >
+                <X size={11} />
+              </button>
+            </span>
+          );
+        })}
+      </>
+    ) : undefined;
 
   return (
     <div className={cn('flex h-full min-w-0 flex-col', coding && 'mode-coding-shell')}>
@@ -294,11 +340,13 @@ export function ChatView({
           <Composer
             streaming={streaming}
             sendOnEnter={sendOnEnter}
+            context={noteContext}
             onSend={handleSend}
             onStop={() => void stop()}
             toolbar={
               <>
                 <ModelPicker currentModel={model} onSelect={handleSelectModel} />
+                <NotesPicker notes={notes} selected={selectedNotes} onToggle={handleToggleNote} />
                 <SkillsPicker
                   enabled={enabledSkills}
                   customSkills={customSkills}

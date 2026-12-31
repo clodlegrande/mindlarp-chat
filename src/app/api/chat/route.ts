@@ -16,6 +16,7 @@ import {
   ChatInputError,
   deleteMessagesFrom,
   finishUsage,
+  latestUserNoteIds,
   loadConversation,
   loadMessages,
   persistAssistantMessage,
@@ -38,6 +39,7 @@ import {
   isAllowedModel,
   normalizeModelId,
 } from '@/lib/models';
+import { parseNoteIds } from '@/lib/notes';
 import { builtinSkill, BUILTIN_SKILLS } from '@/lib/skills';
 import {
   effectiveMaxOutputTokens,
@@ -45,7 +47,7 @@ import {
   reserveRequest,
 } from '@/lib/subscription';
 import { createClient } from '@/lib/supabase/server';
-import type { ChatUIMessage, Project, ProjectFile, Skill } from '@/lib/types';
+import type { ChatUIMessage, Note, Project, ProjectFile, Skill } from '@/lib/types';
 import { titleFromText } from '@/lib/utils';
 
 export const maxDuration = 300;
@@ -55,6 +57,7 @@ interface ChatRequestBody {
   messages: ChatUIMessage[];
   trigger?: 'submit-message' | 'regenerate-message';
   messageId?: string;
+  noteIds?: unknown;
 }
 
 function trimPromptHistory(messages: ChatUIMessage[]): ChatUIMessage[] {
@@ -187,6 +190,11 @@ export async function POST(request: Request) {
     enabledSkillKeys: BUILTIN_SKILLS.map((skill) => skill.key),
   });
 
+  const requestedNoteIds = parseNoteIds(body.noteIds);
+  if (requestedNoteIds === null) {
+    return Response.json({ error: 'Invalid note selection.' }, { status: 400 });
+  }
+
   // Validate the untrusted message payload BEFORE claiming quota, so malformed
   // or oversized input never consumes a request or reaches storage.
   let regenerateMessageId: string | null = null;
@@ -246,9 +254,11 @@ export async function POST(request: Request) {
   }
 
   let uiMessages: ChatUIMessage[];
+  let selectedNoteIds: string[] = [];
   if (regenerateMessageId) {
     await deleteMessagesFrom(conversation.id, regenerateMessageId);
     uiMessages = await loadMessages(conversation.id);
+    selectedNoteIds = await latestUserNoteIds(conversation.id);
   } else {
     const incoming = incomingMessage;
     if (!incoming) {
@@ -257,13 +267,14 @@ export async function POST(request: Request) {
     const previous = await loadMessages(conversation.id);
     let stored: ChatUIMessage;
     try {
-      stored = await persistUserMessage(conversation.id, user.id, incoming);
+      stored = await persistUserMessage(conversation.id, user.id, incoming, requestedNoteIds);
     } catch (error) {
       if (error instanceof ChatInputError) {
         return Response.json({ error: error.message }, { status: 400 });
       }
       throw error;
     }
+    selectedNoteIds = requestedNoteIds;
     uiMessages = [...previous, stored];
 
     const text = stored.parts
@@ -285,12 +296,34 @@ export async function POST(request: Request) {
     tools: validationTools,
   }).catch(() => uiMessages);
 
+  let selectedNotes: Pick<Note, 'title' | 'content'>[] = [];
+  if (selectedNoteIds.length > 0) {
+    const { data: noteRows } = await supabase
+      .schema('chat')
+      .from('notes')
+      .select('id,title,content')
+      .eq('user_id', user.id)
+      .in('id', selectedNoteIds)
+      .limit(selectedNoteIds.length);
+    const notesById = new Map(
+      ((noteRows ?? []) as { id: string; title: string; content: string }[]).map((note) => [
+        note.id,
+        note,
+      ]),
+    );
+    selectedNotes = selectedNoteIds
+      .map((id) => notesById.get(id))
+      .filter((note): note is { id: string; title: string; content: string } => Boolean(note))
+      .map((note) => ({ title: note.title, content: note.content }));
+  }
+
   const system = buildSystemPrompt({
     settings,
     project,
     projectFiles,
     enabledSkillKeys: builtinKeys,
     customSkills,
+    notes: selectedNotes,
     mode,
   });
 
