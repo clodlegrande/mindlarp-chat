@@ -95,7 +95,14 @@ drops `public.sso_handoffs`, reconciles `public.sso_identity_links`, and
 removes blanket default privileges on future `chat` tables.
 `20261231000000_security_hardening.sql` adds the latest RLS/ownership checks,
 model/text CHECK constraints, project-file quota trigger, `chat.admin_audit_log`
-and removes excess grants. **Never run `seed.sql` against production.**
+and removes excess grants. `20270101000000_grant_mindlarp_users_insert_to_service_role.sql`
+grants `INSERT` on `mindlarp.users` to `service_role`, required when an admin
+assigns a subscription to a chat user without a canonical MindLarp account yet.
+`20270101000001_mindlarp_users_display_name.sql` ensures `mindlarp.users.display_name`
+exists with a default on fresh/local databases (production already has it as
+`NOT NULL`); admin-created accounts supply a display name derived from chat
+settings, OAuth full name or the email local part.
+**Never run `seed.sql` against production.**
 
 ### Service accounts
 

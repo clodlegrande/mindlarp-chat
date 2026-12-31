@@ -43,6 +43,7 @@ async function resolveOrCreateCanonical(
   admin: ReturnType<typeof createAdminClient>,
   userId: string,
   email: string,
+  fallbackName = '',
 ): Promise<string> {
   const { data: link } = await admin
     .from('sso_identity_links')
@@ -62,10 +63,23 @@ async function resolveOrCreateCanonical(
 
   let canonicalId = existing?.id as string | undefined;
   if (!canonicalId) {
+    const { data: profile } = await admin
+      .schema('chat')
+      .from('settings')
+      .select('display_name')
+      .eq('user_id', userId)
+      .maybeSingle();
+    const rawName =
+      (profile?.display_name as string | undefined)?.trim() ||
+      fallbackName.trim() ||
+      normalized.split('@')[0] ||
+      'MindLarp user';
+    const displayName = rawName.slice(0, 80) || 'MindLarp user';
+
     const { data: created, error } = await admin
       .schema('mindlarp')
       .from('users')
-      .insert({ email: normalized })
+      .insert({ email: normalized, display_name: displayName })
       .select('id')
       .single();
     const createdId = created?.id as string | undefined;
@@ -103,7 +117,16 @@ export async function setUserSubscription(
     const { data: target, error: targetError } = await admin.auth.admin.getUserById(userId);
     if (targetError || !target.user?.email) throw new PublicError('User not found.');
 
-    const canonicalId = await resolveOrCreateCanonical(admin, userId, target.user.email);
+    const fallbackName =
+      typeof target.user.user_metadata?.full_name === 'string'
+        ? target.user.user_metadata.full_name
+        : '';
+    const canonicalId = await resolveOrCreateCanonical(
+      admin,
+      userId,
+      target.user.email,
+      fallbackName,
+    );
 
     let billing: Record<string, unknown> | null = null;
     if (input.plan !== 'free') {
