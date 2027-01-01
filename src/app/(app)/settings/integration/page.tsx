@@ -58,7 +58,7 @@ export default async function IntegrationPage() {
     },
     {
       title: 'Host-only session cookies',
-      body: 'Session cookies are deliberately host-only: this chat never receives or issues a sibling app\'s auth cookie through a shared domain. Each MindLarp property signs in against the same Supabase project instead.',
+      body: "Session cookies are deliberately host-only: this chat never receives or issues a sibling app's auth cookie through a shared domain. Each MindLarp property signs in against the same Supabase project instead.",
       badge: 'active',
     },
     {
@@ -88,7 +88,7 @@ export default async function IntegrationPage() {
         {siteUrl && (
           <a href={siteUrl} className="inline-flex items-center gap-1 text-accent hover:underline">
             mindlarp.com
-            <ArrowUpRight size={13} />
+            <ArrowUpRight size={14.3} />
           </a>
         )}
       </div>

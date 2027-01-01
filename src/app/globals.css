@@ -815,9 +815,12 @@ body {
   }
 }
 
-/* Responsive sizing system: fluid type scale and viewport-safe defaults. */
+/* Responsive sizing system: fluid type scale and viewport-safe defaults.
+   --ui-scale reproduces the founder-preferred 110% browser zoom: every
+   rem-based size (type, spacing, layout widths) grows by the factor. */
 :root {
-  font-size: 16px;
+  --ui-scale: 1.1;
+  font-size: calc(16px * var(--ui-scale));
   --app-gutter: clamp(0.75rem, 2.2vw, 1.5rem);
   --app-content-width: min(100%, 52rem);
 }
@@ -861,7 +864,7 @@ code {
   }
 
   html {
-    font-size: clamp(14px, calc(13px + 0.28vw), 16px);
+    font-size: clamp(15.4px, calc(14.3px + 0.308vw), 17.6px);
   }
 
   body {

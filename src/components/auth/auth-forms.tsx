@@ -138,7 +138,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
             aria-pressed={showPassword}
             className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded-sm p-1 text-muted transition-colors hover:text-ink"
           >
-            {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            {showPassword ? <EyeOff size={17.6} /> : <Eye size={17.6} />}
           </button>
         </div>
       </label>
@@ -165,7 +165,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <button
         type="submit"
         disabled={busy}
-        className="mt-1 flex h-12 items-center justify-center rounded-full bg-ink text-[15px] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-1 flex h-12 items-center justify-center rounded-full bg-ink text-[0.9375rem] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
       </button>
@@ -246,7 +246,7 @@ export function ForgotPasswordForm() {
         <button
           type="submit"
           disabled={busy}
-          className="flex h-12 items-center justify-center rounded-full bg-ink text-[15px] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-12 items-center justify-center rounded-full bg-ink text-[0.9375rem] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? 'Sending…' : 'Send reset link'}
         </button>
@@ -382,7 +382,7 @@ export function ResetPasswordForm() {
           <button
             type="submit"
             disabled={busy || ready !== true}
-            className="flex h-12 items-center justify-center rounded-full bg-ink text-[15px] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-12 items-center justify-center rounded-full bg-ink text-[0.9375rem] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? 'Saving…' : 'Save new password'}
           </button>

@@ -25,7 +25,7 @@ export function SkillsManager({ skills }: { skills: Skill[] }) {
           Custom skills are instruction packs you can toggle per chat.
         </p>
         <Button variant="primary" size="sm" onClick={() => setEditing('new')}>
-          <Plus size={13} /> New skill
+          <Plus size={14.3} /> New skill
         </Button>
       </div>
 
@@ -59,10 +59,10 @@ export function SkillsManager({ skills }: { skills: Skill[] }) {
               </div>
               <div className="mt-3 flex gap-1.5">
                 <Button size="sm" variant="ghost" onClick={() => setEditing(skill)}>
-                  <Pencil size={12} /> Edit
+                  <Pencil size={13.2} /> Edit
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setDeleting(skill)}>
-                  <Trash2 size={12} /> Delete
+                  <Trash2 size={13.2} /> Delete
                 </Button>
               </div>
             </li>

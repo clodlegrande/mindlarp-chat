@@ -55,7 +55,7 @@ export function SaveBar({
       </Button>
       {saved && (
         <span className="flex items-center gap-1 text-xs text-success">
-          <Check size={13} /> Saved
+          <Check size={14.3} /> Saved
         </span>
       )}
       {error && <span className="text-xs text-danger">{error}</span>}

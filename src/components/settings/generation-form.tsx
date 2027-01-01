@@ -80,7 +80,7 @@ export function GenerationForm({ settings }: { settings: ChatSettings }) {
             onClick={() => openUpgrade('Unlock the full 8,192-token output ceiling per reply.')}
             className="mt-1 inline-flex w-fit cursor-pointer items-center gap-1 text-xs font-medium text-accent hover:underline"
           >
-            <Sparkles size={12} />
+            <Sparkles size={13.2} />
             Unlock 8,192 output tokens on Pro →
           </button>
         )}

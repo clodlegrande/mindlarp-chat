@@ -70,14 +70,14 @@ export function CookieConsent() {
       style={{
         position: 'fixed',
         zIndex: 10000,
-        left: 'max(12px, env(safe-area-inset-left))',
-        right: 'max(12px, env(safe-area-inset-right))',
-        bottom: 'max(12px, env(safe-area-inset-bottom))',
+        left: 'max(0.75rem, env(safe-area-inset-left))',
+        right: 'max(0.75rem, env(safe-area-inset-right))',
+        bottom: 'max(0.75rem, env(safe-area-inset-bottom))',
         width: 'auto',
-        maxWidth: 620,
+        maxWidth: '38.75rem',
         marginLeft: 'auto',
-        padding: 'clamp(16px, 4vw, 20px)',
-        borderRadius: 16,
+        padding: 'clamp(1rem, 4vw, 1.25rem)',
+        borderRadius: '1rem',
         border: '1px solid rgba(255,255,255,0.12)',
         background: 'rgba(23,23,23,0.72)',
         color: '#ececec',
@@ -91,9 +91,9 @@ export function CookieConsent() {
     >
       <div
         style={{
-          fontSize: 12,
+          fontSize: '0.75rem',
           color: '#b4b4b4',
-          marginBottom: 8,
+          marginBottom: '0.5rem',
         }}
       >
         MindLarp · Privacy
@@ -101,9 +101,9 @@ export function CookieConsent() {
       <h2
         id="cookie-consent-title"
         style={{
-          fontSize: 16,
+          fontSize: '1rem',
           lineHeight: 1.3,
-          margin: '0 0 6px',
+          margin: '0 0 0.375rem',
           fontWeight: 600,
           letterSpacing: '-0.015em',
         }}
@@ -112,22 +112,22 @@ export function CookieConsent() {
       </h2>
       <p
         id="cookie-consent-description"
-        style={{ fontSize: 13, lineHeight: 1.55, color: '#b4b4b4', margin: '0 0 16px' }}
+        style={{ fontSize: '0.8125rem', lineHeight: 1.55, color: '#b4b4b4', margin: '0 0 1rem' }}
       >
         Essential cookies keep the service secure and working. Optional analytics cookies are used
         only if you accept all. Your choice is stored for 180 days.
       </p>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
         <button
           type="button"
           onClick={() => choose('all')}
           style={{
             border: 0,
             borderRadius: 9999,
-            padding: '10px 18px',
+            padding: '0.625rem 1.125rem',
             background: '#ececec',
             color: '#171717',
-            fontSize: 13,
+            fontSize: '0.8125rem',
             fontWeight: 500,
             cursor: 'pointer',
           }}
@@ -140,10 +140,10 @@ export function CookieConsent() {
           style={{
             border: '1px solid #373737',
             borderRadius: 9999,
-            padding: '10px 18px',
+            padding: '0.625rem 1.125rem',
             background: 'transparent',
             color: '#ececec',
-            fontSize: 13,
+            fontSize: '0.8125rem',
             fontWeight: 500,
             cursor: 'pointer',
           }}

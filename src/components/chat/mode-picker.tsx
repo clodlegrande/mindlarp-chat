@@ -44,7 +44,7 @@ export function ModePicker({
                 : 'text-muted hover:text-ink',
             )}
           >
-            <Icon size={13} className={cn(active && entry.value !== 'chat' && 'text-accent')} />
+            <Icon size={14.3} className={cn(active && entry.value !== 'chat' && 'text-accent')} />
             <span className="hidden sm:inline">{entry.short}</span>
             {active && entry.value !== 'chat' && (
               <span className="agent-dot h-1.5 w-1.5 rounded-full bg-accent" aria-hidden />

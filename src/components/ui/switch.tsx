@@ -29,7 +29,7 @@ export function Switch({
       <span
         className={cn(
           'absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-paper transition-[left] duration-150',
-          checked ? 'left-[calc(100%-1.25rem)]' : 'left-[4px]',
+          checked ? 'left-[calc(100%-1.25rem)]' : 'left-[0.25rem]',
         )}
       />
     </button>

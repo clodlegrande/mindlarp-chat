@@ -52,14 +52,14 @@ export default async function SkillsPage() {
                 <article key={skill.key} className="surface-card rounded-2xl p-5">
                   <div className="mb-3 flex items-center gap-3">
                     <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-accent/20 bg-accent/10 text-accent">
-                      <Icon size={18} />
+                      <Icon size={19.8} />
                     </span>
                     <h3 className="text-sm font-semibold">{skill.name}</h3>
                   </div>
                   <p className="text-[0.8125rem] leading-relaxed text-muted">{skill.description}</p>
                   <div className="mt-3.5 flex flex-wrap gap-1.5">
                     {skill.tools.map((toolName) => (
-                      <Badge key={toolName} tone="neutral" className="font-mono text-[10px]">
+                      <Badge key={toolName} tone="neutral" className="font-mono text-[0.625rem]">
                         {toolName}
                       </Badge>
                     ))}

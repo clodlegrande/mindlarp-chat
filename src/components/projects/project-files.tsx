@@ -54,7 +54,7 @@ export function ProjectFiles({ projectId, files }: { projectId: string; files: P
           onChange={(event) => void handleUpload(event.target.files)}
         />
         <Button size="sm" onClick={() => inputRef.current?.click()} disabled={uploading}>
-          {uploading ? <Spinner /> : <Upload size={13} />} Upload
+          {uploading ? <Spinner /> : <Upload size={14.3} />} Upload
         </Button>
       </div>
 
@@ -68,7 +68,7 @@ export function ProjectFiles({ projectId, files }: { projectId: string; files: P
         <ul className="divide-y divide-line rounded-md border border-line">
           {files.map((file) => (
             <li key={file.id} className="flex items-center gap-3 px-3 py-2.5">
-              <FileIcon size={15} className="shrink-0 text-muted" />
+              <FileIcon size={16.5} className="shrink-0 text-muted" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[0.8125rem] font-medium">{file.name}</p>
                 <p className="text-xs text-muted">
@@ -82,7 +82,7 @@ export function ProjectFiles({ projectId, files }: { projectId: string; files: P
                 onClick={() => void handleDelete(file.id)}
                 className="cursor-pointer rounded-md p-1.5 text-muted transition-colors hover:bg-surface hover:text-danger"
               >
-                <Trash2 size={14} />
+                <Trash2 size={15.4} />
               </button>
             </li>
           ))}

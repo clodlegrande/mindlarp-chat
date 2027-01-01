@@ -31,10 +31,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { flushSync } from 'react-dom';
 
 import { UpgradeDialog, type ShellQuotaSummary } from '@/components/billing/upgrade-dialog';
-import {
-  ConversationSidebar,
-  type SidebarNavItem,
-} from '@/components/layout/conversation-sidebar';
+import { ConversationSidebar, type SidebarNavItem } from '@/components/layout/conversation-sidebar';
 import { useMounted, useTheme } from '@/components/theme-provider';
 import { Badge } from '@/components/ui/misc';
 import { Popover } from '@/components/ui/popover';
@@ -243,14 +240,14 @@ export function AppShell({
       onNavigate?.();
     };
     const itemClass =
-      'flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[13px] text-ink/90 transition-colors hover:bg-well hover:text-ink';
+      'flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-[0.8125rem] text-ink/90 transition-colors hover:bg-well hover:text-ink';
 
     return (
       <div className="flex flex-col">
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium text-ink">{userName || 'Account'}</p>
-            <p className="truncate text-[11.5px] text-muted">{userEmail}</p>
+            <p className="truncate text-[0.71875rem] text-muted">{userEmail}</p>
           </div>
           <Badge tone={quota.active ? 'accent' : 'neutral'}>{quota.planName}</Badge>
         </div>
@@ -266,30 +263,30 @@ export function AppShell({
             className="mx-1 mt-1 mb-0.5 flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent/10 px-2.5 py-2 text-left text-xs font-medium text-accent transition-colors hover:bg-accent/15"
           >
             <span className="inline-flex items-center gap-1.5">
-              <Sparkles size={13} className="shrink-0" />
+              <Sparkles size={14.3} className="shrink-0" />
               Upgrade to Pro
             </span>
-            <span className="text-[11px] opacity-80">from $19/mo</span>
+            <span className="text-[0.6875rem] opacity-80">from $19/mo</span>
           </button>
         )}
 
         <div className="my-1 border-t border-line/70" />
 
         <Link href="/settings" onClick={handleFollow} className={itemClass}>
-          <Settings size={15} className="shrink-0 text-muted" />
+          <Settings size={16.5} className="shrink-0 text-muted" />
           <span className="truncate">Settings</span>
         </Link>
         <Link href="/billing" onClick={handleFollow} className={itemClass}>
-          <CreditCard size={15} className="shrink-0 text-muted" />
+          <CreditCard size={16.5} className="shrink-0 text-muted" />
           <span className="truncate">Plan & billing</span>
         </Link>
 
         <div className="my-1 border-t border-line/70" />
 
         <a href={SUPPORT_MAILTO} title={SUPPORT_EMAIL} onClick={close} className={itemClass}>
-          <Mail size={15} className="shrink-0 text-muted" />
+          <Mail size={16.5} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate">Поддержка</span>
-          <span className="max-w-26 truncate text-[11px] text-muted/80">Email</span>
+          <span className="max-w-26 truncate text-[0.6875rem] text-muted/80">Email</span>
         </a>
         <a
           href="https://mindlarp.com/legal/ru/offer"
@@ -298,9 +295,9 @@ export function AppShell({
           onClick={close}
           className={itemClass}
         >
-          <FileText size={15} className="shrink-0 text-muted" />
+          <FileText size={16.5} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate">Публичная оферта</span>
-          <ArrowUpRight size={13} className="shrink-0 text-muted/60" />
+          <ArrowUpRight size={14.3} className="shrink-0 text-muted/60" />
         </a>
         <a
           href="https://mindlarp.com/legal/ru/privacy"
@@ -309,9 +306,9 @@ export function AppShell({
           onClick={close}
           className={itemClass}
         >
-          <Shield size={15} className="shrink-0 text-muted" />
+          <Shield size={16.5} className="shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate">Конфиденциальность</span>
-          <ArrowUpRight size={13} className="shrink-0 text-muted/60" />
+          <ArrowUpRight size={14.3} className="shrink-0 text-muted/60" />
         </a>
         {process.env.NEXT_PUBLIC_MAIN_SITE_URL && (
           <a
@@ -321,9 +318,9 @@ export function AppShell({
             onClick={close}
             className={itemClass}
           >
-            <Globe size={15} className="shrink-0 text-muted" />
+            <Globe size={16.5} className="shrink-0 text-muted" />
             <span className="min-w-0 flex-1 truncate">mindlarp.com</span>
-            <ArrowUpRight size={13} className="shrink-0 text-muted/60" />
+            <ArrowUpRight size={14.3} className="shrink-0 text-muted/60" />
           </a>
         )}
 
@@ -332,9 +329,9 @@ export function AppShell({
         <form action={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/sign-out`} method="post">
           <button
             type="submit"
-            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-danger transition-colors hover:bg-danger/10"
+            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[0.8125rem] font-medium text-danger transition-colors hover:bg-danger/10"
           >
-            <LogOut size={15} className="shrink-0" />
+            <LogOut size={16.5} className="shrink-0" />
             <span>Sign out</span>
           </button>
         </form>
@@ -353,7 +350,7 @@ export function AppShell({
         <Link
           href="/"
           onClick={onNavigate}
-          className="rounded-lg px-1.5 py-1 text-[15px] font-semibold tracking-tight text-ink transition-colors hover:bg-well/70"
+          className="rounded-lg px-1.5 py-1 text-[0.9375rem] font-semibold tracking-tight text-ink transition-colors hover:bg-well/70"
         >
           MindLarp Chat
         </Link>
@@ -365,7 +362,7 @@ export function AppShell({
             aria-label="Toggle theme"
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-well hover:text-ink"
           >
-            {mounted && resolved === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+            {mounted && resolved === 'dark' ? <Sun size={17.6} /> : <Moon size={17.6} />}
           </button>
           {onCollapse ? (
             <button
@@ -375,7 +372,7 @@ export function AppShell({
               aria-label="Hide sidebar"
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-well hover:text-ink"
             >
-              <PanelLeftClose size={16} />
+              <PanelLeftClose size={17.6} />
             </button>
           ) : (
             <button
@@ -384,7 +381,7 @@ export function AppShell({
               aria-label="Close menu"
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-well hover:text-ink"
             >
-              <X size={16} />
+              <X size={17.6} />
             </button>
           )}
         </div>
@@ -404,17 +401,17 @@ export function AppShell({
           <div className="surface-card rounded-2xl border-accent/25 p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <Sparkles size={13} className="shrink-0 text-accent" />
+                <Sparkles size={14.3} className="shrink-0 text-accent" />
                 Upgrade to Pro
               </span>
-              <span className="text-[11px] font-medium text-accent">$19/mo</span>
+              <span className="text-[0.6875rem] font-medium text-accent">$19/mo</span>
             </div>
-            <p className="mt-1 text-[11.5px] leading-snug text-muted">
+            <p className="mt-1 text-[0.71875rem] leading-snug text-muted">
               250 requests/wk, 8K answers & no 5-run coding cap.
             </p>
             {quota.limit !== null && (
               <div className="mt-2">
-                <div className="mb-1 flex items-center justify-between text-[10.5px] text-muted">
+                <div className="mb-1 flex items-center justify-between text-[0.65625rem] text-muted">
                   <span>Free this week</span>
                   <span className="tabular-nums">
                     {quota.used} / {quota.limit}
@@ -472,7 +469,7 @@ export function AppShell({
                   <span className="truncate text-sm font-medium">{userName || 'Account'}</span>
                   <span
                     className={cn(
-                      'shrink-0 rounded-full px-1.5 py-px text-[10px] font-medium',
+                      'shrink-0 rounded-full px-1.5 py-px text-[0.625rem] font-medium',
                       quota.active
                         ? 'bg-accent/15 text-accent'
                         : 'border border-line bg-well text-muted',
@@ -483,7 +480,7 @@ export function AppShell({
                 </span>
                 <span className="block truncate text-xs text-muted">{userEmail}</span>
               </span>
-              <ChevronsUpDown size={14} className="shrink-0 text-muted" />
+              <ChevronsUpDown size={15.4} className="shrink-0 text-muted" />
             </button>
           )}
         >
@@ -539,7 +536,7 @@ export function AppShell({
                 aria-label="Open menu"
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink"
               >
-                <Menu size={18} />
+                <Menu size={19.8} />
               </button>
               <Link href="/" className="text-sm font-semibold tracking-tight">
                 MindLarp Chat
@@ -551,7 +548,7 @@ export function AppShell({
                     onClick={() => openUpgrade()}
                     className="mr-0.5 inline-flex h-7 cursor-pointer items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 text-xs font-medium text-accent transition-colors hover:bg-accent/15"
                   >
-                    <Sparkles size={12} />
+                    <Sparkles size={13.2} />
                     Pro
                   </button>
                 )}
@@ -561,7 +558,7 @@ export function AppShell({
                   aria-label="Toggle theme"
                   className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink"
                 >
-                  {mounted && resolved === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+                  {mounted && resolved === 'dark' ? <Sun size={17.6} /> : <Moon size={17.6} />}
                 </button>
                 <Link
                   href="/"
@@ -569,7 +566,7 @@ export function AppShell({
                   title="New chat"
                   className="flex h-9 w-9 items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink"
                 >
-                  <SquarePen size={16} />
+                  <SquarePen size={17.6} />
                 </Link>
               </div>
             </header>
@@ -584,7 +581,7 @@ export function AppShell({
                 aria-expanded={false}
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink"
               >
-                <PanelLeftOpen size={17} />
+                <PanelLeftOpen size={18.7} />
               </button>
             </div>
           )}

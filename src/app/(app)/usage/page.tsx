@@ -68,7 +68,7 @@ export default async function UsagePage() {
                   href="/billing"
                   className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
                 >
-                  <Sparkles size={11} />
+                  <Sparkles size={12.1} />
                   Upgrade
                 </Link>
               )}
@@ -90,7 +90,7 @@ export default async function UsagePage() {
           </p>
           {quota.limit !== null && (
             <div className="mt-4">
-              <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
+              <div className="mb-1 flex items-center justify-between text-[0.6875rem] text-muted">
                 <span>Weekly requests</span>
                 <span className="tabular-nums">
                   {quota.used} / {quota.limit}
@@ -106,7 +106,7 @@ export default async function UsagePage() {
           )}
           {quota.codingLimit !== null && (
             <div className="mt-3">
-              <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
+              <div className="mb-1 flex items-center justify-between text-[0.6875rem] text-muted">
                 <span>Coding & agent sub-cap</span>
                 <span className="tabular-nums">
                   {quota.codingUsed} / {quota.codingLimit}
@@ -126,7 +126,7 @@ export default async function UsagePage() {
 
         {rows.length === 0 ? (
           <EmptyState
-            icon={<BarChart3 size={22} />}
+            icon={<BarChart3 size={24.2} />}
             title="No usage yet"
             description="Send your first message and daily token statistics will appear here."
             action={
@@ -134,7 +134,7 @@ export default async function UsagePage() {
                 href="/"
                 className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-paper transition-opacity hover:opacity-90"
               >
-                <SquarePen size={14} />
+                <SquarePen size={15.4} />
                 Start a chat
               </Link>
             }

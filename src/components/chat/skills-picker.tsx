@@ -26,11 +26,11 @@ export function SkillsPicker({
           aria-expanded={open}
           title="Skills"
           className={cn(
-            'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors sm:px-3',
+            'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-medium transition-colors sm:px-3',
             enabled.length > 0 ? 'bg-ink text-paper' : 'text-ink hover:bg-ink/5',
           )}
         >
-          <Wand2 size={14} />
+          <Wand2 size={15.4} />
           <span className="hidden sm:inline">Skills</span>
           {enabled.length > 0 && <span className="tabular-nums">{enabled.length}</span>}
         </button>
@@ -53,7 +53,7 @@ export function SkillsPicker({
                   active ? 'border-ink bg-ink text-paper' : 'border-line',
                 )}
               >
-                {active && <Check size={11} />}
+                {active && <Check size={12.1} />}
               </span>
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{skill.name}</span>
@@ -80,7 +80,7 @@ export function SkillsPicker({
                       active ? 'border-ink bg-ink text-paper' : 'border-line',
                     )}
                   >
-                    {active && <Check size={11} />}
+                    {active && <Check size={12.1} />}
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-medium">{skill.name}</span>

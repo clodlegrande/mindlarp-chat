@@ -98,7 +98,7 @@ export function MessageItem({
                 key={index}
                 className="my-1 inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted"
               >
-                <FileIcon size={12} /> {part.filename ?? 'attachment'}
+                <FileIcon size={13.2} /> {part.filename ?? 'attachment'}
               </span>
             );
           }
@@ -125,7 +125,7 @@ export function MessageItem({
                 key={note.id}
                 className="inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-0.5 text-[0.6875rem] text-muted"
               >
-                <NotebookPen size={10} />
+                <NotebookPen size={11} />
                 {note.title}
               </span>
             ))}
@@ -142,7 +142,7 @@ export function MessageItem({
             aria-label={copied ? 'Copied' : 'Copy response'}
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-well hover:text-ink"
           >
-            {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
+            {copied ? <Check size={15.4} className="text-success" /> : <Copy size={15.4} />}
           </button>
           {isLast && !streaming && (
             <button
@@ -152,7 +152,7 @@ export function MessageItem({
               aria-label="Regenerate response"
               className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-well hover:text-ink"
             >
-              <RefreshCw size={14} />
+              <RefreshCw size={15.4} />
             </button>
           )}
         </div>

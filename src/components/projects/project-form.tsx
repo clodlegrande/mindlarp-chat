@@ -117,7 +117,7 @@ export function ProjectForm({
                       : 'border-line text-muted hover:bg-surface',
                   )}
                 >
-                  <ProjectIcon icon={option} size={14} />
+                  <ProjectIcon icon={option} size={15.4} />
                 </button>
               ))}
             </div>

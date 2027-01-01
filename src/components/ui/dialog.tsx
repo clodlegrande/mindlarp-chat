@@ -50,7 +50,7 @@ export function Dialog({
           aria-label="Close dialog"
           className="cursor-pointer rounded-md p-1 text-muted transition-colors hover:bg-surface hover:text-ink"
         >
-          <X size={16} />
+          <X size={17.6} />
         </button>
       </div>
       <div className="max-h-[75vh] overflow-y-auto px-5 py-4">{children}</div>

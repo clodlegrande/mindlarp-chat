@@ -91,7 +91,7 @@ export function Composer({
   const canSend = Boolean(text.trim() || files.length > 0);
 
   return (
-    <div className="chat-composer glass rounded-[24px] transition-[border-color,box-shadow] focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/10 sm:rounded-[28px]">
+    <div className="chat-composer glass rounded-[1.5rem] transition-[border-color,box-shadow] focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/10 sm:rounded-[1.75rem]">
       {(files.length > 0 || context) && (
         <div className="flex flex-wrap gap-1.5 px-3.5 pt-3 sm:px-4">
           {context}
@@ -108,7 +108,7 @@ export function Composer({
                 onClick={() => setFiles(files.filter((_, i) => i !== index))}
                 className="cursor-pointer text-muted hover:text-ink"
               >
-                <X size={11} />
+                <X size={12.1} />
               </button>
             </span>
           ))}
@@ -148,7 +148,7 @@ export function Composer({
               submit();
             }
           }}
-          className="max-h-50 min-h-[52px] w-full min-w-0 resize-none overflow-y-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.55] text-ink placeholder:text-muted/70 focus:outline-none sm:min-h-[56px] sm:px-5 sm:pt-4 sm:pb-2"
+          className="max-h-50 min-h-[3.25rem] w-full min-w-0 resize-none overflow-y-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.55] text-ink placeholder:text-muted/70 focus:outline-none sm:min-h-[3.5rem] sm:px-5 sm:pt-4 sm:pb-2"
         />
       </div>
 
@@ -169,7 +169,7 @@ export function Composer({
           onClick={() => fileInputRef.current?.click()}
           className="h-9 w-9 text-ink transition-[transform,background-color] hover:rotate-90 hover:bg-ink/10"
         >
-          <Plus size={18} />
+          <Plus size={19.8} />
         </Button>
         <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-0.5 sm:gap-1.5">
           {toolbar}
@@ -183,7 +183,7 @@ export function Composer({
               onClick={onStop}
               className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-ink text-paper shadow-xs transition-opacity hover:opacity-85"
             >
-              <Square size={12} fill="currentColor" />
+              <Square size={13.2} fill="currentColor" />
             </button>
           ) : (
             <button
@@ -194,7 +194,7 @@ export function Composer({
               onClick={submit}
               className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-ink text-paper shadow-xs transition-[opacity,transform,background-color] hover:opacity-90 disabled:scale-95 disabled:cursor-default disabled:bg-ink/15 disabled:text-muted disabled:shadow-none"
             >
-              <ArrowUp size={16} />
+              <ArrowUp size={17.6} />
             </button>
           )}
         </div>

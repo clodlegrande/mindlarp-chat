@@ -195,7 +195,7 @@ export function ConversationSidebar({
             {creating ? (
               <Spinner className="border-ink/30 border-t-ink" />
             ) : (
-              <SquarePen size={16} className="shrink-0 text-muted" />
+              <SquarePen size={17.6} className="shrink-0 text-muted" />
             )}
             New chat
           </button>
@@ -210,11 +210,11 @@ export function ConversationSidebar({
               selectMode ? 'bg-well text-ink' : 'text-muted hover:bg-well hover:text-ink',
             )}
           >
-            <CheckSquare size={16} />
+            <CheckSquare size={17.6} />
           </button>
         </div>
         <div className="relative">
-          <Search size={14} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+          <Search size={15.4} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -229,7 +229,7 @@ export function ConversationSidebar({
               aria-label="Clear search"
               className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted hover:text-ink"
             >
-              <X size={13} />
+              <X size={14.3} />
             </button>
           )}
         </div>
@@ -267,7 +267,7 @@ export function ConversationSidebar({
               )}
             >
               <item.icon
-                size={16}
+                size={17.6}
                 className={cn('shrink-0', item.active ? 'text-accent' : 'text-muted')}
               />
               {item.label}
@@ -316,7 +316,7 @@ export function ConversationSidebar({
                             className={cn('shrink-0', colorClasses(project.color).text)}
                             title={project.name}
                           >
-                            <ProjectIcon icon={project.icon} size={13} />
+                            <ProjectIcon icon={project.icon} size={14.3} />
                           </span>
                         )}
                         <span className="truncate">{conversation.title}</span>
@@ -338,11 +338,11 @@ export function ConversationSidebar({
                               className={cn('shrink-0', colorClasses(project.color).text)}
                               title={project.name}
                             >
-                              <ProjectIcon icon={project.icon} size={13} />
+                              <ProjectIcon icon={project.icon} size={14.3} />
                             </span>
                           )}
                           <span className="truncate">{conversation.title}</span>
-                          <span className="ml-auto hidden shrink-0 text-[11px] text-muted lg:group-hover:inline">
+                          <span className="ml-auto hidden shrink-0 text-[0.6875rem] text-muted lg:group-hover:inline">
                             {formatRelativeTime(conversation.last_message_at)}
                           </span>
                         </Link>
@@ -363,7 +363,7 @@ export function ConversationSidebar({
                                   open && 'bg-well text-ink',
                                 )}
                               >
-                                <MoreHorizontal size={14} />
+                                <MoreHorizontal size={15.4} />
                               </button>
                             )}
                           >
@@ -371,7 +371,7 @@ export function ConversationSidebar({
                               <>
                                 <button
                                   type="button"
-                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] hover:bg-well"
+                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[0.8125rem] hover:bg-well"
                                   onClick={async () => {
                                     close();
                                     await toggleConversationPin(
@@ -382,34 +382,34 @@ export function ConversationSidebar({
                                   }}
                                 >
                                   {conversation.pinned ? (
-                                    <PinOff size={14} className="shrink-0 text-muted" />
+                                    <PinOff size={15.4} className="shrink-0 text-muted" />
                                   ) : (
-                                    <Pin size={14} className="shrink-0 text-muted" />
+                                    <Pin size={15.4} className="shrink-0 text-muted" />
                                   )}
                                   <span>{conversation.pinned ? 'Unpin' : 'Pin'}</span>
                                 </button>
                                 <button
                                   type="button"
-                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] hover:bg-well"
+                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[0.8125rem] hover:bg-well"
                                   onClick={() => {
                                     close();
                                     setRenameValue(conversation.title);
                                     setRenaming(conversation);
                                   }}
                                 >
-                                  <Pencil size={14} className="shrink-0 text-muted" />
+                                  <Pencil size={15.4} className="shrink-0 text-muted" />
                                   <span>Rename</span>
                                 </button>
                                 <div className="my-1 border-t border-line/70" />
                                 <button
                                   type="button"
-                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger/10"
+                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[0.8125rem] font-medium text-danger hover:bg-danger/10"
                                   onClick={() => {
                                     close();
                                     setDeleting(conversation);
                                   }}
                                 >
-                                  <Trash2 size={14} className="shrink-0" />
+                                  <Trash2 size={15.4} className="shrink-0" />
                                   <span>Delete</span>
                                 </button>
                               </>
@@ -437,12 +437,12 @@ export function ConversationSidebar({
             {bulkDeleting ? (
               <Spinner className="border-paper/40 border-t-paper" />
             ) : (
-              <Trash2 size={14} />
+              <Trash2 size={15.4} />
             )}
             Delete {selected.length > 0 ? selected.length : ''}
           </Button>
           <Button variant="ghost" onClick={exitSelectMode} aria-label="Cancel selection">
-            <X size={14} /> Done
+            <X size={15.4} /> Done
           </Button>
         </div>
       )}

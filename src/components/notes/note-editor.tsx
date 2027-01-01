@@ -29,7 +29,7 @@ function parseTags(value: string): string[] {
 }
 
 const ICON_BUTTON =
-  'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text disabled:pointer-events-none disabled:opacity-40';
+  'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[0.25rem] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text disabled:pointer-events-none disabled:opacity-40';
 
 export function NoteEditor({
   note,
@@ -196,18 +196,18 @@ export function NoteEditor({
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col bg-obs-bg">
       <div className="flex h-10 shrink-0 items-center gap-2 border-b border-obs-border-light px-3">
-        <div className="flex items-center gap-0.5 rounded-[5px] border border-obs-border bg-obs-bg p-0.5">
+        <div className="flex items-center gap-0.5 rounded-[0.3125rem] border border-obs-border bg-obs-bg p-0.5">
           <button
             type="button"
             onClick={() => setMode('edit')}
             aria-pressed={mode === 'edit'}
             title="Editing view"
             className={cn(
-              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[12px] font-medium transition-colors',
+              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[0.25rem] px-2 text-[0.75rem] font-medium transition-colors',
               mode === 'edit' ? 'bg-obs-hover text-obs-text' : 'text-obs-muted hover:text-obs-text',
             )}
           >
-            <Pencil size={12} />
+            <Pencil size={13.2} />
             <span className="hidden sm:inline">Editing</span>
           </button>
           <button
@@ -216,34 +216,34 @@ export function NoteEditor({
             aria-pressed={mode === 'preview'}
             title="Reading view"
             className={cn(
-              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[12px] font-medium transition-colors',
+              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[0.25rem] px-2 text-[0.75rem] font-medium transition-colors',
               mode === 'preview'
                 ? 'bg-obs-hover text-obs-text'
                 : 'text-obs-muted hover:text-obs-text',
             )}
           >
-            <BookOpen size={12} />
+            <BookOpen size={13.2} />
             <span className="hidden sm:inline">Reading</span>
           </button>
         </div>
 
         {folder && (
-          <span className="hidden min-w-0 items-center gap-1.5 text-[12px] text-obs-faint md:flex">
-            <Folder size={12} className="shrink-0" />
+          <span className="hidden min-w-0 items-center gap-1.5 text-[0.75rem] text-obs-faint md:flex">
+            <Folder size={13.2} className="shrink-0" />
             <span className="truncate">{folder}</span>
           </span>
         )}
 
         <div className="ml-auto flex items-center gap-1">
           {creatingLink && (
-            <span className="mr-1 hidden items-center gap-1 text-[11.5px] text-obs-muted sm:flex">
-              <Loader2 size={11} className="animate-spin" />
+            <span className="mr-1 hidden items-center gap-1 text-[0.71875rem] text-obs-muted sm:flex">
+              <Loader2 size={12.1} className="animate-spin" />
               Creating note…
             </span>
           )}
           <span
             className={cn(
-              'mr-1 hidden text-[11.5px] sm:inline',
+              'mr-1 hidden text-[0.71875rem] sm:inline',
               dirty ? 'text-obs-accent' : 'text-obs-faint',
             )}
           >
@@ -255,18 +255,18 @@ export function NoteEditor({
             disabled={!dirty || saving}
             title="Save note (Ctrl/⌘+S)"
             className={cn(
-              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[4px] px-2 text-[12px] font-medium transition-colors disabled:cursor-default',
+              'flex h-7 cursor-pointer items-center gap-1.5 rounded-[0.25rem] px-2 text-[0.75rem] font-medium transition-colors disabled:cursor-default',
               dirty && !saving
                 ? 'bg-obs-accent text-[#14121c] hover:bg-obs-accent/90'
                 : 'text-obs-faint opacity-70',
             )}
           >
             {saving ? (
-              <Loader2 size={13} className="animate-spin" />
+              <Loader2 size={14.3} className="animate-spin" />
             ) : dirty ? (
-              <Save size={13} />
+              <Save size={14.3} />
             ) : (
-              <Check size={13} />
+              <Check size={14.3} />
             )}
             <span className="hidden sm:inline">Save</span>
           </button>
@@ -278,7 +278,7 @@ export function NoteEditor({
             onClick={() => void handlePin()}
             className={cn(ICON_BUTTON, pinned && 'text-obs-accent')}
           >
-            {pinned ? <PinOff size={15} /> : <Pin size={15} />}
+            {pinned ? <PinOff size={16.5} /> : <Pin size={16.5} />}
           </button>
           <button
             type="button"
@@ -287,7 +287,7 @@ export function NoteEditor({
             onClick={() => setConfirmDelete(true)}
             className={cn(ICON_BUTTON, 'hover:text-obs-danger')}
           >
-            <Trash2 size={15} />
+            <Trash2 size={16.5} />
           </button>
         </div>
       </div>
@@ -307,8 +307,8 @@ export function NoteEditor({
           />
 
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <label className="flex items-center gap-1.5 rounded-[4px] border border-obs-border bg-obs-panel px-2 py-1 text-[12px] text-obs-muted focus-within:border-obs-accent">
-              <Folder size={12} className="shrink-0" />
+            <label className="flex items-center gap-1.5 rounded-[0.25rem] border border-obs-border bg-obs-panel px-2 py-1 text-[0.75rem] text-obs-muted focus-within:border-obs-accent">
+              <Folder size={13.2} className="shrink-0" />
               <input
                 list="note-folders"
                 value={folder}
@@ -319,7 +319,7 @@ export function NoteEditor({
                 placeholder="No folder"
                 aria-label="Folder"
                 maxLength={120}
-                className="w-24 bg-transparent text-[12px] text-obs-text outline-none placeholder:text-obs-faint sm:w-32"
+                className="w-24 bg-transparent text-[0.75rem] text-obs-text outline-none placeholder:text-obs-faint sm:w-32"
               />
             </label>
             <datalist id="note-folders">
@@ -328,8 +328,8 @@ export function NoteEditor({
               ))}
             </datalist>
 
-            <label className="flex min-w-0 items-center gap-1.5 rounded-[4px] border border-obs-border bg-obs-panel px-2 py-1 text-[12px] text-obs-muted focus-within:border-obs-accent">
-              <Tag size={12} className="shrink-0" />
+            <label className="flex min-w-0 items-center gap-1.5 rounded-[0.25rem] border border-obs-border bg-obs-panel px-2 py-1 text-[0.75rem] text-obs-muted focus-within:border-obs-accent">
+              <Tag size={13.2} className="shrink-0" />
               <input
                 value={tagsInput}
                 onChange={(event) => {
@@ -338,17 +338,17 @@ export function NoteEditor({
                 }}
                 placeholder="tags, separated by commas"
                 aria-label="Tags"
-                className="w-44 min-w-0 bg-transparent text-[12px] text-obs-text outline-none placeholder:text-obs-faint"
+                className="w-44 min-w-0 bg-transparent text-[0.75rem] text-obs-text outline-none placeholder:text-obs-faint"
               />
             </label>
 
-            <span className="ml-auto text-[11.5px] text-obs-faint">
+            <span className="ml-auto text-[0.71875rem] text-obs-faint">
               Updated {formatRelativeTime(note.updated_at)}
             </span>
           </div>
 
           {error && (
-            <p className="mt-4 rounded-[4px] border border-obs-danger/30 bg-obs-danger-soft px-3 py-2 text-[12.5px] text-obs-danger">
+            <p className="mt-4 rounded-[0.25rem] border border-obs-danger/30 bg-obs-danger-soft px-3 py-2 text-[0.78125rem] text-obs-danger">
               {error}
             </p>
           )}
@@ -377,7 +377,7 @@ export function NoteEditor({
                     existingTitles={existingTitles}
                   />
                 ) : (
-                  <p className="notes-prose-placeholder text-[13px]">This note is empty.</p>
+                  <p className="notes-prose-placeholder text-[0.8125rem]">This note is empty.</p>
                 )}
               </div>
             )}
@@ -385,7 +385,7 @@ export function NoteEditor({
         </div>
       </div>
 
-      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-obs-border-light bg-obs-bg px-3 text-[11px] text-obs-faint">
+      <div className="flex h-6 shrink-0 items-center gap-3 border-t border-obs-border-light bg-obs-bg px-3 text-[0.6875rem] text-obs-faint">
         <span className={cn(dirty && 'text-obs-accent')}>
           {dirty ? 'Unsaved changes' : 'Saved'}
         </span>
@@ -414,10 +414,10 @@ export function NoteEditor({
             aria-labelledby="delete-note-title"
             className="w-full max-w-md rounded-lg border border-obs-border bg-obs-panel p-5 shadow-2xl"
           >
-            <h2 id="delete-note-title" className="text-[15px] font-semibold text-obs-text">
+            <h2 id="delete-note-title" className="text-[0.9375rem] font-semibold text-obs-text">
               Delete note?
             </h2>
-            <p className="mt-2 text-[13px] leading-relaxed text-obs-muted">
+            <p className="mt-2 text-[0.8125rem] leading-relaxed text-obs-muted">
               “{note.title}” will be removed permanently. Links from other notes to it will stay
               unresolved.
             </p>
@@ -426,7 +426,7 @@ export function NoteEditor({
                 type="button"
                 onClick={() => setConfirmDelete(false)}
                 disabled={deleting}
-                className="h-8 cursor-pointer rounded-[4px] border border-obs-border px-3 text-[12.5px] text-obs-text transition-colors hover:bg-obs-hover disabled:opacity-50"
+                className="h-8 cursor-pointer rounded-[0.25rem] border border-obs-border px-3 text-[0.78125rem] text-obs-text transition-colors hover:bg-obs-hover disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -434,9 +434,9 @@ export function NoteEditor({
                 type="button"
                 onClick={() => void handleDelete()}
                 disabled={deleting}
-                className="flex h-8 cursor-pointer items-center gap-1.5 rounded-[4px] bg-obs-danger px-3 text-[12.5px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+                className="flex h-8 cursor-pointer items-center gap-1.5 rounded-[0.25rem] bg-obs-danger px-3 text-[0.78125rem] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
               >
-                {deleting && <Loader2 size={12} className="animate-spin" />}
+                {deleting && <Loader2 size={13.2} className="animate-spin" />}
                 Delete
               </button>
             </div>

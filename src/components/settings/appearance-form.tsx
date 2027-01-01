@@ -43,7 +43,7 @@ export function AppearanceForm({ initialTheme }: { initialTheme: Theme }) {
             )}
           >
             <option.icon
-              size={18}
+              size={19.8}
               className={current === option.value ? 'text-accent' : 'text-muted'}
             />
             <span className="text-sm font-medium">{option.label}</span>

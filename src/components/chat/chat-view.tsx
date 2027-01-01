@@ -239,7 +239,7 @@ export function ChatView({
               key={id}
               className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs"
             >
-              <NotebookPen size={11} className="text-accent" />
+              <NotebookPen size={12.1} className="text-accent" />
               {note.title}
               <button
                 type="button"
@@ -247,7 +247,7 @@ export function ChatView({
                 onClick={() => handleToggleNote(id)}
                 className="cursor-pointer text-muted hover:text-ink"
               >
-                <X size={11} />
+                <X size={12.1} />
               </button>
             </span>
           );
@@ -284,7 +284,7 @@ export function ChatView({
         }
       />
       {isAgentMode(mode) ? (
-        <p className="mt-2 text-center text-[11px] text-muted">
+        <p className="mt-2 text-center text-[0.6875rem] text-muted">
           {modeMeta(mode).description}
           {!quota.active && (
             <>
@@ -292,7 +292,9 @@ export function ChatView({
               <button
                 type="button"
                 onClick={() =>
-                  openUpgrade('Free allows 5 Agent/Coding runs per week. Unlock 250–2,500/wk & 2× deeper steps.')
+                  openUpgrade(
+                    'Free allows 5 Agent/Coding runs per week. Unlock 250–2,500/wk & 2× deeper steps.',
+                  )
                 }
                 className="cursor-pointer font-medium text-accent hover:underline"
               >
@@ -302,7 +304,7 @@ export function ChatView({
           )}
         </p>
       ) : (
-        <p className="mt-2 hidden text-center text-[11px] text-muted/75 sm:block">
+        <p className="mt-2 hidden text-center text-[0.6875rem] text-muted/75 sm:block">
           Enter to send · Shift+Enter for a new line
         </p>
       )}
@@ -311,8 +313,8 @@ export function ChatView({
 
   const errorBanner =
     errorMessage || actionError ? (
-      <div className="glass rise-in sticky top-15 z-10 mx-3 mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-danger/10 px-4 py-2.5 text-[13px] md:mx-5">
-        <AlertCircle size={15} className="shrink-0 text-danger" />
+      <div className="glass rise-in sticky top-15 z-10 mx-3 mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-danger/10 px-4 py-2.5 text-[0.8125rem] md:mx-5">
+        <AlertCircle size={16.5} className="shrink-0 text-danger" />
         <p className="min-w-0 flex-1">{errorMessage || actionError}</p>
         {isQuotaError && !quota.active && (
           <button
@@ -320,7 +322,7 @@ export function ChatView({
             onClick={() => openUpgrade('Raise your weekly quota up to 2,500 requests/week.')}
             className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
           >
-            <Sparkles size={12} />
+            <Sparkles size={13.2} />
             Upgrade now
           </button>
         )}
@@ -333,7 +335,7 @@ export function ChatView({
             setActionError('');
           }}
         >
-          <X size={14} />
+          <X size={15.4} />
         </button>
       </div>
     ) : null;
@@ -347,7 +349,7 @@ export function ChatView({
           aria-label="Open menu"
           className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink lg:hidden"
         >
-          <Menu size={18} />
+          <Menu size={19.8} />
         </button>
         {sidebarCollapsed && (
           <button
@@ -357,7 +359,7 @@ export function ChatView({
             aria-label="Show sidebar"
             className="hidden h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink lg:flex"
           >
-            <PanelLeftOpen size={17} />
+            <PanelLeftOpen size={18.7} />
           </button>
         )}
         <ModelPicker currentModel={model} onSelect={handleSelectModel} />
@@ -372,7 +374,7 @@ export function ChatView({
             onClick={() => openUpgrade()}
             className="hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3.5 text-xs font-medium text-accent transition-colors hover:bg-accent/15 sm:mx-auto sm:inline-flex"
           >
-            <Sparkles size={12} className="shrink-0" />
+            <Sparkles size={13.2} className="shrink-0" />
             <span>Get Pro · 250/wk</span>
           </button>
         )}
@@ -398,7 +400,7 @@ export function ChatView({
                 colorClasses(project.color).text,
               )}
             >
-              <ProjectIcon icon={project.icon} size={12} />
+              <ProjectIcon icon={project.icon} size={13.2} />
               <span className="hidden sm:inline">{project.name}</span>
             </a>
           )}
@@ -411,7 +413,7 @@ export function ChatView({
                 messages.length === 0 && 'sm:hidden',
               )}
             >
-              <Sparkles size={12} className="shrink-0" />
+              <Sparkles size={13.2} className="shrink-0" />
               <span>Upgrade</span>
             </button>
           )}
@@ -423,7 +425,7 @@ export function ChatView({
             title="New chat"
             className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink disabled:opacity-50 lg:hidden"
           >
-            {creatingChat ? <Spinner className="h-3.5 w-3.5" /> : <SquarePen size={16} />}
+            {creatingChat ? <Spinner className="h-3.5 w-3.5" /> : <SquarePen size={17.6} />}
           </button>
         </div>
         <span
@@ -463,16 +465,16 @@ export function ChatView({
                   className="glass lift group flex cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors hover:border-ink/15 hover:bg-ink/[0.04] sm:px-4 sm:py-3"
                 >
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-surface/80 text-muted transition-colors group-hover:border-accent/30 group-hover:bg-accent/10 group-hover:text-accent sm:h-9 sm:w-9">
-                    <suggestion.icon size={15} />
+                    <suggestion.icon size={16.5} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-medium text-ink sm:text-sm">
+                    <span className="block text-[0.8125rem] font-medium text-ink sm:text-sm">
                       {suggestion.title}
                     </span>
                     <span className="block truncate text-xs text-muted">{suggestion.subtitle}</span>
                   </span>
                   <ArrowUpRight
-                    size={14}
+                    size={15.4}
                     className="shrink-0 text-muted/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink"
                   />
                 </button>
@@ -506,7 +508,7 @@ export function ChatView({
                 />
               ))}
               {status === 'submitted' && (
-                <div className="glass shimmer flex w-fit items-center gap-2 rounded-full px-4 py-2 text-[13px] text-muted">
+                <div className="glass shimmer flex w-fit items-center gap-2 rounded-full px-4 py-2 text-[0.8125rem] text-muted">
                   {coding ? (
                     <>
                       <CodingSteps /> Coding agent is planning…
@@ -542,7 +544,7 @@ export function ChatView({
                   }}
                   className="glass rise-in absolute -top-12 left-1/2 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-ink/10"
                 >
-                  <ArrowDown size={16} />
+                  <ArrowDown size={17.6} />
                 </button>
               )}
               {composerBlock}

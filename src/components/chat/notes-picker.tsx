@@ -40,11 +40,11 @@ export function NotesPicker({
           aria-expanded={open}
           title="Attach notes as context"
           className={cn(
-            'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors sm:px-3',
+            'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-medium transition-colors sm:px-3',
             selected.length > 0 ? 'bg-ink text-paper' : 'text-ink hover:bg-ink/5',
           )}
         >
-          <NotebookPen size={14} />
+          <NotebookPen size={15.4} />
           <span className="hidden sm:inline">Notes</span>
           {selected.length > 0 && <span className="tabular-nums">{selected.length}</span>}
         </button>
@@ -53,7 +53,7 @@ export function NotesPicker({
       <div>
         <div className="p-1.5">
           <label className="flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1">
-            <Search size={12} className="shrink-0 text-muted" />
+            <Search size={13.2} className="shrink-0 text-muted" />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -88,7 +88,7 @@ export function NotesPicker({
                     active ? 'border-ink bg-ink text-paper' : 'border-line',
                   )}
                 >
-                  {active && <Check size={11} />}
+                  {active && <Check size={12.1} />}
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-sm font-medium">{note.title}</span>

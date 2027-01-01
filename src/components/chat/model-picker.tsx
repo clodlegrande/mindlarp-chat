@@ -27,11 +27,11 @@ export function ModelPicker({
           type="button"
           onClick={toggle}
           aria-expanded={open}
-          className="flex h-9 max-w-56 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[15px] font-medium text-ink transition-colors hover:bg-well"
+          className="flex h-9 max-w-56 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[0.9375rem] font-medium text-ink transition-colors hover:bg-well"
         >
           <span className="agent-dot h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden />
           <span className="truncate">{currentLabel}</span>
-          <ChevronDown size={14} className="shrink-0 text-muted" />
+          <ChevronDown size={15.4} className="shrink-0 text-muted" />
         </button>
       )}
     >
@@ -57,18 +57,18 @@ export function ModelPicker({
                   <span className="flex items-center gap-1.5">
                     <span className="truncate font-medium">{model.label}</span>
                     {model.comingSoon && (
-                      <span className="shrink-0 rounded-full border border-line px-1.5 py-px text-[10px] text-muted">
+                      <span className="shrink-0 rounded-full border border-line px-1.5 py-px text-[0.625rem] text-muted">
                         Coming soon
                       </span>
                     )}
                   </span>
                   {model.contextWindow && (
-                    <span className="block text-[11px] text-muted">
+                    <span className="block text-[0.6875rem] text-muted">
                       {Math.round(model.contextWindow / 1000)}K context window
                     </span>
                   )}
                 </span>
-                {selected && <Check size={14} className="shrink-0 text-ink" />}
+                {selected && <Check size={15.4} className="shrink-0 text-ink" />}
               </button>
             );
           })}
@@ -84,14 +84,14 @@ export function ModelPicker({
               >
                 <span className="min-w-0">
                   <span className="flex items-center gap-1 font-semibold text-accent">
-                    <Sparkles size={12} className="shrink-0" />
+                    <Sparkles size={13.2} className="shrink-0" />
                     Unlock Pro limits
                   </span>
-                  <span className="mt-0.5 block text-[11px] text-muted">
+                  <span className="mt-0.5 block text-[0.6875rem] text-muted">
                     250/wk · 8K replies · 24-step Coding
                   </span>
                 </span>
-                <span className="shrink-0 text-[11px] font-semibold text-accent">$19</span>
+                <span className="shrink-0 text-[0.6875rem] font-semibold text-accent">$19</span>
               </button>
             </div>
           )}

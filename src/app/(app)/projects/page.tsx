@@ -47,7 +47,7 @@ export default async function ProjectsPage() {
 
         {rows.length === 0 ? (
           <EmptyState
-            icon={<FolderKanban size={22} />}
+            icon={<FolderKanban size={24.2} />}
             title="No projects yet"
             description="Create a project to give your chats shared instructions, defaults and reference files."
             action={<NewProjectButton />}
@@ -70,7 +70,7 @@ export default async function ProjectsPage() {
                       colors.text,
                     )}
                   >
-                    <ProjectIcon icon={project.icon} size={18} />
+                    <ProjectIcon icon={project.icon} size={19.8} />
                   </span>
                   <h2 className="text-base font-semibold">{project.name}</h2>
                   {project.description && (

@@ -72,7 +72,7 @@ export function DataControls() {
           download link valid for 24 hours. The server-side gateway credential is never exported.
         </p>
         <Button onClick={() => void handleExport()} disabled={exporting}>
-          {exporting ? <Spinner /> : <Download size={14} />} Export NDJSON
+          {exporting ? <Spinner /> : <Download size={15.4} />} Export NDJSON
         </Button>
       </section>
 
@@ -83,7 +83,7 @@ export function DataControls() {
           is retained for billing and quota accounting. Your MindLarp account itself stays intact.
         </p>
         <Button variant="danger" onClick={() => setDeleteOpen(true)}>
-          <Trash2 size={14} /> Delete everything
+          <Trash2 size={15.4} /> Delete everything
         </Button>
       </section>
 
@@ -95,7 +95,7 @@ export function DataControls() {
           intact.
         </p>
         <Button variant="danger" onClick={() => setAccountDeleteOpen(true)}>
-          <Trash2 size={14} /> Delete account
+          <Trash2 size={15.4} /> Delete account
         </Button>
       </section>
 

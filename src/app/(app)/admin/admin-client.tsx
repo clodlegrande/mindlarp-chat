@@ -524,7 +524,7 @@ export function AdminClient({
         />
 
         <div className="overflow-x-auto rounded-2xl border border-line bg-raised">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[47.5rem] text-sm">
             <thead>
               <tr className="border-b border-line text-left">
                 <th className="px-4 py-2.5 font-medium">User</th>
@@ -574,7 +574,7 @@ export function AdminClient({
                           aria-label={`Manage subscription of ${user.email}`}
                           onClick={() => setSubscriptionTarget(user)}
                         >
-                          <SlidersHorizontal size={15} />
+                          <SlidersHorizontal size={16.5} />
                         </button>
                         <button
                           type="button"
@@ -584,7 +584,7 @@ export function AdminClient({
                           disabled={isSelf}
                           onClick={() => setEmailTarget(user)}
                         >
-                          <Mail size={15} />
+                          <Mail size={16.5} />
                         </button>
                         <button
                           type="button"
@@ -600,7 +600,7 @@ export function AdminClient({
                           disabled={isSelf || busyId === user.id}
                           onClick={() => void toggleRole(user)}
                         >
-                          {user.isAdmin ? <ShieldOff size={15} /> : <ShieldCheck size={15} />}
+                          {user.isAdmin ? <ShieldOff size={16.5} /> : <ShieldCheck size={16.5} />}
                         </button>
                         <button
                           type="button"
@@ -610,7 +610,7 @@ export function AdminClient({
                           disabled={isSelf}
                           onClick={() => setResetting(user)}
                         >
-                          <KeyRound size={15} />
+                          <KeyRound size={16.5} />
                         </button>
                         <button
                           type="button"
@@ -619,7 +619,7 @@ export function AdminClient({
                           aria-label={`Reset authenticator app of ${user.email}`}
                           onClick={() => setMfaTarget(user)}
                         >
-                          <Smartphone size={15} />
+                          <Smartphone size={16.5} />
                         </button>
                         <button
                           type="button"
@@ -629,7 +629,7 @@ export function AdminClient({
                           disabled={isSelf || busyId === user.id}
                           onClick={() => void toggleBan(user)}
                         >
-                          {user.banned ? <LockOpen size={15} /> : <Lock size={15} />}
+                          {user.banned ? <LockOpen size={16.5} /> : <Lock size={16.5} />}
                         </button>
                         <button
                           type="button"
@@ -642,7 +642,7 @@ export function AdminClient({
                             setDeleteConfirm('');
                           }}
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={16.5} />
                         </button>
                       </span>
                     </td>

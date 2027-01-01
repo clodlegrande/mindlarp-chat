@@ -39,11 +39,11 @@ export function TaskPlanCard({ plan, className }: { plan: TaskPlan; className?: 
         {plan.steps.map((step, index) => (
           <li key={index} className="flex items-center gap-2 text-sm">
             {step.status === 'done' ? (
-              <Check size={14} className="shrink-0 text-ink" />
+              <Check size={15.4} className="shrink-0 text-ink" />
             ) : step.status === 'in_progress' ? (
-              <Loader2 size={14} className="shrink-0 animate-spin text-muted" />
+              <Loader2 size={15.4} className="shrink-0 animate-spin text-muted" />
             ) : (
-              <Circle size={14} className="shrink-0 text-muted/50" />
+              <Circle size={15.4} className="shrink-0 text-muted/50" />
             )}
             <span
               className={cn(
@@ -92,13 +92,13 @@ export function ToolPart({ toolName, state, output, errorText }: ToolPartProps) 
           state === 'output-error' && 'border-danger/40',
         )}
       >
-        {running ? <AgentSteps /> : <Wrench size={14} className="text-muted" />}
+        {running ? <AgentSteps /> : <Wrench size={15.4} className="text-muted" />}
         <span className={cn('flex-1', running ? 'font-medium text-ink' : 'text-ink')}>
           {running ? `${label}…` : label}
         </span>
         {state === 'output-error' && <span className="text-xs text-danger">failed</span>}
         <ChevronRight
-          size={13}
+          size={14.3}
           className={cn('text-muted transition-transform', expanded && 'rotate-90')}
         />
       </button>

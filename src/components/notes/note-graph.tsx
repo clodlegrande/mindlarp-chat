@@ -238,9 +238,9 @@ export function NoteGraph({
   if (nodes.length === 0) {
     return (
       <div className="flex h-full items-center justify-center px-6 text-center">
-        <p className="max-w-sm text-[13px] leading-relaxed text-obs-muted">
+        <p className="max-w-sm text-[0.8125rem] leading-relaxed text-obs-muted">
           The graph appears once you have notes. Create notes and link them with{' '}
-          <code className="rounded-[4px] bg-obs-raised px-1 py-0.5 font-mono text-[12px] text-obs-text">
+          <code className="rounded-[0.25rem] bg-obs-raised px-1 py-0.5 font-mono text-[0.75rem] text-obs-text">
             [[Note title]]
           </code>
           .

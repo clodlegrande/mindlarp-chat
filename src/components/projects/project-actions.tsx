@@ -18,7 +18,7 @@ export function NewProjectButton() {
   return (
     <>
       <Button variant="primary" onClick={() => setOpen(true)}>
-        <Plus size={15} /> New project
+        <Plus size={16.5} /> New project
       </Button>
       <ProjectForm
         open={open}
@@ -54,13 +54,13 @@ export function ProjectActions({ project }: { project: Project }) {
     <div className="flex flex-wrap items-center gap-2">
       {error && <span className="text-xs text-danger">{error}</span>}
       <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
-        <Pencil size={13} /> Edit
+        <Pencil size={14.3} /> Edit
       </Button>
       <Button size="sm" variant="danger" onClick={() => setDeleteOpen(true)}>
-        <Trash2 size={13} /> Delete
+        <Trash2 size={14.3} /> Delete
       </Button>
       <Button size="sm" variant="primary" onClick={() => void handleNewChat()}>
-        <Plus size={13} /> New chat
+        <Plus size={14.3} /> New chat
       </Button>
 
       <ProjectForm

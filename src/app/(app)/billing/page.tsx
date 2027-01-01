@@ -105,7 +105,7 @@ export default async function BillingPage({
                 key={pill}
                 className="inline-flex items-center gap-1.5 rounded-full border border-accent/25 bg-accent/[0.08] px-3 py-1 text-xs font-medium text-accent"
               >
-                <Sparkles size={12} className="shrink-0" />
+                <Sparkles size={13.2} className="shrink-0" />
                 {pill}
               </span>
             ))}
@@ -277,7 +277,7 @@ export default async function BillingPage({
                     <ul className="mt-4 flex flex-col gap-2 border-t border-line/70 pt-4 text-xs text-ink/90">
                       {plan.features.map((feature) => (
                         <li key={feature} className="flex items-start gap-2">
-                          <Check size={14} className="mt-0.5 shrink-0 text-accent" />
+                          <Check size={15.4} className="mt-0.5 shrink-0 text-accent" />
                           <span>{feature}</span>
                         </li>
                       ))}
@@ -293,7 +293,7 @@ export default async function BillingPage({
                         plan.popular ? 'bg-accent text-white' : 'bg-ink text-paper',
                       )}
                     >
-                      <Zap size={14} />
+                      <Zap size={15.4} />
                       {isCurrent ? `Renew ${plan.name}` : `Upgrade to ${plan.name}`}
                     </button>
                   </form>
@@ -310,7 +310,7 @@ export default async function BillingPage({
             coding cap.
           </p>
           <div className="surface-card overflow-x-auto rounded-2xl">
-            <table className="w-full min-w-[540px] text-left text-xs sm:text-sm">
+            <table className="w-full min-w-[33.75rem] text-left text-xs sm:text-sm">
               <thead>
                 <tr className="border-b border-line text-muted">
                   <th className="px-4 py-3 font-medium">Capability</th>
@@ -358,28 +358,28 @@ export default async function BillingPage({
 
         <section className="mt-6 grid gap-3 sm:grid-cols-3">
           <div className="surface-card flex items-start gap-2.5 rounded-2xl p-4">
-            <Zap size={16} className="mt-0.5 shrink-0 text-accent" />
+            <Zap size={17.6} className="mt-0.5 shrink-0 text-accent" />
             <div>
               <p className="text-xs font-semibold text-ink">Instant activation</p>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-0.5 text-[0.71875rem] leading-relaxed text-muted">
                 Limits update automatically as soon as RollyPay confirms your callback.
               </p>
             </div>
           </div>
           <div className="surface-card flex items-start gap-2.5 rounded-2xl p-4">
-            <RefreshCw size={16} className="mt-0.5 shrink-0 text-accent" />
+            <RefreshCw size={17.6} className="mt-0.5 shrink-0 text-accent" />
             <div>
               <p className="text-xs font-semibold text-ink">Cancel anytime</p>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-0.5 text-[0.71875rem] leading-relaxed text-muted">
                 One-click cancellation in Billing; your plan stays active through the paid period.
               </p>
             </div>
           </div>
           <div className="surface-card flex items-start gap-2.5 rounded-2xl p-4">
-            <ShieldCheck size={16} className="mt-0.5 shrink-0 text-success" />
+            <ShieldCheck size={17.6} className="mt-0.5 shrink-0 text-success" />
             <div>
               <p className="text-xs font-semibold text-ink">Built-in refund quotes</p>
-              <p className="mt-0.5 text-[11.5px] leading-relaxed text-muted">
+              <p className="mt-0.5 text-[0.71875rem] leading-relaxed text-muted">
                 Transparent pro-rata refund requests right from your billing dashboard.
               </p>
             </div>

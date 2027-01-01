@@ -44,7 +44,7 @@ function DiscordIcon() {
 }
 
 const BUTTON_CLASS =
-  'flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full border border-line bg-raised text-[15px] font-medium transition-colors hover:bg-well disabled:cursor-not-allowed disabled:opacity-50';
+  'flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full border border-line bg-raised text-[0.9375rem] font-medium transition-colors hover:bg-well disabled:cursor-not-allowed disabled:opacity-50';
 
 export function OAuthButtons() {
   const [busy, setBusy] = useState<string | null>(null);

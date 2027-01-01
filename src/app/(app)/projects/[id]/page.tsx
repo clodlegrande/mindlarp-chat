@@ -68,7 +68,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 colors.text,
               )}
             >
-              <ProjectIcon icon={typedProject.icon} size={22} />
+              <ProjectIcon icon={typedProject.icon} size={24.2} />
             </span>
             <div>
               <h1 className="text-2xl font-semibold tracking-tight">{typedProject.name}</h1>

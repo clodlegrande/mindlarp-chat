@@ -33,7 +33,7 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactToolOutput }) {
     <>
       <div className="rise-in my-2 flex items-center gap-3 rounded-lg border border-line bg-raised p-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-well text-ink">
-          <Icon size={18} />
+          <Icon size={19.8} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{artifact.title}</p>
@@ -51,7 +51,7 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactToolOutput }) {
             href={artifact.url}
             className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md bg-ink px-3 text-[0.8125rem] font-medium text-paper transition-opacity hover:opacity-85"
           >
-            <Download size={13} /> Download
+            <Download size={14.3} /> Download
           </a>
         </div>
       </div>
@@ -76,7 +76,7 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactToolOutput }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs font-medium text-ink hover:underline"
             >
-              Open in new tab <ExternalLink size={12} />
+              Open in new tab <ExternalLink size={13.2} />
             </a>
           </div>
         </Dialog>

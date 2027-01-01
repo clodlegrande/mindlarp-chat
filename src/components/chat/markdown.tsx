@@ -35,7 +35,7 @@ function CodeBlock({ children }: { children: React.ReactNode }) {
           onClick={() => void copy()}
           className="flex cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 transition-colors hover:text-ink"
         >
-          {copied ? <Check size={12} /> : <Copy size={12} />}
+          {copied ? <Check size={13.2} /> : <Copy size={13.2} />}
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
@@ -54,10 +54,7 @@ export const Markdown = memo(function Markdown({
   onWikiLink?: (title: string) => void;
   existingTitles?: string[];
 }) {
-  const processed = useMemo(
-    () => (onWikiLink ? renderWikiLinks(text) : text),
-    [text, onWikiLink],
-  );
+  const processed = useMemo(() => (onWikiLink ? renderWikiLinks(text) : text), [text, onWikiLink]);
   const existingKeys = useMemo(
     () => new Set((existingTitles ?? []).map((title) => title.toLowerCase())),
     [existingTitles],
@@ -73,7 +70,8 @@ export const Markdown = memo(function Markdown({
           a: ({ href, children }) => {
             const wikiTitle = href ? decodeWikiHref(href) : null;
             if (wikiTitle && onWikiLink) {
-              const missing = existingTitles !== undefined && !existingKeys.has(wikiTitle.toLowerCase());
+              const missing =
+                existingTitles !== undefined && !existingKeys.has(wikiTitle.toLowerCase());
               return (
                 <a
                   href={href}

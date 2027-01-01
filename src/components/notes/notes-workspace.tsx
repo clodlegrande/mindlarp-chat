@@ -99,7 +99,7 @@ function collectFolderPaths(tree: FolderTreeNode[]): string[] {
 }
 
 const WORKSPACE_ICON_BUTTON =
-  'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text disabled:pointer-events-none disabled:opacity-40';
+  'flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[0.25rem] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text disabled:pointer-events-none disabled:opacity-40';
 
 export function NotesWorkspace({
   notes,
@@ -267,18 +267,18 @@ export function NotesWorkspace({
         title={`Updated ${formatRelativeTime(note.updated_at)}`}
         style={{ paddingLeft: `${depth * 14 + 10}px` }}
         className={cn(
-          'flex h-7 w-full cursor-pointer items-center gap-2 rounded-[4px] pr-2 text-left text-[13px] transition-colors',
+          'flex h-7 w-full cursor-pointer items-center gap-2 rounded-[0.25rem] pr-2 text-left text-[0.8125rem] transition-colors',
           active
             ? 'bg-[#333333] text-white'
             : 'text-obs-text/85 hover:bg-obs-hover hover:text-obs-text',
         )}
       >
         <FileText
-          size={14}
+          size={15.4}
           className={cn('shrink-0', active ? 'text-obs-accent' : 'text-obs-faint')}
         />
         <span className="min-w-0 flex-1 truncate">{note.title || 'Untitled'}</span>
-        {note.pinned && <Pin size={11} className="shrink-0 text-obs-accent" />}
+        {note.pinned && <Pin size={12.1} className="shrink-0 text-obs-accent" />}
       </button>
     );
   }
@@ -293,17 +293,17 @@ export function NotesWorkspace({
             onClick={() => toggleFolder(node.path)}
             aria-expanded={!collapsed}
             style={{ paddingLeft: `${depth * 14 + 4}px` }}
-            className="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[4px] pr-1 text-left text-[13px] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text"
+            className="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-[0.25rem] pr-1 text-left text-[0.8125rem] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text"
           >
             {collapsed ? (
-              <ChevronRight size={13} className="shrink-0 text-obs-faint" />
+              <ChevronRight size={14.3} className="shrink-0 text-obs-faint" />
             ) : (
-              <ChevronDown size={13} className="shrink-0 text-obs-faint" />
+              <ChevronDown size={14.3} className="shrink-0 text-obs-faint" />
             )}
             {collapsed ? (
-              <Folder size={14} className="shrink-0 text-obs-muted" />
+              <Folder size={15.4} className="shrink-0 text-obs-muted" />
             ) : (
-              <FolderOpen size={14} className="shrink-0 text-obs-muted" />
+              <FolderOpen size={15.4} className="shrink-0 text-obs-muted" />
             )}
             <span className="truncate">{node.name}</span>
           </button>
@@ -312,9 +312,9 @@ export function NotesWorkspace({
             title={`New note in ${node.path}`}
             aria-label={`New note in ${node.path}`}
             onClick={() => void handleCreate(node.path)}
-            className="mr-1 hidden h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[4px] text-obs-muted hover:bg-obs-hover hover:text-obs-text group-hover:flex"
+            className="mr-1 hidden h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-[0.25rem] text-obs-muted hover:bg-obs-hover hover:text-obs-text group-hover:flex"
           >
-            <Plus size={13} />
+            <Plus size={14.3} />
           </button>
         </div>
         {!collapsed && (
@@ -348,13 +348,13 @@ export function NotesWorkspace({
             type="button"
             onClick={() => setMobileFilesOpen((open) => !open)}
             aria-expanded={mobileFilesOpen}
-            className="flex cursor-pointer items-center gap-1 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-obs-muted md:pointer-events-none"
+            className="flex cursor-pointer items-center gap-1 text-[0.71875rem] font-semibold uppercase tracking-[0.08em] text-obs-muted md:pointer-events-none"
           >
             <span className="md:hidden">
-              {mobileFilesOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              {mobileFilesOpen ? <ChevronDown size={14.3} /> : <ChevronRight size={14.3} />}
             </span>
             <span>Files</span>
-            <span className="ml-1 rounded bg-obs-hover px-1.5 py-px text-[10px] font-normal tabular-nums md:hidden">
+            <span className="ml-1 rounded bg-obs-hover px-1.5 py-px text-[0.625rem] font-normal tabular-nums md:hidden">
               {allNotes.length}
             </span>
           </button>
@@ -367,7 +367,7 @@ export function NotesWorkspace({
               disabled={creating}
               className={WORKSPACE_ICON_BUTTON}
             >
-              <FilePlus2 size={15} />
+              <FilePlus2 size={16.5} />
             </button>
             <button
               type="button"
@@ -380,7 +380,7 @@ export function NotesWorkspace({
                 view === 'graph' && 'bg-obs-hover text-obs-text',
               )}
             >
-              <Network size={15} />
+              <Network size={16.5} />
             </button>
             <button
               type="button"
@@ -390,7 +390,7 @@ export function NotesWorkspace({
               disabled={allFolderPaths.length === 0}
               className={WORKSPACE_ICON_BUTTON}
             >
-              <ChevronsDownUp size={15} />
+              <ChevronsDownUp size={16.5} />
             </button>
           </div>
         </div>
@@ -402,14 +402,14 @@ export function NotesWorkspace({
             applySearch(search);
           }}
         >
-          <label className="flex items-center gap-2 rounded-[4px] border border-obs-border bg-obs-bg px-2 py-1.5 focus-within:border-obs-accent">
-            <Search size={13} className="shrink-0 text-obs-muted" />
+          <label className="flex items-center gap-2 rounded-[0.25rem] border border-obs-border bg-obs-bg px-2 py-1.5 focus-within:border-obs-accent">
+            <Search size={14.3} className="shrink-0 text-obs-muted" />
             <input
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search notes…"
               aria-label="Search notes"
-              className="min-w-0 flex-1 bg-transparent text-[12.5px] text-obs-text placeholder:text-obs-faint focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent text-[0.78125rem] text-obs-text placeholder:text-obs-faint focus:outline-none"
             />
             {search && (
               <button
@@ -421,15 +421,15 @@ export function NotesWorkspace({
                 }}
                 className="cursor-pointer text-obs-muted hover:text-obs-text"
               >
-                <X size={12} />
+                <X size={13.2} />
               </button>
             )}
           </label>
         </form>
 
         {tagFilter !== null && (
-          <div className="mx-2.5 mb-1.5 flex items-center gap-1.5 rounded-[4px] bg-obs-accent-soft px-2 py-1 text-[12px] text-obs-accent">
-            <Hash size={11} className="shrink-0" />
+          <div className="mx-2.5 mb-1.5 flex items-center gap-1.5 rounded-[0.25rem] bg-obs-accent-soft px-2 py-1 text-[0.75rem] text-obs-accent">
+            <Hash size={12.1} className="shrink-0" />
             <span className="min-w-0 flex-1 truncate">{tagFilter}</span>
             <button
               type="button"
@@ -438,20 +438,22 @@ export function NotesWorkspace({
               onClick={() => setTagFilter(null)}
               className="shrink-0 cursor-pointer text-obs-accent/80 hover:text-obs-accent"
             >
-              <X size={12} />
+              <X size={13.2} />
             </button>
           </div>
         )}
 
         {error && (
-          <p className="mx-2.5 mb-1.5 rounded-[4px] border border-obs-danger/30 bg-obs-danger-soft px-2 py-1.5 text-[12px] text-obs-danger">
+          <p className="mx-2.5 mb-1.5 rounded-[0.25rem] border border-obs-danger/30 bg-obs-danger-soft px-2 py-1.5 text-[0.75rem] text-obs-danger">
             {error}
           </p>
         )}
 
         <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
           {filteredNotes.length === 0 ? (
-            <p className="px-2 py-3 text-[12.5px] leading-relaxed text-obs-muted">{emptyMessage}</p>
+            <p className="px-2 py-3 text-[0.78125rem] leading-relaxed text-obs-muted">
+              {emptyMessage}
+            </p>
           ) : (
             <div className="flex flex-col gap-0.5 pt-1">
               {folderTree.rootNotes.map((note) => renderNoteRow(note, 0))}
@@ -464,14 +466,14 @@ export function NotesWorkspace({
               type="button"
               onClick={() => setTagsOpen((value) => !value)}
               aria-expanded={tagsOpen}
-              className="flex w-full cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text"
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-[0.25rem] px-1.5 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-obs-muted transition-colors hover:bg-obs-hover hover:text-obs-text"
             >
-              {tagsOpen ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+              {tagsOpen ? <ChevronDown size={13.2} /> : <ChevronRight size={13.2} />}
               Tags
             </button>
             {tagsOpen &&
               (tagList.length === 0 ? (
-                <p className="px-1.5 py-1 text-[12px] text-obs-faint">No tags yet.</p>
+                <p className="px-1.5 py-1 text-[0.75rem] text-obs-faint">No tags yet.</p>
               ) : (
                 <div className="mt-1 flex flex-col gap-0.5">
                   {tagList.map((tag) => (
@@ -482,15 +484,15 @@ export function NotesWorkspace({
                         setTagFilter((current) => (current === tag.key ? null : tag.key))
                       }
                       className={cn(
-                        'flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-[4px] px-1.5 text-left text-[12.5px] transition-colors',
+                        'flex h-7 w-full cursor-pointer items-center gap-1.5 rounded-[0.25rem] px-1.5 text-left text-[0.78125rem] transition-colors',
                         tagFilter === tag.key
                           ? 'bg-obs-accent-soft text-obs-accent'
                           : 'text-obs-muted hover:bg-obs-hover hover:text-obs-text',
                       )}
                     >
-                      <Hash size={11} className="shrink-0" />
+                      <Hash size={12.1} className="shrink-0" />
                       <span className="min-w-0 flex-1 truncate">{tag.label}</span>
-                      <span className="shrink-0 text-[11px] tabular-nums text-obs-faint">
+                      <span className="shrink-0 text-[0.6875rem] tabular-nums text-obs-faint">
                         {tag.count}
                       </span>
                     </button>
@@ -502,21 +504,21 @@ export function NotesWorkspace({
       </aside>
 
       <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex h-[38px] shrink-0 items-center gap-0 border-b border-obs-border bg-[#181818] pr-2">
+        <div className="flex h-[2.375rem] shrink-0 items-center gap-0 border-b border-obs-border bg-[#181818] pr-2">
           {selectedNote ? (
-            <div className="flex h-full min-w-0 max-w-[220px] items-center border-r border-obs-border-light">
+            <div className="flex h-full min-w-0 max-w-[13.75rem] items-center border-r border-obs-border-light">
               <button
                 type="button"
                 onClick={() => setView('editor')}
                 className={cn(
-                  'flex h-full min-w-0 cursor-pointer items-center gap-1.5 px-3 text-[12.5px] transition-colors',
+                  'flex h-full min-w-0 cursor-pointer items-center gap-1.5 px-3 text-[0.78125rem] transition-colors',
                   view === 'editor'
                     ? 'bg-obs-bg text-obs-text'
                     : 'text-obs-muted hover:bg-[#222222] hover:text-obs-text',
                 )}
               >
                 <FileText
-                  size={13}
+                  size={14.3}
                   className={cn(
                     'shrink-0',
                     view === 'editor' ? 'text-obs-accent' : 'text-obs-faint',
@@ -526,15 +528,15 @@ export function NotesWorkspace({
               </button>
             </div>
           ) : (
-            <div className="flex h-full items-center gap-1.5 border-r border-obs-border-light px-3 text-[12.5px] text-obs-faint">
-              <FileText size={13} /> No note open
+            <div className="flex h-full items-center gap-1.5 border-r border-obs-border-light px-3 text-[0.78125rem] text-obs-faint">
+              <FileText size={14.3} /> No note open
             </div>
           )}
 
           {graphOpen && (
             <div
               className={cn(
-                'flex h-full min-w-0 max-w-[200px] items-center border-r border-obs-border-light',
+                'flex h-full min-w-0 max-w-[12.5rem] items-center border-r border-obs-border-light',
                 view === 'graph' && 'bg-obs-bg',
               )}
             >
@@ -542,14 +544,14 @@ export function NotesWorkspace({
                 type="button"
                 onClick={() => setView('graph')}
                 className={cn(
-                  'flex h-full min-w-0 cursor-pointer items-center gap-1.5 pr-1 pl-3 text-[12.5px] transition-colors',
+                  'flex h-full min-w-0 cursor-pointer items-center gap-1.5 pr-1 pl-3 text-[0.78125rem] transition-colors',
                   view === 'graph'
                     ? 'text-obs-text'
                     : 'text-obs-muted hover:bg-[#222222] hover:text-obs-text',
                 )}
               >
                 <Network
-                  size={13}
+                  size={14.3}
                   className={cn(
                     'shrink-0',
                     view === 'graph' ? 'text-obs-accent' : 'text-obs-faint',
@@ -565,9 +567,9 @@ export function NotesWorkspace({
                   setGraphOpen(false);
                   setView('editor');
                 }}
-                className="mx-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-[3px] text-obs-faint transition-colors hover:bg-obs-hover hover:text-obs-text"
+                className="mx-1 flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-[0.1875rem] text-obs-faint transition-colors hover:bg-obs-hover hover:text-obs-text"
               >
-                <X size={12} />
+                <X size={13.2} />
               </button>
             </div>
           )}
@@ -580,7 +582,7 @@ export function NotesWorkspace({
             disabled={creating}
             className={cn('ml-1', WORKSPACE_ICON_BUTTON)}
           >
-            <Plus size={15} />
+            <Plus size={16.5} />
           </button>
 
           <div className="ml-auto flex h-full items-center gap-1">
@@ -593,7 +595,7 @@ export function NotesWorkspace({
                 onClick={() => setShowBacklinks((value) => !value)}
                 className={cn(WORKSPACE_ICON_BUTTON, showBacklinks && 'bg-obs-hover text-obs-text')}
               >
-                <PanelRight size={15} />
+                <PanelRight size={16.5} />
               </button>
             )}
           </div>
@@ -623,12 +625,12 @@ export function NotesWorkspace({
             ) : (
               <div className="flex h-full flex-col items-center justify-center gap-3 px-6 text-center">
                 <div className="flex h-12 w-12 items-center justify-center rounded-lg border border-obs-border bg-obs-panel text-obs-muted">
-                  <NotebookPen size={22} />
+                  <NotebookPen size={24.2} />
                 </div>
                 <h2 className="text-lg font-semibold text-obs-text">
                   {query.trim() ? 'No matching notes' : 'Your vault is empty'}
                 </h2>
-                <p className="max-w-sm text-[13px] leading-relaxed text-obs-muted">
+                <p className="max-w-sm text-[0.8125rem] leading-relaxed text-obs-muted">
                   {query.trim()
                     ? 'Try a different search phrase or clear the search field.'
                     : 'Create Markdown notes, link them with [[wiki links]], explore the graph and attach them as context in chat.'}
@@ -637,9 +639,9 @@ export function NotesWorkspace({
                   type="button"
                   onClick={() => void handleCreate()}
                   disabled={creating}
-                  className="mt-1 flex h-8 cursor-pointer items-center gap-1.5 rounded-[5px] bg-obs-accent px-3 text-[12.5px] font-medium text-[#14121c] transition-colors hover:bg-obs-accent/90 disabled:opacity-50"
+                  className="mt-1 flex h-8 cursor-pointer items-center gap-1.5 rounded-[0.3125rem] bg-obs-accent px-3 text-[0.78125rem] font-medium text-[#14121c] transition-colors hover:bg-obs-accent/90 disabled:opacity-50"
                 >
-                  <Plus size={14} /> New note
+                  <Plus size={15.4} /> New note
                 </button>
               </div>
             )}
@@ -648,10 +650,10 @@ export function NotesWorkspace({
           {view === 'editor' && selectedNote && showBacklinks && (
             <aside className="absolute inset-y-0 right-0 z-30 flex w-72 max-w-[85%] flex-col border-l border-obs-border bg-obs-panel shadow-2xl lg:static lg:z-auto lg:max-w-none lg:shadow-none">
               <div className="flex h-10 shrink-0 items-center gap-2 border-b border-obs-border-light px-3">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-obs-muted">
+                <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-obs-muted">
                   Backlinks
                 </span>
-                <span className="ml-auto text-[11px] tabular-nums text-obs-faint">
+                <span className="ml-auto text-[0.6875rem] tabular-nums text-obs-faint">
                   {backlinks.length}
                 </span>
                 <button
@@ -661,15 +663,15 @@ export function NotesWorkspace({
                   onClick={() => setShowBacklinks(false)}
                   className={WORKSPACE_ICON_BUTTON}
                 >
-                  <X size={14} />
+                  <X size={15.4} />
                 </button>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-                <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.06em] text-obs-faint">
+                <p className="mb-2 text-[0.6875rem] font-medium uppercase tracking-[0.06em] text-obs-faint">
                   Linked mentions
                 </p>
                 {backlinks.length === 0 ? (
-                  <p className="text-[12.5px] leading-relaxed text-obs-muted">
+                  <p className="text-[0.78125rem] leading-relaxed text-obs-muted">
                     No backlinks found.
                   </p>
                 ) : (
@@ -679,10 +681,10 @@ export function NotesWorkspace({
                         key={entry.id}
                         type="button"
                         onClick={() => navigateToNote(entry.id)}
-                        className="group flex w-full cursor-pointer items-start gap-2 rounded-[5px] border border-obs-border bg-obs-bg px-2.5 py-2 text-left text-[13px] text-obs-text transition-colors hover:border-obs-accent/40 hover:bg-obs-hover"
+                        className="group flex w-full cursor-pointer items-start gap-2 rounded-[0.3125rem] border border-obs-border bg-obs-bg px-2.5 py-2 text-left text-[0.8125rem] text-obs-text transition-colors hover:border-obs-accent/40 hover:bg-obs-hover"
                       >
                         <FileText
-                          size={14}
+                          size={15.4}
                           className="mt-0.5 shrink-0 text-obs-muted transition-colors group-hover:text-obs-accent"
                         />
                         <span className="min-w-0 flex-1 truncate">{entry.title}</span>

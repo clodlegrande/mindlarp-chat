@@ -75,7 +75,7 @@ export default async function OverviewPage() {
             href="/"
             className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-paper transition-opacity hover:opacity-90"
           >
-            <SquarePen size={15} />
+            <SquarePen size={16.5} />
             Open chat
           </Link>
         </header>
@@ -101,7 +101,7 @@ export default async function OverviewPage() {
               className="mt-5 inline-flex w-fit items-center gap-1 text-xs font-medium text-accent hover:underline"
             >
               {quota.subscription.active ? 'Manage subscription' : 'View plans'}
-              <ArrowUpRight size={13} />
+              <ArrowUpRight size={14.3} />
             </Link>
           </div>
 
@@ -142,7 +142,7 @@ export default async function OverviewPage() {
 
               {quota.codingLimit !== null && (
                 <div>
-                  <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
+                  <div className="mb-1 flex items-center justify-between text-[0.6875rem] text-muted">
                     <span>Coding & agent sub-cap</span>
                     <span className="tabular-nums">
                       {quota.codingUsed} / {quota.codingLimit}
@@ -164,20 +164,20 @@ export default async function OverviewPage() {
           <section className="surface-card mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border-accent/35 bg-accent/[0.05] p-5">
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                <Sparkles size={15} className="shrink-0 text-accent" />
+                <Sparkles size={16.5} className="shrink-0 text-accent" />
                 Unlock Pro, Plus or Studio — from $19 / month
               </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted sm:text-[13px]">
+              <p className="mt-1 text-xs leading-relaxed text-muted sm:text-[0.8125rem]">
                 Get 250–2,500 requests/week, 2× longer 8,192-token answers, 24-step Coding loops and
                 no 5-run Agent cap.
               </p>
             </div>
             <Link
               href="/billing"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:text-[13px]"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:text-[0.8125rem]"
             >
               Compare plans
-              <ArrowUpRight size={14} />
+              <ArrowUpRight size={15.4} />
             </Link>
           </section>
         )}
@@ -190,17 +190,19 @@ export default async function OverviewPage() {
               className="surface-card lift group flex items-start gap-3.5 rounded-2xl p-5 transition-colors hover:bg-well/60"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line/80 bg-well text-muted transition-colors group-hover:border-accent/30 group-hover:bg-accent/10 group-hover:text-accent">
-                <item.icon size={18} />
+                <item.icon size={19.8} />
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-ink">{item.title}</h2>
                   <ArrowUpRight
-                    size={15}
+                    size={16.5}
                     className="shrink-0 text-muted/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink"
                   />
                 </div>
-                <p className="mt-1 text-[13px] leading-relaxed text-muted">{item.description}</p>
+                <p className="mt-1 text-[0.8125rem] leading-relaxed text-muted">
+                  {item.description}
+                </p>
               </div>
             </Link>
           ))}
