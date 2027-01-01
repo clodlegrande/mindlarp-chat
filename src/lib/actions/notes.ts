@@ -12,12 +12,10 @@ import {
   MAX_NOTE_TITLE_CHARS,
   MAX_NOTES_PER_USER,
 } from '@/lib/limits';
-import { extractWikiLinks, noteTitleKey } from '@/lib/notes';
+import { extractWikiLinks } from '@/lib/notes';
 import { createClient } from '@/lib/supabase/server';
 
 const MAX_LINKS_PER_NOTE = 500;
-const LINK_INSERT_CHUNK = 200;
-const ID_FILTER_CHUNK = 100;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
@@ -101,108 +99,19 @@ function cleanNoteInput(raw: unknown): NoteInput {
 }
 
 /**
- * Rebuild `note_links` for one note and resolve other notes' previously
- * dangling links that now point at this title.
+ * Rebuild `note_links` for one note, detach renamed incoming links and resolve
+ * previously dangling links inside a single advisory-locked Postgres RPC.
  */
-async function syncNoteLinks(
-  supabase: ServerSupabase,
-  userId: string,
-  noteId: string,
-  title: string,
-  content: string,
-) {
+async function syncNoteLinks(supabase: ServerSupabase, noteId: string, content: string) {
   const links = extractWikiLinks(content).slice(0, MAX_LINKS_PER_NOTE);
-
-  const { error: deleteError } = await supabase
-    .schema('chat')
-    .from('note_links')
-    .delete()
-    .eq('user_id', userId)
-    .eq('source_note_id', noteId);
-  if (deleteError) throw new Error(deleteError.message);
-
-  if (links.length > 0) {
-    const { data: noteRows, error: notesError } = await supabase
-      .schema('chat')
-      .from('notes')
-      .select('id,title')
-      .eq('user_id', userId)
-      .limit(MAX_NOTES_PER_USER);
-    if (notesError) throw new Error(notesError.message);
-
-    const byTitle = new Map<string, string>();
-    for (const row of (noteRows ?? []) as { id: string; title: string }[]) {
-      const key = noteTitleKey(row.title);
-      if (!byTitle.has(key)) byTitle.set(key, row.id);
-    }
-
-    const rows = links.map((linkTitle) => ({
-      user_id: userId,
-      source_note_id: noteId,
-      target_title: linkTitle,
-      target_note_id: byTitle.get(noteTitleKey(linkTitle)) ?? null,
-    }));
-
-    for (let index = 0; index < rows.length; index += LINK_INSERT_CHUNK) {
-      const { error: insertError } = await supabase
-        .schema('chat')
-        .from('note_links')
-        .insert(rows.slice(index, index + LINK_INSERT_CHUNK));
-      if (insertError) throw new Error(insertError.message);
-    }
-  }
-
-  const titleKey = noteTitleKey(title);
-
-  // A rename means links pointing at this note by its old title no longer
-  // resolve; detach them so backlinks/graph stay consistent with note text.
-  const { data: incoming, error: incomingError } = await supabase
-    .schema('chat')
-    .from('note_links')
-    .select('id,target_title')
-    .eq('user_id', userId)
-    .eq('target_note_id', noteId)
-    .limit(5000);
-  if (incomingError) throw new Error(incomingError.message);
-  const staleIds = ((incoming ?? []) as { id: string; target_title: string }[])
-    .filter((row) => noteTitleKey(row.target_title) !== titleKey)
-    .map((row) => row.id);
-  for (let index = 0; index < staleIds.length; index += ID_FILTER_CHUNK) {
-    const { error: detachError } = await supabase
-      .schema('chat')
-      .from('note_links')
-      .update({ target_note_id: null })
-      .eq('user_id', userId)
-      .in('id', staleIds.slice(index, index + ID_FILTER_CHUNK));
-    if (detachError) throw new Error(detachError.message);
-  }
-
-  const { data: dangling, error: danglingError } = await supabase
-    .schema('chat')
-    .from('note_links')
-    .select('id,target_title')
-    .eq('user_id', userId)
-    .is('target_note_id', null)
-    .limit(5000);
-  if (danglingError) throw new Error(danglingError.message);
-
-  const matchingIds = ((dangling ?? []) as { id: string; target_title: string }[])
-    .filter((row) => noteTitleKey(row.target_title) === titleKey)
-    .map((row) => row.id);
-  for (let index = 0; index < matchingIds.length; index += ID_FILTER_CHUNK) {
-    const { error: resolveError } = await supabase
-      .schema('chat')
-      .from('note_links')
-      .update({ target_note_id: noteId })
-      .eq('user_id', userId)
-      .in('id', matchingIds.slice(index, index + ID_FILTER_CHUNK));
-    if (resolveError) throw new Error(resolveError.message);
-  }
+  const { error } = await supabase.schema('chat').rpc('sync_note_links', {
+    p_note_id: noteId,
+    p_links: links,
+  });
+  if (error) throw new Error(error.message);
 }
 
-export async function createNote(
-  input?: Partial<NoteInput>,
-): Promise<ActionResult<string>> {
+export async function createNote(input?: Partial<NoteInput>): Promise<ActionResult<string>> {
   try {
     const { supabase, user } = await requireUser();
     const raw = (input ?? {}) as Record<string, unknown>;
@@ -232,11 +141,16 @@ export async function createNote(
       .select('id')
       .single();
     if (error || !data) {
+      if (error?.code === '23514') {
+        throw new PublicError(
+          `You can keep up to ${MAX_NOTES_PER_USER} notes. Delete some notes first.`,
+        );
+      }
       if (error) console.error('[notes] create failed:', error.message);
       throw new Error('Could not create the note.');
     }
 
-    await syncNoteLinks(supabase, user.id, data.id as string, clean.title, clean.content);
+    await syncNoteLinks(supabase, data.id as string, clean.content);
     revalidatePath('/notes');
     return { ok: true, data: data.id as string };
   } catch (error) {
@@ -261,7 +175,7 @@ export async function updateNote(id: string, input: NoteInput): Promise<ActionRe
     if (error) throw new Error(error.message);
     if (!data) throw new PublicError('Note not found.');
 
-    await syncNoteLinks(supabase, user.id, noteId, clean.title, clean.content);
+    await syncNoteLinks(supabase, noteId, clean.content);
     revalidatePath('/notes');
     return { ok: true };
   } catch (error) {

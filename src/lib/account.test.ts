@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { User } from '@supabase/supabase-js';
 
-import { hasVerifiedEmailIdentity } from './account';
+import { CHECKOUT_PLANS, hasVerifiedEmailIdentity } from './account';
+import { PRICING_PLANS } from './pricing';
+
+describe('CHECKOUT_PLANS', () => {
+  it('matches public RUB storefront prices across Pro, Plus and Studio', () => {
+    expect(CHECKOUT_PLANS).toEqual({
+      pro: { name: 'Pro', amount: 1600 },
+      plus: { name: 'Plus', amount: 6600 },
+      studio: { name: 'Studio', amount: 10000 },
+    });
+    for (const plan of PRICING_PLANS) {
+      const rubDigits = Number(plan.rub.replace(/[^\d]/g, ''));
+      expect(CHECKOUT_PLANS[plan.id].amount).toBe(rubDigits);
+    }
+  });
+});
 
 function user(overrides: Record<string, unknown>): User {
   return {

@@ -2,11 +2,7 @@ import 'server-only';
 
 import type { User } from '@supabase/supabase-js';
 
-import {
-  countApiUsageThisWeek,
-  resolveCanonicalAccount,
-  type BillingRecord,
-} from '@/lib/account';
+import { countApiUsageThisWeek, resolveCanonicalAccount, type BillingRecord } from '@/lib/account';
 import { MAX_OUTPUT_TOKENS } from '@/lib/limits';
 import { CODE_MODEL } from '@/lib/models';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -167,6 +163,7 @@ export async function countRequestsThisWeek(user: User): Promise<number> {
       .from('usage_events')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
+      .neq('status', 'error')
       .gte('created_at', rollingWeekStartIso()),
     countApiRequestsThisWeek(user).catch(() => 0),
   ]);
@@ -181,6 +178,7 @@ export async function countCodingRequestsThisWeek(user: User): Promise<number> {
     .from('usage_events')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
+    .neq('status', 'error')
     .or(`mode.eq.coding,mode.eq.agent,model.eq.${CODE_MODEL}`)
     .gte('created_at', rollingWeekStartIso());
   if (error) throw new Error(error.message);
@@ -227,8 +225,7 @@ export async function getQuotaStatus(user: User): Promise<QuotaStatus> {
   const limit = subscription.weeklyLimit;
   const codingLimit = subscription.codingWeeklyLimit;
   return {
-    allowed:
-      (limit === null || used < limit) && (codingLimit === null || codingUsed < codingLimit),
+    allowed: (limit === null || used < limit) && (codingLimit === null || codingUsed < codingLimit),
     used,
     limit,
     remaining: limit === null ? null : Math.max(0, limit - used),
@@ -283,8 +280,7 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
 
   // The Free coding sub-cap applies to coding and agent modes and to the coding
   // model in any mode. All requests are also bounded by the weekly plan limit.
-  const isCoding =
-    input.mode === 'coding' || input.mode === 'agent' || input.model === CODE_MODEL;
+  const isCoding = input.mode === 'coding' || input.mode === 'agent' || input.model === CODE_MODEL;
   const codingWeeklyLimit = isCoding ? subscription.codingWeeklyLimit : null;
 
   const admin = createAdminClient();

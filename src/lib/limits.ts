@@ -28,7 +28,7 @@ export const MAX_SELECTED_NOTES = 8;
 export const MAX_NOTE_CONTEXT_CHARS = 40_000;
 export const MAX_DISPLAY_NAME_CHARS = 80;
 export const MAX_TITLE_CHARS = 120;
-export const MAX_EXPORT_ROWS = 5_000;
+export const MAX_EXPORT_ROWS = 100_000;
 export const MAX_ADMIN_USERS = 2_000;
 export const MAX_ADMIN_AUDIT_ROWS = 100;
 

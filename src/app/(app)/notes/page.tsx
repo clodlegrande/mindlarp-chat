@@ -4,12 +4,7 @@ import { redirect } from 'next/navigation';
 import { NotesWorkspace } from '@/components/notes/notes-workspace';
 import { MAX_NOTES_PER_USER } from '@/lib/limits';
 import { createClient } from '@/lib/supabase/server';
-import type {
-  Note,
-  NoteGraphEdge,
-  NoteGraphNode,
-  NoteSummary,
-} from '@/lib/types';
+import type { Note, NoteGraphEdge, NoteGraphNode, NoteSummary } from '@/lib/types';
 
 export const metadata: Metadata = { title: 'Notes' };
 
@@ -98,20 +93,25 @@ export default async function NotesPage({
     }
   }
 
-  const { data: edgeRows } = await supabase
-    .schema('chat')
-    .from('note_links')
-    .select('source_note_id,target_note_id')
-    .eq('user_id', user.id)
-    .not('target_note_id', 'is', null)
-    .limit(5000);
+  const edgeRows: { source_note_id: string; target_note_id: string | null }[] = [];
+  const EDGE_PAGE = 1000;
+  for (let offset = 0; ; offset += EDGE_PAGE) {
+    const { data: page } = await supabase
+      .schema('chat')
+      .from('note_links')
+      .select('source_note_id,target_note_id')
+      .eq('user_id', user.id)
+      .not('target_note_id', 'is', null)
+      .order('id', { ascending: true })
+      .range(offset, offset + EDGE_PAGE - 1);
+    const batch = (page ?? []) as { source_note_id: string; target_note_id: string | null }[];
+    edgeRows.push(...batch);
+    if (batch.length < EDGE_PAGE) break;
+  }
   const noteIds = new Set(allNotes.map((note) => note.id));
   const graphEdges: NoteGraphEdge[] = [];
   const edgeSeen = new Set<string>();
-  for (const row of (edgeRows ?? []) as {
-    source_note_id: string;
-    target_note_id: string | null;
-  }[]) {
+  for (const row of edgeRows) {
     const target = row.target_note_id;
     if (!target || !noteIds.has(row.source_note_id) || !noteIds.has(target)) continue;
     if (row.source_note_id === target) continue;

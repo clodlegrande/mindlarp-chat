@@ -47,7 +47,8 @@ function cleanSkills(value: unknown): string[] {
   for (const entry of value) {
     if (typeof entry !== 'string') throw new PublicError('Invalid skill selection.');
     const key = entry.trim();
-    if (!key || key.length > MAX_SKILL_NAME_CHARS) throw new PublicError('Invalid skill selection.');
+    if (!key || key.length > MAX_SKILL_NAME_CHARS)
+      throw new PublicError('Invalid skill selection.');
     if (!result.includes(key)) result.push(key);
   }
   return result;
@@ -101,7 +102,8 @@ function sanitizeSettingsPatch(input: unknown): SettingsPatch {
     if (!Number.isFinite(value) || value < 1) {
       throw new PublicError('Max output tokens must be a positive number.');
     }
-    const cap = Number.isFinite(MAX_OUTPUT_TOKENS) && MAX_OUTPUT_TOKENS > 0 ? MAX_OUTPUT_TOKENS : 8192;
+    const cap =
+      Number.isFinite(MAX_OUTPUT_TOKENS) && MAX_OUTPUT_TOKENS > 0 ? MAX_OUTPUT_TOKENS : 8192;
     clean.max_tokens = Math.min(Math.floor(value), Math.floor(cap));
   }
   if (patch.top_p !== undefined) {
@@ -114,9 +116,7 @@ function sanitizeSettingsPatch(input: unknown): SettingsPatch {
   if (patch.system_prompt !== undefined) {
     if (typeof patch.system_prompt !== 'string') throw new PublicError('Invalid system prompt.');
     if (patch.system_prompt.length > MAX_SYSTEM_PROMPT_CHARS) {
-      throw new PublicError(
-        `System prompt must be at most ${MAX_SYSTEM_PROMPT_CHARS} characters.`,
-      );
+      throw new PublicError(`System prompt must be at most ${MAX_SYSTEM_PROMPT_CHARS} characters.`);
     }
     clean.system_prompt = patch.system_prompt;
   }
@@ -154,80 +154,102 @@ export async function updateSettings(patch: SettingsPatch): Promise<ActionResult
   }
 }
 
-/** Full account export: settings, projects, conversations, messages, skills. */
+const EXPORT_PAGE_SIZE = 1000;
+
+/**
+ * Paginate through every row owned by `userId` in `table` up to `maxRows`.
+ * Throws if a table exceeds `maxRows` instead of silently returning a partial
+ * slice disguised as a complete export.
+ */
+async function exportTableRows(
+  supabase: Awaited<ReturnType<typeof requireUser>>['supabase'],
+  userId: string,
+  table: string,
+  columns = '*',
+  orderColumn = 'created_at',
+  ascending = true,
+  maxRows = MAX_EXPORT_ROWS,
+): Promise<unknown[]> {
+  const rows: unknown[] = [];
+  for (let offset = 0; ; offset += EXPORT_PAGE_SIZE) {
+    let query = supabase
+      .schema('chat')
+      .from(table)
+      .select(columns)
+      .eq('user_id', userId)
+      .order(orderColumn, { ascending });
+    if (orderColumn !== 'id') {
+      query = query.order('id', { ascending: true });
+    }
+    const { data, error } = await query.range(offset, offset + EXPORT_PAGE_SIZE - 1);
+    if (error) throw new Error(error.message);
+    const batch = data ?? [];
+    rows.push(...batch);
+    if (rows.length > maxRows) {
+      throw new PublicError(
+        `Export exceeds ${maxRows.toLocaleString('en-US')} rows in "${table}". Contact support for a streaming archive.`,
+      );
+    }
+    if (batch.length < EXPORT_PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+/** Full account export: paginated across every user table with zero silent truncation. */
 export async function exportAccountData(): Promise<ActionResult<string>> {
   try {
     const { supabase, user } = await requireUser();
-    const limit = MAX_EXPORT_ROWS;
 
-    const [settings, projects, conversations, messages, skills, artifacts, notes, noteLinks, usage] =
-      await Promise.all([
-        supabase.schema('chat').from('settings').select('*').eq('user_id', user.id).limit(1),
-        supabase
-          .schema('chat')
-          .from('projects')
-          .select('*')
-          .eq('user_id', user.id)
-          .limit(limit),
-        supabase
-          .schema('chat')
-          .from('conversations')
-          .select('*')
-          .eq('user_id', user.id)
-          .limit(limit),
-        supabase
-          .schema('chat')
-          .from('messages')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: true })
-          .limit(limit),
-        supabase
-          .schema('chat')
-          .from('skills')
-          .select('*')
-          .eq('user_id', user.id)
-          .limit(500),
-        supabase
-          .schema('chat')
-          .from('artifacts')
-          .select('id, kind, title, mime_type, size_bytes, meta, created_at')
-          .eq('user_id', user.id)
-          .limit(limit),
-        supabase
-          .schema('chat')
-          .from('notes')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('updated_at', { ascending: false })
-          .limit(limit),
-        supabase
-          .schema('chat')
-          .from('note_links')
-          .select('source_note_id, target_note_id, target_title')
-          .eq('user_id', user.id)
-          .limit(limit),
-        supabase
-          .schema('chat')
-          .from('usage_events')
-          .select('*')
-          .eq('user_id', user.id)
-          .order('created_at', { ascending: false })
-          .limit(limit),
-      ]);
+    const [
+      settingsResult,
+      projects,
+      conversations,
+      messages,
+      skills,
+      artifacts,
+      notes,
+      noteLinks,
+      usage,
+    ] = await Promise.all([
+      supabase.schema('chat').from('settings').select('*').eq('user_id', user.id).limit(1),
+      exportTableRows(supabase, user.id, 'projects', '*', 'created_at', true),
+      exportTableRows(supabase, user.id, 'conversations', '*', 'created_at', true),
+      exportTableRows(supabase, user.id, 'messages', '*', 'created_at', true),
+      exportTableRows(supabase, user.id, 'skills', '*', 'created_at', true),
+      exportTableRows(
+        supabase,
+        user.id,
+        'artifacts',
+        'id, kind, title, mime_type, size_bytes, meta, created_at',
+        'created_at',
+        true,
+      ),
+      exportTableRows(supabase, user.id, 'notes', '*', 'updated_at', false),
+      exportTableRows(
+        supabase,
+        user.id,
+        'note_links',
+        'id, source_note_id, target_note_id, target_title, created_at',
+        'created_at',
+        true,
+      ),
+      exportTableRows(supabase, user.id, 'usage_events', '*', 'created_at', false),
+    ]);
+    if (settingsResult.error) throw new Error(settingsResult.error.message);
 
     const payload = {
       exportedAt: new Date().toISOString(),
+      complete: true,
       account: { id: user.id, email: user.email },
-      settings: settings.data ?? [],
-      projects: projects.data ?? [],
-      conversations: conversations.data ?? [],
-      messages: messages.data ?? [],
-      skills: skills.data ?? [],
-      artifacts: artifacts.data ?? [],
-      notes: notes.data ?? [],
-      noteLinks: noteLinks.data ?? [],
-      usageEvents: usage.data ?? [],
+      settings: settingsResult.data ?? [],
+      projects,
+      conversations,
+      messages,
+      skills,
+      artifacts,
+      notes,
+      noteLinks,
+      usageEvents: usage,
     };
 
     return { ok: true, data: JSON.stringify(payload, null, 2) };

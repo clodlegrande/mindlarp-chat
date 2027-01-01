@@ -41,11 +41,7 @@ import {
 } from '@/lib/models';
 import { parseNoteIds } from '@/lib/notes';
 import { builtinSkill, BUILTIN_SKILLS } from '@/lib/skills';
-import {
-  effectiveMaxOutputTokens,
-  maxModelSteps,
-  reserveRequest,
-} from '@/lib/subscription';
+import { effectiveMaxOutputTokens, maxModelSteps, reserveRequest } from '@/lib/subscription';
 import { createClient } from '@/lib/supabase/server';
 import type { ChatUIMessage, Note, Project, ProjectFile, Skill } from '@/lib/types';
 import { titleFromText } from '@/lib/utils';
@@ -254,39 +250,55 @@ export async function POST(request: Request) {
     );
   }
 
+  const releaseReservation = () =>
+    finishUsage(quota.usageId, {
+      promptTokens: 0,
+      completionTokens: 0,
+      latencyMs: 0,
+      status: 'error',
+    }).catch(() => {});
+
   let uiMessages: ChatUIMessage[];
   let selectedNoteIds: string[] = [];
-  if (regenerateMessageId) {
-    await deleteMessagesFrom(conversation.id, regenerateMessageId);
-    uiMessages = await loadMessages(conversation.id);
-    selectedNoteIds = await latestUserNoteIds(conversation.id);
-  } else {
-    const incoming = incomingMessage;
-    if (!incoming) {
-      return Response.json({ error: 'Expected a user message.' }, { status: 400 });
-    }
-    const previous = await loadMessages(conversation.id);
-    let stored: ChatUIMessage;
-    try {
-      stored = await persistUserMessage(conversation.id, user.id, incoming, requestedNoteIds);
-    } catch (error) {
-      if (error instanceof ChatInputError) {
-        return Response.json({ error: error.message }, { status: 400 });
+  try {
+    if (regenerateMessageId) {
+      await deleteMessagesFrom(conversation.id, regenerateMessageId);
+      uiMessages = await loadMessages(conversation.id);
+      selectedNoteIds = await latestUserNoteIds(conversation.id);
+    } else {
+      const incoming = incomingMessage;
+      if (!incoming) {
+        await releaseReservation();
+        return Response.json({ error: 'Expected a user message.' }, { status: 400 });
       }
-      throw error;
-    }
-    selectedNoteIds = requestedNoteIds;
-    uiMessages = [...previous, stored];
+      const previous = await loadMessages(conversation.id);
+      let stored: ChatUIMessage;
+      try {
+        stored = await persistUserMessage(conversation.id, user.id, incoming, requestedNoteIds);
+      } catch (error) {
+        if (error instanceof ChatInputError) {
+          await releaseReservation();
+          return Response.json({ error: error.message }, { status: 400 });
+        }
+        throw error;
+      }
+      selectedNoteIds = requestedNoteIds;
+      uiMessages = [...previous, stored];
 
-    const text = stored.parts
-      .filter((part) => part.type === 'text')
-      .map((part) => part.text)
-      .join(' ');
-    const title = conversation.title === 'New chat' ? titleFromText(text) : undefined;
-    await touchConversation(conversation.id, title);
+      const text = stored.parts
+        .filter((part) => part.type === 'text')
+        .map((part) => part.text)
+        .join(' ');
+      const title = conversation.title === 'New chat' ? titleFromText(text) : undefined;
+      await touchConversation(conversation.id, title);
+    }
+  } catch (error) {
+    await releaseReservation();
+    throw error;
   }
 
   if (uiMessages.length === 0) {
+    await releaseReservation();
     return Response.json({ error: 'Nothing to respond to.' }, { status: 400 });
   }
 

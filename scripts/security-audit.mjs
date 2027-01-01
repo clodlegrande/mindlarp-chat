@@ -111,13 +111,18 @@ async function rest(session, path, { method = 'GET', body, schema = 'chat', pref
 
 async function signUp(email) {
   const session = makeSession();
-  const { data, error } = await session.client.auth.signUp({
+  // Local config enables email confirmations, so create a confirmed principal
+  // through the admin API and sign in with the password instead of signUp.
+  const password = 'audit-password-123';
+  const { error: createError } = await admin.auth.admin.createUser({
     email,
-    password: 'audit-password-123',
+    password,
+    email_confirm: true,
   });
+  if (createError) throw new Error(`signUp ${email}: ${createError.message}`);
+  const { data, error } = await session.client.auth.signInWithPassword({ email, password });
   if (error) throw new Error(`signUp ${email}: ${error.message}`);
-  if (!data.session)
-    throw new Error(`signUp ${email}: no session (enable_confirmations must be false locally)`);
+  if (!data.session) throw new Error(`signUp ${email}: no session`);
   session.accessToken = data.session.access_token;
   session.userId = data.user.id;
   session.email = email;
@@ -683,7 +688,7 @@ await check('B14 overdue admin-granted subscription auto-cancels', async () => {
   const html = await page.text();
   const billing = await victimBilling();
   expect(
-    billing?.status === 'canceled' && html.includes('free plan'),
+    billing?.status === 'canceled' && html.includes('Free tier'),
     'B14 overdue admin grant → canceled in DB, Free on the page',
     `status=${billing?.status}`,
   );

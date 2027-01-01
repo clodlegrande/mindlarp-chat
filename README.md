@@ -40,14 +40,17 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   No per-user API keys.
 - **Subscriptions & payments** — the plan is read from the canonical MindLarp
   billing record (shared Supabase, linked by verified email) and sets the
-  request limits: **Free — 50 requests/day, with 50 coding/agent requests per
-  rolling week** · Pro 500/day · Plus 2500/day · Studio 10000/day. Checkout runs
-  through **RollyPay** in this app (`/billing` + `/api/webhooks/rollypay`); a
-  plan activates only after a verified payment callback. Each request
-  atomically reserves a slot before the stream starts. Shown on the Usage page.
-  Users can cancel on `/billing` (access stays until the paid-through date,
-  then the plan auto-cancels); every subscription — including admin-granted
-  ones — expires automatically via an hourly sweep plus lazy expiry on read.
+  rolling 7-day request limits: **Free — 20 requests/week (up to 5 coding/agent
+  requests/week)** · **Pro — 250/week** · **Plus — 1,000/week** · **Studio —
+  2,500/week**. Checkout and webhook verification both run directly in this app
+  (`/billing` → RollyPay API + `POST /api/webhooks/rollypay`); a plan activates
+  only after a verified payment callback. Each request atomically reserves a
+  slot before the stream starts; upstream provider errors (`status = 'error'`)
+  do not consume the user's weekly quota, while completed and client-aborted
+  streams are billed. Shown on the Usage page. Users can cancel on `/billing`
+  (access stays until the paid-through date, then the plan auto-cancels); every
+  subscription — including admin-granted ones — expires automatically via an
+  hourly sweep plus lazy expiry on read.
 - **Refund policy** — pro-rata for unused full days of a RollyPay-paid period.
   Users request a refund on `/billing` (plan stays active until approval);
   admins approve/reject in the `/admin` queue or initiate «Cancel with
@@ -190,8 +193,8 @@ src/
     ai/                gateway, providers, system prompt, tools (pptx/pdf/docx/html/code)
     actions/           server actions (conversations, projects, skills, settings)
     supabase/          browser / server / admin / middleware clients
-    account.ts         canonical MindLarp account + RollyPay checkout / status
-    subscription.ts    plan sync from the canonical billing record + atomic daily quota
+    account.ts         canonical MindLarp account + direct RollyPay checkout / status
+    subscription.ts    plan sync from the canonical billing record + atomic weekly quota
     modes.ts           chat / agent / coding mode metadata
     chat-store.ts      message persistence, attachments, usage finalization
 supabase/
@@ -212,18 +215,20 @@ docs/SYNC.md           site / chat integration guide
 - Storage buckets are private; objects live under per-user folders and are
   served through short-lived signed URLs.
 - HTML artifacts preview in a sandboxed iframe (`allow-scripts`, no
-  `allow-same-origin`). Previews are served from this app's own origin with
-  `Content-Security-Policy: sandbox allow-scripts`, so "Open in new tab" also
-  gets an opaque origin instead of executing on the storage domain.
+  `allow-same-origin`). Previews are served from `/api/artifacts/[id]?preview=1`
+  with a single `Content-Security-Policy: sandbox allow-scripts` header (excluded
+  from the app-origin page CSP), so "Open in new tab" also gets an opaque origin
+  with no cookies, storage or same-origin access.
 - Request quotas are enforced server-side in `/api/chat`: a usage row is
   reserved inside a per-user Postgres advisory lock before the stream opens, so
-  parallel requests cannot overshoot the limit and an aborted or crashed stream
-  is still counted. Every plan has a finite daily limit (Free 50/day by
-  default); coding/agent mode and the coding model also count against the Free
-  weekly cap; paid plans keep their daily limits. An unreadable canonical
-  account fails closed (503). Request bodies, message text, attachments,
-  history, project files and output tokens are bounded server-side, and model
-  ids are checked against the catalog allow-list.
+  parallel requests cannot overshoot the limit and a client-aborted stream is
+  still counted, whereas upstream gateway errors (`status = 'error'`) are
+  excluded from quota counts. Every plan has a rolling 7-day limit (Free
+  20/week by default, with a 5/week sub-cap on coding/agent runs; Pro 250/week;
+  Plus 1,000/week; Studio 2,500/week). An unreadable canonical account fails
+  closed (503). Request bodies, message text, attachments, history, project
+  files and output tokens are bounded server-side, and model ids are checked
+  against the catalog allow-list.
 - RollyPay webhooks are verified with HMAC-SHA256 (`X-Signature` over
   `timestamp.rawBody`, ±300 s window) and applied idempotently through
   `mindlarp.apply_rollypay_event()`; a plan activates only after a verified
@@ -249,5 +254,7 @@ docs/SYNC.md           site / chat integration guide
   ownership in RLS, makes `usage_events` read-only to clients, validates model
   ids and text quotas with CHECK constraints, enforces project storage quotas
   in a trigger, and removes excess schema/table/sequence privileges.
-- Responses include CSP, HSTS (production), nosniff, frame and referrer
-  policies; auth forms never render arbitrary query-string error text.
+- Responses include nonce-based CSP (`script-src 'self' 'nonce-...'` via
+  `src/proxy.ts`, no `'unsafe-inline'` in `script-src`), HSTS (production),
+  nosniff, frame and referrer policies; auth forms never render arbitrary
+  query-string error text.

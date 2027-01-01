@@ -20,17 +20,11 @@ export async function startCheckout(formData: FormData) {
     redirect('/billing?checkout=invalid');
   }
 
-  const { supabase, user } = await requireUser();
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-  if (!session?.access_token) {
-    redirect('/billing?checkout=unavailable');
-  }
+  const { user } = await requireUser();
 
   let payUrl: string;
   try {
-    const result = await createCheckout(user, planId as PlanId, session.access_token);
+    const result = await createCheckout(user, planId as PlanId);
     payUrl = result.payUrl;
   } catch (error) {
     // Keep the customer-facing message generic, but preserve the actual
@@ -53,8 +47,8 @@ export async function startCheckout(formData: FormData) {
 }
 
 /**
- * Refresh the locally stored payment status. The main-site webhook is the
- * only component that verifies provider events and changes payment state.
+ * Refresh the locally stored payment status. `POST /api/webhooks/rollypay` on
+ * this app is the single verified webhook endpoint that mutates payment state.
  */
 export async function refreshPaymentStatus(): Promise<ActionResult<string>> {
   try {

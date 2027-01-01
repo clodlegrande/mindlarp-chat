@@ -1,6 +1,8 @@
 import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { buildAppCsp } from '@/lib/csp';
+
 const AUTH_PAGES = ['/sign-in', '/sign-up'];
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
@@ -16,15 +18,27 @@ function appPath(pathname: string) {
 }
 
 export async function updateSession(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const csp = buildAppCsp(nonce);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', csp);
+
+  const makeNextResponse = () => {
+    const next = NextResponse.next({ request: { headers: requestHeaders } });
+    next.headers.set('Content-Security-Policy', csp);
+    return next;
+  };
+
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.error('Supabase public environment is not configured.');
-    return NextResponse.next({ request });
+    return makeNextResponse();
   }
 
-  let response = NextResponse.next({ request });
+  let response = makeNextResponse();
   let refreshHeaders: Record<string, string> = {};
 
   const projectRef = new URL(supabaseUrl).hostname.split('.')[0];
@@ -57,8 +71,13 @@ export async function updateSession(request: NextRequest) {
         for (const { name, value } of cookiesToSet) {
           request.cookies.set(name, value);
         }
+        const cookieHeader = request.cookies
+          .getAll()
+          .map(({ name, value }) => `${name}=${value}`)
+          .join('; ');
+        if (cookieHeader) requestHeaders.set('cookie', cookieHeader);
 
-        response = NextResponse.next({ request });
+        response = makeNextResponse();
 
         for (const { name, value, options } of cookiesToSet) {
           // Active sessions are host-only. A sibling app must never receive
@@ -75,6 +94,7 @@ export async function updateSession(request: NextRequest) {
         for (const [name, value] of Object.entries(headers ?? {})) {
           response.headers.set(name, value);
         }
+        response.headers.set('Content-Security-Policy', csp);
       },
     },
   });
@@ -101,6 +121,7 @@ export async function updateSession(request: NextRequest) {
     for (const [name, value] of Object.entries(refreshHeaders)) {
       redirectResponse.headers.set(name, value);
     }
+    redirectResponse.headers.set('Content-Security-Policy', csp);
     expireLegacyCookies(redirectResponse);
     return redirectResponse;
   };
