@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ArtifactKind, ArtifactToolOutput } from '@/lib/types';
+import { safeStorageContentType } from '@/lib/utils';
 
 export interface ToolContext {
   userId: string;
@@ -44,7 +45,7 @@ export async function saveArtifact(
 
   const { error: uploadError } = await admin.storage
     .from('chat-artifacts')
-    .upload(storagePath, bytes, { contentType: artifact.mimeType });
+    .upload(storagePath, bytes, { contentType: safeStorageContentType(artifact.mimeType) });
   if (uploadError) throw new Error(`Artifact upload failed: ${uploadError.message}`);
 
   const { data, error } = await admin

@@ -61,6 +61,25 @@ describe('artifact preview', () => {
     await expect(response.text()).resolves.toBe(HTML);
   });
 
+  it('uses the database mime_type for preview even when storage serves text/plain', async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: {
+        storage_path: 'user-1/art.html',
+        title: 'Demo',
+        mime_type: 'text/html; charset=utf-8',
+      },
+    });
+    mockDownload.mockResolvedValue({
+      data: new Blob([HTML], { type: 'text/plain; charset=utf-8' }),
+      error: null,
+    });
+    const response = await get(true);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(response.headers.get('content-security-policy')).toBe('sandbox allow-scripts');
+    await expect(response.text()).resolves.toBe(HTML);
+  });
+
   it('returns 404 for a foreign or missing artifact', async () => {
     mockMaybeSingle.mockResolvedValue({ data: null });
     const response = await get(true);

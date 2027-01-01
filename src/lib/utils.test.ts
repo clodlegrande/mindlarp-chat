@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dayBucket,
   formatBytes,
+  isUnsafeStoragePath,
   safeRelativePath,
   safeStorageContentType,
   titleFromText,
@@ -43,6 +44,27 @@ describe('safeRelativePath', () => {
   it('falls back for empty input', () => {
     expect(safeRelativePath(null, origin)).toBe('/');
     expect(safeRelativePath('', origin)).toBe('/');
+  });
+});
+
+describe('isUnsafeStoragePath', () => {
+  it('accepts normalized user/conversation object paths', () => {
+    expect(isUnsafeStoragePath('uid-1/conv-1/file.png')).toBe(false);
+    expect(isUnsafeStoragePath('uid-1/conv-1/1234-report.v2_final.pdf')).toBe(false);
+  });
+
+  it('rejects dot segments, empty segments, backslashes and encoded traversals', () => {
+    expect(isUnsafeStoragePath('')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1/conv-1/..')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1/conv-1/../../victim/file.png')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1/./conv-1/file.png')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1//conv-1/file.png')).toBe(true);
+    expect(isUnsafeStoragePath('/uid-1/conv-1/file.png')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1/conv-1/file.png/')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1\\conv-1\\file.png')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1/conv-1/%2e%2e/%2e%2e/victim/file.png')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1/conv-1/.\t./victim/file.png')).toBe(true);
+    expect(isUnsafeStoragePath('uid-1/conv-1/file.png?download=1')).toBe(true);
   });
 });
 
