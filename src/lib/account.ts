@@ -237,6 +237,25 @@ function checkoutRedirectUrls(): { successUrl: string; failUrl: string } {
 }
 
 /**
+ * Best-effort: release an order whose provider creation failed so the
+ * in-flight guard in mindlarp.begin_checkout does not block retries. A failure
+ * of this update is logged but never replaces the original checkout error.
+ */
+async function markCreationFailed(
+  admin: ReturnType<typeof createAdminClient>,
+  orderId: string,
+): Promise<void> {
+  const { error } = await admin
+    .schema('mindlarp')
+    .from('payment_orders')
+    .update({ status: 'creation_failed', updated_at: new Date().toISOString() })
+    .eq('order_id', orderId);
+  if (error) {
+    console.error('[billing] Could not mark order creation_failed:', error.message);
+  }
+}
+
+/**
  * Create a RollyPay payment directly from `mindlarp-chat`.
  * Sandbox mode (`test: true`) is strictly opt-in via `ROLLYPAY_TEST_MODE="true"`
  * and is always disabled when `VERCEL_ENV === 'production'`.
@@ -301,7 +320,6 @@ export async function createCheckout(
   if (!started?.id || !started.order_id) {
     throw new AccountError(503, 'Could not create a payment order in the billing database.');
   }
-  const inserted = { id: started.id };
 
   let response: Response;
   try {
@@ -327,11 +345,7 @@ export async function createCheckout(
       signal: AbortSignal.timeout(15000),
     });
   } catch {
-    await admin
-      .schema('mindlarp')
-      .from('payment_orders')
-      .update({ status: 'creation_failed', updated_at: new Date().toISOString() })
-      .eq('id', inserted.id);
+    await markCreationFailed(admin, started.order_id);
     throw new AccountError(502, 'Could not connect to RollyPay.');
   }
 
@@ -344,11 +358,7 @@ export async function createCheckout(
   };
 
   if (!response.ok || !payment.payment_id || !payment.pay_url) {
-    await admin
-      .schema('mindlarp')
-      .from('payment_orders')
-      .update({ status: 'creation_failed', updated_at: new Date().toISOString() })
-      .eq('id', inserted.id);
+    await markCreationFailed(admin, started.order_id);
     throw new AccountError(
       502,
       payment.error || payment.message || `RollyPay rejected the request (${response.status}).`,
@@ -359,9 +369,11 @@ export async function createCheckout(
   try {
     payUrl = new URL(payment.pay_url);
   } catch {
+    await markCreationFailed(admin, started.order_id);
     throw new AccountError(502, 'RollyPay returned an invalid payment link.');
   }
   if (payUrl.protocol !== 'https:') {
+    await markCreationFailed(admin, started.order_id);
     throw new AccountError(502, 'RollyPay returned an insecure payment link.');
   }
 
@@ -374,9 +386,10 @@ export async function createCheckout(
       expires_at: payment.expires_at ?? null,
       updated_at: new Date().toISOString(),
     })
-    .eq('id', inserted.id);
+    .eq('order_id', started.order_id);
 
   if (updateError) {
+    await markCreationFailed(admin, started.order_id);
     throw new AccountError(503, 'Payment was created, but the order could not be saved.');
   }
 
