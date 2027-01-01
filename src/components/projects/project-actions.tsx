@@ -40,7 +40,7 @@ export function ProjectActions({ project }: { project: Project }) {
 
   async function handleNewChat() {
     const result = await createConversation(project.id);
-    if (result.ok && result.data) router.push(`/chat/${result.data}`);
+    if (result.ok && result.data) router.push(`/${result.data}`);
     else if (!result.ok) setError(result.error);
   }
 
@@ -51,7 +51,7 @@ export function ProjectActions({ project }: { project: Project }) {
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {error && <span className="text-xs text-danger">{error}</span>}
       <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
         <Pencil size={13} /> Edit

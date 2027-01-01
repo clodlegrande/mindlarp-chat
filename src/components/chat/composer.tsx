@@ -1,13 +1,20 @@
 'use client';
 
 import { ArrowUp, Plus, Square, X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/utils';
 
 const MAX_FILES = 6;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+const PLACEHOLDERS = [
+  'How can I help you today?',
+  'Ask anything — or attach a file…',
+  'Summarize a document or draft a plan…',
+  'Turn an idea into a deck or a PDF…',
+];
 
 export function Composer({
   streaming,
@@ -28,8 +35,19 @@ export function Composer({
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState('');
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Rotate the idle placeholder so the empty composer feels awake.
+  useEffect(() => {
+    if (text || streaming) return;
+    const id = setInterval(
+      () => setPlaceholderIndex((index) => (index + 1) % PLACEHOLDERS.length),
+      5000,
+    );
+    return () => clearInterval(id);
+  }, [text, streaming]);
 
   function resize() {
     const textarea = textareaRef.current;
@@ -70,17 +88,19 @@ export function Composer({
     if (fileInputRef.current) fileInputRef.current.value = '';
   }
 
+  const canSend = Boolean(text.trim() || files.length > 0);
+
   return (
-    <div className="chat-composer rounded-[18px] border border-line bg-raised shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-colors focus-within:border-accent/50">
+    <div className="chat-composer glass rounded-[24px] transition-[border-color,box-shadow] focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/10 sm:rounded-[28px]">
       {(files.length > 0 || context) && (
-        <div className="flex flex-wrap gap-1.5 border-b border-line px-3 py-2">
+        <div className="flex flex-wrap gap-1.5 px-3.5 pt-3 sm:px-4">
           {context}
           {files.map((file, index) => (
             <span
               key={`${file.name}-${index}`}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-raised px-2 py-1 text-xs"
+              className="glass inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs"
             >
-              {file.name}
+              <span className="max-w-36 truncate">{file.name}</span>
               <span className="text-muted">{formatBytes(file.size)}</span>
               <button
                 type="button"
@@ -94,34 +114,45 @@ export function Composer({
           ))}
         </div>
       )}
-      {fileError && <p className="px-3 pt-2 text-xs text-danger">{fileError}</p>}
+      {fileError && <p className="px-4 pt-2 text-xs text-danger sm:px-5">{fileError}</p>}
 
-      <textarea
-        ref={textareaRef}
-        value={text}
-        autoFocus={false}
-        rows={1}
-        placeholder="How can I help you today?"
-        aria-label="Message"
-        onChange={(event) => {
-          setText(event.target.value);
-          resize();
-        }}
-        onKeyDown={(event) => {
-          if (
-            event.key === 'Enter' &&
-            !event.shiftKey &&
-            sendOnEnter &&
-            !event.nativeEvent.isComposing
-          ) {
-            event.preventDefault();
-            submit();
-          }
-        }}
-        className="max-h-50 min-h-[68px] w-full min-w-0 resize-none overflow-y-hidden bg-transparent px-4 py-4 text-base leading-[1.55] text-ink placeholder:text-muted/65 focus:outline-none"
-      />
+      <div className="relative">
+        {!text && (
+          <span
+            key={placeholderIndex}
+            aria-hidden
+            className="fade-in pointer-events-none absolute inset-x-4 top-3.5 truncate text-base leading-[1.55] text-muted/70 sm:inset-x-5 sm:top-4"
+          >
+            {PLACEHOLDERS[placeholderIndex]}
+          </span>
+        )}
+        <textarea
+          ref={textareaRef}
+          value={text}
+          autoFocus={false}
+          rows={1}
+          placeholder=""
+          aria-label="Message"
+          onChange={(event) => {
+            setText(event.target.value);
+            resize();
+          }}
+          onKeyDown={(event) => {
+            if (
+              event.key === 'Enter' &&
+              !event.shiftKey &&
+              sendOnEnter &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              submit();
+            }
+          }}
+          className="max-h-50 min-h-[52px] w-full min-w-0 resize-none overflow-y-hidden bg-transparent px-4 pt-3.5 pb-1.5 text-base leading-[1.55] text-ink placeholder:text-muted/70 focus:outline-none sm:min-h-[56px] sm:px-5 sm:pt-4 sm:pb-2"
+        />
+      </div>
 
-      <div className="flex min-w-0 flex-nowrap items-center gap-1 px-2 pb-2 sm:gap-1.5">
+      <div className="flex min-w-0 flex-nowrap items-center gap-1 px-2.5 pb-2.5 sm:gap-1.5 sm:px-3 sm:pb-3">
         <input
           ref={fileInputRef}
           type="file"
@@ -136,11 +167,11 @@ export function Composer({
           aria-label="Attach files"
           title="Attach files"
           onClick={() => fileInputRef.current?.click()}
-          className="text-muted hover:bg-raised hover:text-ink"
+          className="h-9 w-9 text-ink transition-[transform,background-color] hover:rotate-90 hover:bg-ink/10"
         >
-          <Plus size={16} />
+          <Plus size={18} />
         </Button>
-        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1 overflow-hidden sm:gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-0.5 sm:gap-1.5">
           {toolbar}
         </div>
         <div className="ml-auto shrink-0">
@@ -150,20 +181,20 @@ export function Composer({
               aria-label="Stop generating"
               title="Stop generating"
               onClick={onStop}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-line bg-raised text-ink transition-colors hover:bg-surface"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-ink text-paper shadow-xs transition-opacity hover:opacity-85"
             >
-              <Square size={12} />
+              <Square size={12} fill="currentColor" />
             </button>
           ) : (
             <button
               type="button"
               aria-label="Send message"
               title="Send message"
-              disabled={!text.trim() && files.length === 0}
+              disabled={!canSend}
               onClick={submit}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-accent text-white transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-30"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-ink text-paper shadow-xs transition-[opacity,transform,background-color] hover:opacity-90 disabled:scale-95 disabled:cursor-default disabled:bg-ink/15 disabled:text-muted disabled:shadow-none"
             >
-              <ArrowUp size={15} />
+              <ArrowUp size={16} />
             </button>
           )}
         </div>

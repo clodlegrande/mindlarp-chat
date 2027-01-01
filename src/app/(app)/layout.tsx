@@ -1,8 +1,21 @@
 import { redirect } from 'next/navigation';
 
+import { type ShellQuotaSummary } from '@/components/billing/upgrade-dialog';
 import { AppShell } from '@/components/layout/app-shell';
+import { getQuotaStatus } from '@/lib/subscription';
 import { createClient } from '@/lib/supabase/server';
 import type { Conversation, Project } from '@/lib/types';
+
+const FALLBACK_QUOTA: ShellQuotaSummary = {
+  active: false,
+  planName: 'Free',
+  used: 0,
+  limit: 20,
+  remaining: 20,
+  codingUsed: 0,
+  codingLimit: 5,
+  codingRemaining: 5,
+};
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -11,7 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   } = await supabase.auth.getUser();
   if (!user) redirect('/sign-in');
 
-  const [conversationsResult, projectsResult, settingsResult] = await Promise.all([
+  const [conversationsResult, projectsResult, settingsResult, quotaResult] = await Promise.all([
     supabase
       .schema('chat')
       .from('conversations')
@@ -27,7 +40,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       .eq('archived', false)
       .order('updated_at', { ascending: false }),
     supabase.schema('chat').from('settings').select('role').eq('user_id', user.id).maybeSingle(),
+    getQuotaStatus(user).catch(() => null),
   ]);
+
+  const quota: ShellQuotaSummary = quotaResult
+    ? {
+        active: quotaResult.subscription.active,
+        planName: quotaResult.subscription.planName,
+        used: quotaResult.used,
+        limit: quotaResult.limit,
+        remaining: quotaResult.remaining,
+        codingUsed: quotaResult.codingUsed,
+        codingLimit: quotaResult.codingLimit,
+        codingRemaining: quotaResult.codingRemaining,
+      }
+    : FALLBACK_QUOTA;
 
   return (
     <AppShell
@@ -36,6 +63,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       conversations={(conversationsResult.data ?? []) as Conversation[]}
       projects={(projectsResult.data ?? []) as Project[]}
       isAdmin={settingsResult.data?.role === 'admin'}
+      quota={quota}
     >
       {children}
     </AppShell>

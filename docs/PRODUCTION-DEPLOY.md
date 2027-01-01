@@ -45,11 +45,12 @@ Server-only:
 - `ROLLYPAY_SIGNING_SECRET` — RollyPay webhook HMAC secret
 - `ROLLYPAY_TEST_MODE` — optional; `"true"` creates sandbox payments outside
   production (ignored when `VERCEL_ENV=production`)
-- `INFERENCE_DAILY_REQUEST_LIMIT_PRO/PLUS/STUDIO` — optional paid-plan overrides
-- `INFERENCE_DAILY_REQUEST_LIMIT_FREE` — optional; Free daily request limit
-  (default 50)
-- `INFERENCE_WEEKLY_CODING_LIMIT_FREE` — optional; Free-plan coding/agent cap
-  per rolling week (default 50)
+- `INFERENCE_WEEKLY_REQUEST_LIMIT_PRO/PLUS/STUDIO` — optional paid-plan weekly overrides
+  (defaults: Pro 250, Plus 1000, Studio 2500)
+- `INFERENCE_WEEKLY_REQUEST_LIMIT_FREE` — optional; Free weekly request limit
+  (default 20)
+- `INFERENCE_WEEKLY_CODING_LIMIT_FREE` — optional; Free-plan coding/agent sub-cap
+  per rolling week (default 5)
 - `INFERENCE_MAX_OUTPUT_TOKENS` — optional server-side output-token ceiling
   (default 8192)
 - `RESEND_API_KEY` / `ADMIN_NOTIFY_FROM` — optional; enable best-effort email

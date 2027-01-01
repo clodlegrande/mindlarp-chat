@@ -27,23 +27,21 @@ export interface TaskPlan {
 export function TaskPlanCard({ plan, className }: { plan: TaskPlan; className?: string }) {
   const done = plan.steps.filter((step) => step.status === 'done').length;
   return (
-    <div
-      className={cn('rise-in rounded-lg border border-accent/30 bg-accent-soft/40 p-3', className)}
-    >
+    <div className={cn('glass rise-in rounded-2xl p-4', className)}>
       <div className="mb-2 flex items-center gap-2">
-        <span className="label text-accent">Task plan</span>
+        <span className="label">Task plan</span>
         <span className="ml-auto text-xs text-muted">
           {done}/{plan.steps.length} done
         </span>
       </div>
-      {plan.goal && <p className="mb-2 text-[0.8125rem] text-ink">{plan.goal}</p>}
+      {plan.goal && <p className="mb-2 text-sm text-ink">{plan.goal}</p>}
       <ul className="flex flex-col gap-1.5">
         {plan.steps.map((step, index) => (
-          <li key={index} className="flex items-center gap-2 text-[0.8125rem]">
+          <li key={index} className="flex items-center gap-2 text-sm">
             {step.status === 'done' ? (
-              <Check size={14} className="shrink-0 text-accent" />
+              <Check size={14} className="shrink-0 text-ink" />
             ) : step.status === 'in_progress' ? (
-              <Loader2 size={14} className="mode-coding-spin shrink-0 text-accent" />
+              <Loader2 size={14} className="shrink-0 animate-spin text-muted" />
             ) : (
               <Circle size={14} className="shrink-0 text-muted/50" />
             )}
@@ -90,12 +88,12 @@ export function ToolPart({ toolName, state, output, errorText }: ToolPartProps) 
         type="button"
         onClick={() => setExpanded((value) => !value)}
         className={cn(
-          'flex w-full cursor-pointer items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-left text-[0.8125rem] transition-colors hover:bg-raised',
+          'flex w-full cursor-pointer items-center gap-2 rounded-xl border border-transparent bg-well px-4 py-2.5 text-left text-sm transition-colors hover:bg-ink/5',
           state === 'output-error' && 'border-danger/40',
         )}
       >
-        {running ? <AgentSteps /> : <Wrench size={13} className="text-muted" />}
-        <span className={cn('flex-1', running ? 'text-accent' : 'text-ink')}>
+        {running ? <AgentSteps /> : <Wrench size={14} className="text-muted" />}
+        <span className={cn('flex-1', running ? 'font-medium text-ink' : 'text-ink')}>
           {running ? `${label}…` : label}
         </span>
         {state === 'output-error' && <span className="text-xs text-danger">failed</span>}
@@ -106,7 +104,7 @@ export function ToolPart({ toolName, state, output, errorText }: ToolPartProps) 
       </button>
 
       {expanded && !plan && (
-        <pre className="mt-1 max-h-48 overflow-auto rounded-md border border-line bg-surface p-2.5 font-mono text-[0.7rem] leading-relaxed text-muted">
+        <pre className="mt-1 max-h-48 overflow-auto rounded-xl bg-well p-3 font-mono text-xs leading-relaxed text-muted">
           {JSON.stringify(output ?? errorText ?? { state }, null, 2)}
         </pre>
       )}

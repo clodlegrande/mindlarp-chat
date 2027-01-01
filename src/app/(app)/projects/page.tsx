@@ -1,3 +1,4 @@
+import { FolderKanban } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -30,24 +31,26 @@ export default async function ProjectsPage() {
   const rows = (projects ?? []) as (Project & { conversations: { count: number }[] })[];
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8">
+    <div className="workspace-ambient h-full overflow-y-auto">
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10 md:px-6">
         <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="label mb-2">Workspace</p>
-            <h1 className="font-display text-4xl">Projects</h1>
-            <p className="mt-2 max-w-md text-sm text-muted">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Projects</h1>
+            <p className="mt-1.5 max-w-md text-sm text-muted sm:text-base">
               Group chats around a goal. Each project carries its own instructions, knowledge files
               and defaults.
             </p>
           </div>
-          <NewProjectButton />
+          {rows.length > 0 && <NewProjectButton />}
         </header>
 
         {rows.length === 0 ? (
           <EmptyState
+            icon={<FolderKanban size={22} />}
             title="No projects yet"
-            description="Create a project to give your chats shared instructions and files."
+            description="Create a project to give your chats shared instructions, defaults and reference files."
+            action={<NewProjectButton />}
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -58,20 +61,18 @@ export default async function ProjectsPage() {
                 <Link
                   key={project.id}
                   href={`/projects/${project.id}`}
-                  className="group rounded-lg border border-line bg-raised p-5 transition-colors hover:border-accent/40"
+                  className="surface-card lift group rounded-2xl p-5 transition-colors hover:bg-well/60"
                 >
                   <span
                     className={cn(
-                      'mb-4 flex h-10 w-10 items-center justify-center rounded-md',
+                      'mb-4 flex h-10 w-10 items-center justify-center rounded-xl',
                       colors.soft,
                       colors.text,
                     )}
                   >
                     <ProjectIcon icon={project.icon} size={18} />
                   </span>
-                  <h2 className="text-base font-semibold group-hover:text-accent">
-                    {project.name}
-                  </h2>
+                  <h2 className="text-base font-semibold">{project.name}</h2>
                   {project.description && (
                     <p className="mt-1 line-clamp-2 text-[0.8125rem] text-muted">
                       {project.description}

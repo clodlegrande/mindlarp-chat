@@ -32,7 +32,7 @@ const ANON_KEY = envOr(
 );
 const SERVICE_KEY = envOr('SUPABASE_SERVICE_ROLE_KEY', 'sb_secret_N7UND0UgjKTVK-Uodkm0Hg_xSvEMPvz');
 const WEBHOOK_SECRET = process.env.ROLLYPAY_SIGNING_SECRET ?? 'local-test-signing-secret';
-const CODING_WEEKLY_LIMIT = Number(process.env.INFERENCE_WEEKLY_CODING_LIMIT_FREE || 50);
+const CODING_WEEKLY_LIMIT = Number(process.env.INFERENCE_WEEKLY_CODING_LIMIT_FREE || 5);
 
 const admin = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },

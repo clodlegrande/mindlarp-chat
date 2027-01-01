@@ -65,8 +65,8 @@ export function DataControls() {
   }
 
   return (
-    <div className="flex max-w-xl flex-col gap-6">
-      <section className="rounded-lg border border-line bg-raised p-5">
+    <div className="flex max-w-xl flex-col gap-5">
+      <section className="surface-card rounded-2xl p-5 sm:p-6">
         <h2 className="text-sm font-semibold">Export everything</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
           Downloads settings, projects, notes, conversations, messages, skills, artifact metadata
@@ -77,7 +77,7 @@ export function DataControls() {
         </Button>
       </section>
 
-      <section className="rounded-lg border border-danger/30 bg-raised p-5">
+      <section className="surface-card rounded-2xl border-danger/35 p-5 sm:p-6">
         <h2 className="text-sm font-semibold text-danger">Delete all chat data</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
           Removes every conversation, project, note, skill, artifact and attachment. Usage history
@@ -88,7 +88,7 @@ export function DataControls() {
         </Button>
       </section>
 
-      <section className="rounded-lg border border-danger/30 bg-raised p-5">
+      <section className="surface-card rounded-2xl border-danger/35 p-5 sm:p-6">
         <h2 className="text-sm font-semibold text-danger">Delete account</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
           Permanently deletes your account and everything in it: chats, projects, notes, skills,

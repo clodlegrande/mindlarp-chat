@@ -40,13 +40,11 @@ export function NotesPicker({
           aria-expanded={open}
           title="Attach notes as context"
           className={cn(
-            'flex h-8 cursor-pointer items-center gap-1 rounded-md border px-2 text-xs font-medium transition-colors',
-            selected.length > 0
-              ? 'border-accent/30 bg-accent-soft text-accent'
-              : 'border-transparent bg-transparent text-muted hover:bg-raised hover:text-ink',
+            'flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors sm:px-3',
+            selected.length > 0 ? 'bg-ink text-paper' : 'text-ink hover:bg-ink/5',
           )}
         >
-          <NotebookPen size={13} />
+          <NotebookPen size={14} />
           <span className="hidden sm:inline">Notes</span>
           {selected.length > 0 && <span className="tabular-nums">{selected.length}</span>}
         </button>
@@ -82,18 +80,18 @@ export function NotesPicker({
                 key={note.id}
                 type="button"
                 onClick={() => onToggle(note.id)}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left transition-colors hover:bg-surface"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-well"
               >
                 <span
                   className={cn(
-                    'flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border',
-                    active ? 'border-accent bg-accent text-white' : 'border-line',
+                    'flex h-4 w-4 shrink-0 items-center justify-center rounded border',
+                    active ? 'border-ink bg-ink text-paper' : 'border-line',
                   )}
                 >
                   {active && <Check size={11} />}
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-[0.8125rem] font-medium">{note.title}</span>
+                  <span className="block truncate text-sm font-medium">{note.title}</span>
                   {note.folder && (
                     <span className="block truncate text-[0.6875rem] text-muted">
                       {note.folder}

@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
@@ -42,7 +43,7 @@ export default async function IntegrationPage() {
     },
     {
       title: 'Subscription sync',
-      body: 'Your plan is read from the canonical MindLarp billing record by verified email. The daily request limit follows the plan: Free 50 (plus a weekly cap on coding/agent requests), Pro 500, Plus 2500, Studio 10000. Buy or renew on the billing page.',
+      body: 'Your plan is read from the canonical MindLarp billing record by verified email. Weekly request limits follow the plan: Free 20/week (with a 5/week sub-cap on coding/agent runs), Pro 250/week, Plus 1,000/week, Studio 2,500/week. Buy or renew on the billing page.',
       badge: 'active',
     },
     {
@@ -74,10 +75,10 @@ export default async function IntegrationPage() {
       </p>
 
       {rows.map((row) => (
-        <section key={row.title} className="rounded-lg border border-line bg-raised p-5">
+        <section key={row.title} className="surface-card rounded-2xl p-5">
           <div className="mb-2 flex items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">{row.title}</h2>
-            <Badge tone="accent">{row.badge}</Badge>
+            <Badge tone="success">{row.badge}</Badge>
           </div>
           <p className="text-[0.8125rem] leading-relaxed text-muted">{row.body}</p>
         </section>
@@ -85,8 +86,9 @@ export default async function IntegrationPage() {
 
       <div className="flex flex-wrap gap-3 text-sm">
         {siteUrl && (
-          <a href={siteUrl} className="text-accent hover:underline">
-            mindlarp.com ↗
+          <a href={siteUrl} className="inline-flex items-center gap-1 text-accent hover:underline">
+            mindlarp.com
+            <ArrowUpRight size={13} />
           </a>
         )}
       </div>

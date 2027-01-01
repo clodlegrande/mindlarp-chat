@@ -80,7 +80,9 @@ export function AdminMfaGate() {
       // `data.totp` only contains verified factors; unverified leftovers live in `data.all`.
       for (const factor of list?.all ?? []) {
         if (factor.factor_type === 'totp' && factor.status !== 'verified') {
-          const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+          const { error: unenrollError } = await supabase.auth.mfa.unenroll({
+            factorId: factor.id,
+          });
           if (unenrollError) {
             setError(enrollErrorMessage(unenrollError));
             return;
@@ -137,13 +139,18 @@ export function AdminMfaGate() {
     <div className="h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-md px-4 py-12 md:px-8">
         <p className="label mb-2">Service account</p>
-        <h1 className="font-display mb-2 text-3xl">Two-factor authentication required</h1>
-        <p className="mb-6 text-sm text-muted">
+        <h1 className="mb-2 text-2xl font-semibold tracking-tight">
+          Two-factor authentication required
+        </h1>
+        <p className="mb-6 text-base text-muted">
           Admin tools are locked until this session is verified with an authenticator app.
         </p>
 
         {error && (
-          <p role="alert" className="mb-4 rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
+          <p
+            role="alert"
+            className="mb-4 rounded-md border border-danger/30 px-3 py-2 text-xs text-danger"
+          >
             {error}
           </p>
         )}
@@ -153,7 +160,7 @@ export function AdminMfaGate() {
             <Spinner /> Checking your factors…
           </p>
         ) : qrCode ? (
-          <div className="flex flex-col gap-4 rounded-lg border border-line bg-raised p-5">
+          <div className="flex flex-col gap-4 rounded-2xl border border-line bg-raised p-6">
             <p className="text-sm text-muted">
               Scan this QR code with an authenticator app, then enter the 6-digit code it shows.
             </p>
@@ -187,7 +194,7 @@ export function AdminMfaGate() {
             </Button>
           </div>
         ) : factorId ? (
-          <div className="flex flex-col gap-4 rounded-lg border border-line bg-raised p-5">
+          <div className="flex flex-col gap-4 rounded-2xl border border-line bg-raised p-6">
             <Field label="Authenticator code" htmlFor="admin-totp-code">
               <Input
                 id="admin-totp-code"
@@ -208,7 +215,7 @@ export function AdminMfaGate() {
             </Button>
           </div>
         ) : (
-          <div className="flex flex-col gap-4 rounded-lg border border-line bg-raised p-5">
+          <div className="flex flex-col gap-4 rounded-2xl border border-line bg-raised p-6">
             <p className="text-sm text-muted">
               Set up a TOTP authenticator app for this service account. You will need it on every
               new sign-in.

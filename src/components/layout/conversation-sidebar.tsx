@@ -3,11 +3,11 @@
 import {
   CheckSquare,
   MoreHorizontal,
-  PanelLeftClose,
+  Pencil,
   Pin,
   PinOff,
-  Plus,
   Search,
+  SquarePen,
   Trash2,
   X,
 } from 'lucide-react';
@@ -19,8 +19,8 @@ import { ProjectIcon } from '@/components/project-icon';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/field';
-import { Popover } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/misc';
+import { Popover } from '@/components/ui/popover';
 import {
   createConversation,
   deleteConversation,
@@ -30,18 +30,25 @@ import {
 } from '@/lib/actions/conversations';
 import { colorClasses } from '@/lib/project-options';
 import type { Conversation, Project } from '@/lib/types';
-import { cn, dayBucket } from '@/lib/utils';
+import { cn, dayBucket, formatRelativeTime } from '@/lib/utils';
+
+export type SidebarNavItem = {
+  href: string;
+  label: string;
+  icon: typeof Search;
+  active: boolean;
+};
 
 export function ConversationSidebar({
   conversations,
   projects,
+  nav = [],
   onNavigate,
-  onCollapse,
 }: {
   conversations: Conversation[];
   projects: Project[];
+  nav?: SidebarNavItem[];
   onNavigate?: () => void;
-  onCollapse?: () => void;
 }) {
   const router = useRouter();
   const rawPathname = usePathname();
@@ -177,17 +184,21 @@ export function ConversationSidebar({
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex flex-col gap-2 border-b border-line p-3">
-        <div className="flex items-center gap-2">
-          <Button
-            variant="primary"
+      <div className="flex flex-col gap-1.5 px-2.5 pb-2">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
             onClick={handleNewChat}
             disabled={creating || selectMode}
-            className="flex-1"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-well disabled:opacity-50"
           >
-            {creating ? <Spinner className="border-paper/40 border-t-paper" /> : <Plus size={15} />}
+            {creating ? (
+              <Spinner className="border-ink/30 border-t-ink" />
+            ) : (
+              <SquarePen size={16} className="shrink-0 text-muted" />
+            )}
             New chat
-          </Button>
+          </button>
           <button
             type="button"
             onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
@@ -195,62 +206,86 @@ export function ConversationSidebar({
             aria-label={selectMode ? 'Exit selection' : 'Select chats to delete'}
             aria-pressed={selectMode}
             className={cn(
-              'flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors',
-              selectMode
-                ? 'border-accent/30 bg-accent-soft text-accent'
-                : 'border-transparent text-muted hover:bg-raised hover:text-ink',
+              'flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg transition-colors',
+              selectMode ? 'bg-well text-ink' : 'text-muted hover:bg-well hover:text-ink',
             )}
           >
             <CheckSquare size={16} />
           </button>
-          {onCollapse && (
-            <button
-              type="button"
-              onClick={onCollapse}
-              title="Hide chats"
-              aria-label="Hide chats"
-              aria-expanded
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-transparent text-muted transition-colors hover:bg-raised hover:text-ink"
-            >
-              <PanelLeftClose size={16} />
-            </button>
-          )}
         </div>
         <div className="relative">
-          <Search size={14} className="absolute top-1/2 left-2.5 -translate-y-1/2 text-muted" />
+          <Search size={14} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Search chats"
             aria-label="Search chats"
-            className="h-8 pl-8 text-[0.8125rem]"
+            className="h-9 rounded-xl border-transparent bg-well pl-9 pr-8 text-sm focus:border-line"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear search"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted hover:text-ink"
+            >
+              <X size={13} />
+            </button>
+          )}
         </div>
         {selectMode && (
-          <div className="flex items-center justify-between text-xs">
+          <div className="flex items-center justify-between px-2 pt-1 text-xs">
             <span className="text-muted">{selected.length} selected</span>
             <button
               type="button"
               onClick={toggleSelectAll}
-              className="cursor-pointer font-medium text-accent hover:underline"
+              className="cursor-pointer font-medium text-ink hover:underline"
             >
               {allVisibleSelected ? 'Clear selection' : 'Select all'}
             </button>
           </div>
         )}
-        {error && <p className="text-xs text-danger">{error}</p>}
+        {error && <p className="px-2 text-xs text-danger">{error}</p>}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      {nav.length > 0 && (
+        <nav
+          className="mx-2.5 mb-1 flex flex-col gap-0.5 border-b border-line/60 pb-2.5"
+          aria-label="Workspace"
+        >
+          {nav.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={onNavigate}
+              aria-current={item.active ? 'page' : undefined}
+              className={cn(
+                'flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors',
+                item.active
+                  ? 'bg-well font-medium text-ink'
+                  : 'text-ink/85 hover:bg-well/70 hover:text-ink',
+              )}
+            >
+              <item.icon
+                size={16}
+                className={cn('shrink-0', item.active ? 'text-accent' : 'text-muted')}
+              />
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
         {groups.length === 0 && (
           <p className="px-2 py-6 text-center text-xs text-muted">
             {search ? 'Nothing found.' : 'No chats yet. Start a new one.'}
           </p>
         )}
         {groups.map((group) => (
-          <section key={group.label} className="mb-3">
-            <h3 className="label px-2 py-1.5">{group.label}</h3>
-            <ul>
+          <section key={group.label} className="mb-1">
+            <h3 className="label px-2.5 pt-3 pb-1">{group.label}</h3>
+            <ul className="flex flex-col gap-0.5">
               {group.items.map((conversation) => {
                 const active = pathname === `/${conversation.id}`;
                 const isSelected = selected.includes(conversation.id);
@@ -258,14 +293,15 @@ export function ConversationSidebar({
                   ? projectById.get(conversation.project_id)
                   : undefined;
                 return (
-                  <li key={conversation.id} className="group relative focus-within:z-30 hover:z-30">
+                  <li
+                    key={conversation.id}
+                    className="group relative focus-within:z-30 hover:z-30 has-[[aria-expanded=true]]:z-30"
+                  >
                     {selectMode ? (
                       <label
                         className={cn(
-                          'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[0.8125rem] transition-colors',
-                          isSelected
-                            ? 'bg-raised text-ink'
-                            : 'text-muted hover:bg-raised hover:text-ink',
+                          'flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-sm transition-colors',
+                          isSelected ? 'bg-well text-ink' : 'text-ink hover:bg-well/70',
                         )}
                       >
                         <input
@@ -291,10 +327,10 @@ export function ConversationSidebar({
                           href={`/${conversation.id}`}
                           onClick={onNavigate}
                           className={cn(
-                            'flex items-center gap-2 rounded-md px-2 py-1.5 pr-8 text-[0.8125rem] transition-colors',
+                            'flex items-center gap-2 rounded-xl px-2.5 py-2 pr-8 text-sm transition-colors',
                             active
-                              ? 'bg-raised text-ink'
-                              : 'text-muted hover:bg-raised hover:text-ink',
+                              ? 'bg-well font-medium text-ink'
+                              : 'text-ink/90 hover:bg-well/70 hover:text-ink',
                           )}
                         >
                           {project && (
@@ -306,18 +342,26 @@ export function ConversationSidebar({
                             </span>
                           )}
                           <span className="truncate">{conversation.title}</span>
+                          <span className="ml-auto hidden shrink-0 text-[11px] text-muted lg:group-hover:inline">
+                            {formatRelativeTime(conversation.last_message_at)}
+                          </span>
                         </Link>
-                        <div className="absolute top-1/2 right-1 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                        <div className="absolute top-1/2 right-1 -translate-y-1/2 opacity-100 transition-opacity focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 lg:opacity-0 lg:group-hover:opacity-100">
                           <Popover
                             side="bottom"
                             align="end"
-                            panelClassName="w-44"
-                            trigger={({ toggle }) => (
+                            solid
+                            panelClassName="w-40"
+                            trigger={({ open, toggle }) => (
                               <button
                                 type="button"
                                 onClick={toggle}
                                 aria-label={`Actions for ${conversation.title}`}
-                                className="cursor-pointer rounded-md p-1 text-muted hover:bg-surface hover:text-ink"
+                                aria-expanded={open}
+                                className={cn(
+                                  'cursor-pointer rounded-lg p-1.5 text-muted hover:bg-well hover:text-ink',
+                                  open && 'bg-well text-ink',
+                                )}
                               >
                                 <MoreHorizontal size={14} />
                               </button>
@@ -327,7 +371,7 @@ export function ConversationSidebar({
                               <>
                                 <button
                                   type="button"
-                                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] hover:bg-surface"
+                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] hover:bg-well"
                                   onClick={async () => {
                                     close();
                                     await toggleConversationPin(
@@ -337,29 +381,36 @@ export function ConversationSidebar({
                                     startTransition(() => router.refresh());
                                   }}
                                 >
-                                  {conversation.pinned ? <PinOff size={13} /> : <Pin size={13} />}
-                                  {conversation.pinned ? 'Unpin' : 'Pin'}
+                                  {conversation.pinned ? (
+                                    <PinOff size={14} className="shrink-0 text-muted" />
+                                  ) : (
+                                    <Pin size={14} className="shrink-0 text-muted" />
+                                  )}
+                                  <span>{conversation.pinned ? 'Unpin' : 'Pin'}</span>
                                 </button>
                                 <button
                                   type="button"
-                                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] hover:bg-surface"
+                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] hover:bg-well"
                                   onClick={() => {
                                     close();
                                     setRenameValue(conversation.title);
                                     setRenaming(conversation);
                                   }}
                                 >
-                                  <MoreHorizontal size={13} /> Rename
+                                  <Pencil size={14} className="shrink-0 text-muted" />
+                                  <span>Rename</span>
                                 </button>
+                                <div className="my-1 border-t border-line/70" />
                                 <button
                                   type="button"
-                                  className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] text-danger hover:bg-surface"
+                                  className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium text-danger hover:bg-danger/10"
                                   onClick={() => {
                                     close();
                                     setDeleting(conversation);
                                   }}
                                 >
-                                  <Trash2 size={13} /> Delete
+                                  <Trash2 size={14} className="shrink-0" />
+                                  <span>Delete</span>
                                 </button>
                               </>
                             )}
@@ -376,7 +427,7 @@ export function ConversationSidebar({
       </div>
 
       {selectMode && (
-        <div className="flex items-center gap-2 border-t border-line p-3">
+        <div className="flex items-center gap-2 border-t border-line/60 p-2">
           <Button
             variant="danger"
             className="flex-1"

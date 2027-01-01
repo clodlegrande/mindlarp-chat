@@ -1,7 +1,7 @@
 'use client';
 
-import { Check, Copy, FileIcon, NotebookPen, RefreshCw } from 'lucide-react';
 import { isToolUIPart } from 'ai';
+import { Check, Copy, FileIcon, NotebookPen, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 
 import { Markdown } from '@/components/chat/markdown';
@@ -48,7 +48,7 @@ export function MessageItem({
 
       <div
         className={cn(
-          isUser && 'max-w-[85%] rounded-2xl bg-line/60 px-4 py-2.5',
+          isUser && 'glass max-w-[88%] rounded-3xl px-4 py-2.5 sm:max-w-[80%] sm:px-5',
           !isUser && 'min-w-0',
         )}
       >
@@ -72,10 +72,7 @@ export function MessageItem({
           if (part.type === 'reasoning') {
             if (!part.text) return null;
             return (
-              <details
-                key={index}
-                className="my-2 rounded-md border border-line bg-surface px-3 py-2"
-              >
+              <details key={index} className="glass my-2 rounded-xl px-4 py-2.5">
                 <summary className="cursor-pointer text-xs text-muted select-none">
                   Reasoning
                 </summary>
@@ -94,12 +91,12 @@ export function MessageItem({
                 key={index}
                 src={part.url}
                 alt={part.filename ?? 'Attached image'}
-                className="my-2 max-h-64 rounded-md border border-line"
+                className="my-2 max-h-64 rounded-xl border border-line"
               />
             ) : (
               <span
                 key={index}
-                className="my-1 inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2.5 py-1 text-xs text-muted"
+                className="my-1 inline-flex items-center gap-1.5 rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted"
               >
                 <FileIcon size={12} /> {part.filename ?? 'attachment'}
               </span>
@@ -126,7 +123,7 @@ export function MessageItem({
             {message.metadata.notes.map((note) => (
               <span
                 key={note.id}
-                className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-0.5 text-[0.6875rem] text-muted"
+                className="inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-0.5 text-[0.6875rem] text-muted"
               >
                 <NotebookPen size={10} />
                 {note.title}
@@ -137,15 +134,15 @@ export function MessageItem({
       </div>
 
       {!isUser && text && (
-        <div className="mt-1 flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+        <div className="mt-1.5 flex items-center gap-0.5 opacity-100 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
           <button
             type="button"
             onClick={() => void copyText()}
             title={copied ? 'Copied' : 'Copy response'}
             aria-label={copied ? 'Copied' : 'Copy response'}
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-well hover:text-ink"
           >
-            {copied ? <Check size={13} /> : <Copy size={13} />}
+            {copied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
           </button>
           {isLast && !streaming && (
             <button
@@ -153,9 +150,9 @@ export function MessageItem({
               onClick={() => onRegenerate(message.id)}
               title="Regenerate response"
               aria-label="Regenerate response"
-              className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-muted transition-colors hover:bg-raised hover:text-ink"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-muted transition-colors hover:bg-well hover:text-ink"
             >
-              <RefreshCw size={13} />
+              <RefreshCw size={14} />
             </button>
           )}
         </div>

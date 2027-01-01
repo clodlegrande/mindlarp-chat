@@ -56,10 +56,11 @@ mindlarp-site on 2026-12-15 so the chat is self-contained; the site is
 marketing-only. The site's former `/api/chat-console` bridge and webhook route
 are gone.
 
-Limits: Free — 50 requests per day (`INFERENCE_DAILY_REQUEST_LIMIT_FREE`) and a
-rolling weekly cap of 50 coding/agent requests (`INFERENCE_WEEKLY_CODING_LIMIT_FREE`;
-agent mode and the coding model count too) · Pro 500/day · Plus 2500/day ·
-Studio 10000/day, overridable with `INFERENCE_DAILY_REQUEST_LIMIT_PRO/PLUS/STUDIO`.
+Limits (rolling 7-day window): Free — 20 requests per week
+(`INFERENCE_WEEKLY_REQUEST_LIMIT_FREE`) with a 5/week sub-cap on coding/agent
+requests (`INFERENCE_WEEKLY_CODING_LIMIT_FREE`; agent mode and the coding model
+count too) · Pro 250/week · Plus 1000/week · Studio 2500/week, overridable with
+`INFERENCE_WEEKLY_REQUEST_LIMIT_PRO/PLUS/STUDIO`.
 Output tokens are clamped server-side (`INFERENCE_MAX_OUTPUT_TOKENS`, default 8192).
 
 Subscriptions cancel automatically: users can schedule cancellation on

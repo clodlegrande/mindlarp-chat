@@ -20,7 +20,7 @@ export function SkillsManager({ skills }: { skills: Skill[] }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted">
           Custom skills are instruction packs you can toggle per chat.
         </p>
@@ -32,13 +32,16 @@ export function SkillsManager({ skills }: { skills: Skill[] }) {
       {error && <p className="text-xs text-danger">{error}</p>}
 
       {skills.length === 0 ? (
-        <p className="rounded-md border border-dashed border-line px-4 py-8 text-center text-sm text-muted">
-          No custom skills yet. Example: “Answer as a senior legal reviewer, cite clauses.”
-        </p>
+        <div className="surface-card rounded-2xl border-dashed px-5 py-8 text-center">
+          <p className="text-sm font-medium text-ink">No custom skills yet</p>
+          <p className="mt-1 text-xs text-muted">
+            Example: “Answer as a senior legal reviewer, cite clauses.”
+          </p>
+        </div>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-3.5 sm:grid-cols-2">
           {skills.map((skill) => (
-            <li key={skill.id} className="rounded-lg border border-line bg-raised p-4">
+            <li key={skill.id} className="surface-card rounded-2xl p-5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <h3 className="truncate text-sm font-semibold">{skill.name}</h3>
@@ -47,8 +50,8 @@ export function SkillsManager({ skills }: { skills: Skill[] }) {
                   )}
                 </div>
                 <span
-                  className={`shrink-0 rounded-sm px-1.5 py-0.5 text-[0.6875rem] font-medium ${
-                    skill.enabled ? 'bg-accent-soft text-accent' : 'bg-surface text-muted'
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium ${
+                    skill.enabled ? 'bg-ink text-paper' : 'bg-well text-muted'
                   }`}
                 >
                   {skill.enabled ? 'available' : 'disabled'}

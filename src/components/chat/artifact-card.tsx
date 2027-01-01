@@ -32,7 +32,7 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactToolOutput }) {
   return (
     <>
       <div className="rise-in my-2 flex items-center gap-3 rounded-lg border border-line bg-raised p-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-well text-ink">
           <Icon size={18} />
         </span>
         <div className="min-w-0 flex-1">
@@ -74,7 +74,7 @@ export function ArtifactCard({ artifact }: { artifact: ArtifactToolOutput }) {
               href={artifact.previewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-medium text-ink hover:underline"
             >
               Open in new tab <ExternalLink size={12} />
             </a>

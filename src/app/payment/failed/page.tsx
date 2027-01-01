@@ -7,14 +7,19 @@ export const metadata = {
 
 export default function PaymentFailedPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center px-5 py-16">
-      <section className="w-full max-w-xl rounded-2xl border border-white/10 bg-white/[0.04] p-8 text-center sm:p-10">
-        <p className="mb-3 text-xs uppercase tracking-[0.2em] text-white/50">MindLarp · Payment</p>
-        <h1 className="text-3xl font-semibold text-white">Payment was not completed</h1>
-        <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-white/65">
+    <main className="chat-ambient flex min-h-dvh items-center justify-center px-4 py-12">
+      <section className="surface-card flex w-full max-w-xl flex-col items-center rounded-3xl p-7 text-center sm:p-10">
+        <p className="label mb-2">MindLarp · Payment</p>
+        <h1 className="text-3xl font-semibold tracking-tight text-ink">
+          Payment was not completed
+        </h1>
+        <p className="mx-auto mt-4 max-w-md text-base leading-7 text-muted">
           RollyPay did not return a completed payment. No subscription is activated from this page.
         </p>
-        <Link href="/billing" className="mt-8 inline-flex rounded-lg bg-white px-5 py-3 text-sm font-medium text-black">
+        <Link
+          href="/billing"
+          className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-sm font-medium text-paper transition-opacity hover:opacity-85"
+        >
           Return to billing
         </Link>
       </section>

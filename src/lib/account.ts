@@ -204,6 +204,19 @@ export async function countApiUsageToday(accountId: string): Promise<number> {
   return count ?? 0;
 }
 
+/** API requests recorded against the canonical account in the rolling 7-day window. */
+export async function countApiUsageThisWeek(accountId: string): Promise<number> {
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
+  const { count, error } = await createAdminClient()
+    .schema('mindlarp')
+    .from('usage_events')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', accountId)
+    .gte('created_at', weekAgo);
+  if (error) dbUnavailable();
+  return count ?? 0;
+}
+
 /** Create checkout through the main-site billing API; RollyPay credentials stay on mindlarp-site. */
 export async function createCheckout(
   user: User,

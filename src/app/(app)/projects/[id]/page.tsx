@@ -53,8 +53,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const colors = colorClasses(typedProject.color);
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl px-4 py-8 md:px-8">
+    <div className="workspace-ambient h-full overflow-y-auto">
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10 md:px-6">
         <Link href="/projects" className="label hover:text-ink">
           ← Projects
         </Link>
@@ -63,7 +63,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           <div className="flex items-start gap-4">
             <span
               className={cn(
-                'flex h-12 w-12 shrink-0 items-center justify-center rounded-lg',
+                'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl',
                 colors.soft,
                 colors.text,
               )}
@@ -71,7 +71,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               <ProjectIcon icon={typedProject.icon} size={22} />
             </span>
             <div>
-              <h1 className="font-display text-3xl">{typedProject.name}</h1>
+              <h1 className="text-2xl font-semibold tracking-tight">{typedProject.name}</h1>
               {typedProject.description && (
                 <p className="mt-1 max-w-lg text-sm text-muted">{typedProject.description}</p>
               )}
@@ -92,7 +92,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <section className="mb-8">
           <h2 className="label mb-3">Instructions</h2>
           {typedProject.instructions ? (
-            <p className="rounded-lg border border-line bg-raised px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap">
+            <p className="surface-card rounded-2xl px-5 py-4 text-sm leading-relaxed whitespace-pre-wrap">
               {typedProject.instructions}
             </p>
           ) : (
@@ -112,12 +112,12 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           {(conversationsResult.data ?? []).length === 0 ? (
             <p className="text-sm text-muted">No chats in this project yet.</p>
           ) : (
-            <ul className="divide-y divide-line rounded-lg border border-line bg-raised">
+            <ul className="surface-card divide-y divide-line overflow-hidden rounded-2xl">
               {(conversationsResult.data as Conversation[]).map((conversation) => (
                 <li key={conversation.id}>
                   <Link
-                    href={`/chat/${conversation.id}`}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-surface"
+                    href={`/${conversation.id}`}
+                    className="flex items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-well"
                   >
                     <span className="truncate">{conversation.title}</span>
                     <span className="shrink-0 text-xs text-muted">

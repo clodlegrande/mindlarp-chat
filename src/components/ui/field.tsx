@@ -28,7 +28,7 @@ export function Field({
 }
 
 const inputClasses =
-  'w-full rounded-md border border-line bg-raised px-3 py-2 text-sm text-ink placeholder:text-muted/70 transition-colors focus:border-accent focus:outline-none disabled:opacity-50';
+  'w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-[0.9375rem] text-ink placeholder:text-muted/60 transition-[border-color,box-shadow] focus:border-muted/60 focus:outline-none focus:ring-2 focus:ring-ink/10 disabled:opacity-50';
 
 export function Input({ className, ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input className={cn(inputClasses, className)} {...props} />;

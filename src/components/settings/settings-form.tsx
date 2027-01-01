@@ -54,7 +54,7 @@ export function SaveBar({
         Save changes
       </Button>
       {saved && (
-        <span className="flex items-center gap-1 text-xs text-accent">
+        <span className="flex items-center gap-1 text-xs text-success">
           <Check size={13} /> Saved
         </span>
       )}

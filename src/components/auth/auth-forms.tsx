@@ -30,7 +30,10 @@ function AuthError() {
 
   if (!message) return null;
   return (
-    <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
+    <p
+      role="alert"
+      className="rounded-xl border border-danger/30 px-3.5 py-2.5 text-xs text-danger"
+    >
       {message}
     </p>
   );
@@ -108,7 +111,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
           value={email}
           onChange={(event) => setEmail(event.target.value)}
           placeholder="you@example.com"
-          className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
+          className="h-12 rounded-xl border border-line bg-raised px-4 outline-none transition-[border-color,box-shadow] focus:border-muted/60 focus:ring-2 focus:ring-ink/10"
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm">
@@ -126,7 +129,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
                 ? `At least ${MIN_PASSWORD_LENGTH} characters, with letters, numbers and a symbol`
                 : 'Your password'
             }
-            className="h-10 w-full rounded-md border border-line bg-raised px-3 pr-10 outline-none transition focus:border-accent"
+            className="h-12 w-full rounded-xl border border-line bg-raised px-4 pr-10 outline-none transition-[border-color,box-shadow] focus:border-muted/60 focus:ring-2 focus:ring-ink/10"
           />
           <button
             type="button"
@@ -140,18 +143,21 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
         </div>
       </label>
       {error && (
-        <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
+        <p
+          role="alert"
+          className="rounded-xl border border-danger/30 px-3.5 py-2.5 text-xs text-danger"
+        >
           {error}
         </p>
       )}
       {message && (
-        <p role="status" className="rounded-md border border-line px-3 py-2 text-xs text-muted">
+        <p role="status" className="rounded-xl border border-line px-3.5 py-2.5 text-xs text-muted">
           {message}
         </p>
       )}
       {!isSignUp && (
         <div className="-mt-1 text-right text-xs">
-          <Link href="/forgot-password" className="text-accent hover:underline">
+          <Link href="/forgot-password" className="font-medium text-ink hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -159,7 +165,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <button
         type="submit"
         disabled={busy}
-        className="mt-1 flex h-10 items-center justify-center rounded-md bg-ink text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-1 flex h-12 items-center justify-center rounded-full bg-ink text-[15px] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
       </button>
@@ -202,9 +208,11 @@ export function ForgotPasswordForm() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="font-display text-3xl">Reset password</h1>
-        <p className="mt-1 text-sm text-muted">Enter the email address linked to your MindLarp account.</p>
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">Reset password</h1>
+        <p className="mt-1 text-sm text-muted">
+          Enter the email address linked to your MindLarp account.
+        </p>
       </div>
       <form onSubmit={submit} className="flex flex-col gap-3">
         <label className="flex flex-col gap-1.5 text-sm">
@@ -216,21 +224,38 @@ export function ForgotPasswordForm() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@example.com"
-            className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
+            className="h-12 rounded-xl border border-line bg-raised px-4 outline-none transition-[border-color,box-shadow] focus:border-muted/60 focus:ring-2 focus:ring-ink/10"
           />
         </label>
-        {error && <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">{error}</p>}
-        {message && <p role="status" className="rounded-md border border-line px-3 py-2 text-xs text-muted">{message}</p>}
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-danger/30 px-3.5 py-2.5 text-xs text-danger"
+          >
+            {error}
+          </p>
+        )}
+        {message && (
+          <p
+            role="status"
+            className="rounded-xl border border-line px-3.5 py-2.5 text-xs text-muted"
+          >
+            {message}
+          </p>
+        )}
         <button
           type="submit"
           disabled={busy}
-          className="flex h-10 items-center justify-center rounded-md bg-ink text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-12 items-center justify-center rounded-full bg-ink text-[15px] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? 'Sending…' : 'Send reset link'}
         </button>
       </form>
       <p className="text-center text-sm text-muted">
-        Remembered your password? <Link href="/sign-in" className="text-accent hover:underline">Sign in</Link>
+        Remembered your password?{' '}
+        <Link href="/sign-in" className="font-medium text-ink hover:underline">
+          Sign in
+        </Link>
       </p>
     </div>
   );
@@ -247,10 +272,14 @@ export function ResetPasswordForm() {
 
   useEffect(() => {
     let active = true;
-    createClient().auth.getSession().then(({ data }) => {
-      if (active) setReady(Boolean(data.session));
-    });
-    return () => { active = false; };
+    createClient()
+      .auth.getSession()
+      .then(({ data }) => {
+        if (active) setReady(Boolean(data.session));
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -287,16 +316,24 @@ export function ResetPasswordForm() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="font-display text-3xl">Choose a new password</h1>
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">Choose a new password</h1>
         <p className="mt-1 text-sm text-muted">Create a new password for your MindLarp account.</p>
       </div>
       {ready === false ? (
         <div className="flex flex-col gap-4">
-          <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
+          <p
+            role="alert"
+            className="rounded-xl border border-danger/30 px-3.5 py-2.5 text-xs text-danger"
+          >
             This reset link is invalid or expired. Request a new one to continue.
           </p>
-          <Link href="/forgot-password" className="text-center text-sm text-accent hover:underline">Request another link</Link>
+          <Link
+            href="/forgot-password"
+            className="text-center text-sm font-medium text-ink hover:underline"
+          >
+            Request another link
+          </Link>
         </div>
       ) : (
         <form onSubmit={submit} className="flex flex-col gap-3">
@@ -310,7 +347,7 @@ export function ResetPasswordForm() {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               placeholder={`At least ${MIN_PASSWORD_LENGTH} characters, with letters, numbers and a symbol`}
-              className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
+              className="h-12 rounded-xl border border-line bg-raised px-4 outline-none transition-[border-color,box-shadow] focus:border-muted/60 focus:ring-2 focus:ring-ink/10"
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm">
@@ -323,15 +360,29 @@ export function ResetPasswordForm() {
               value={confirmPassword}
               onChange={(event) => setConfirmPassword(event.target.value)}
               placeholder="Repeat your password"
-              className="h-10 rounded-md border border-line bg-raised px-3 outline-none transition focus:border-accent"
+              className="h-12 rounded-xl border border-line bg-raised px-4 outline-none transition-[border-color,box-shadow] focus:border-muted/60 focus:ring-2 focus:ring-ink/10"
             />
           </label>
-          {error && <p role="alert" className="rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">{error}</p>}
-          {message && <p role="status" className="rounded-md border border-line px-3 py-2 text-xs text-muted">{message}</p>}
+          {error && (
+            <p
+              role="alert"
+              className="rounded-xl border border-danger/30 px-3.5 py-2.5 text-xs text-danger"
+            >
+              {error}
+            </p>
+          )}
+          {message && (
+            <p
+              role="status"
+              className="rounded-xl border border-line px-3.5 py-2.5 text-xs text-muted"
+            >
+              {message}
+            </p>
+          )}
           <button
             type="submit"
             disabled={busy || ready !== true}
-            className="flex h-10 items-center justify-center rounded-md bg-ink text-sm font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-12 items-center justify-center rounded-full bg-ink text-[15px] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? 'Saving…' : 'Save new password'}
           </button>
@@ -344,8 +395,8 @@ export function ResetPasswordForm() {
 export function SignInForm() {
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="font-display text-3xl">Sign in</h1>
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">Sign in</h1>
         <p className="mt-1 text-sm text-muted">Sign in to your MindLarp account.</p>
       </div>
       <AuthError />
@@ -357,7 +408,10 @@ export function SignInForm() {
       </div>
       <OAuthButtons />
       <p className="text-center text-sm text-muted">
-        New here? <Link href="/sign-up" className="text-accent hover:underline">Create an account</Link>
+        New here?{' '}
+        <Link href="/sign-up" className="font-medium text-ink hover:underline">
+          Create an account
+        </Link>
       </p>
     </div>
   );
@@ -366,9 +420,11 @@ export function SignInForm() {
 export function SignUpForm() {
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="font-display text-3xl">Create account</h1>
-        <p className="mt-1 text-sm text-muted">Use your email and a password, or continue with a provider.</p>
+      <div className="text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">Create account</h1>
+        <p className="mt-1 text-sm text-muted">
+          Use your email and a password, or continue with a provider.
+        </p>
       </div>
       <AuthError />
       <PasswordForm mode="sign-up" />
@@ -379,7 +435,10 @@ export function SignUpForm() {
       </div>
       <OAuthButtons />
       <p className="text-center text-sm text-muted">
-        Already registered? <Link href="/sign-in" className="text-accent hover:underline">Sign in</Link>
+        Already registered?{' '}
+        <Link href="/sign-in" className="font-medium text-ink hover:underline">
+          Sign in
+        </Link>
       </p>
     </div>
   );

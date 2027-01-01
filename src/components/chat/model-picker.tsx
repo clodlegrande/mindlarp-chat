@@ -1,7 +1,8 @@
 'use client';
 
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Sparkles } from 'lucide-react';
 
+import { useShell } from '@/components/layout/app-shell';
 import { Popover } from '@/components/ui/popover';
 import { GATEWAY_MODELS, modelLabel } from '@/lib/models';
 import { cn } from '@/lib/utils';
@@ -13,21 +14,24 @@ export function ModelPicker({
   currentModel: string;
   onSelect: (model: string) => void;
 }) {
+  const { quota, openUpgrade } = useShell();
   const currentLabel = currentModel ? modelLabel(currentModel) : 'Select model';
 
   return (
     <Popover
       align="start"
-      panelClassName="w-64"
+      side="bottom"
+      panelClassName="w-68"
       trigger={({ open, toggle }) => (
         <button
           type="button"
           onClick={toggle}
           aria-expanded={open}
-          className="flex h-8 w-[6.25rem] max-w-[6.25rem] shrink-0 cursor-pointer items-center gap-1 rounded-md border border-transparent bg-transparent px-1.5 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-ink sm:w-auto sm:max-w-52 sm:gap-1.5 sm:px-2.5"
+          className="flex h-9 max-w-56 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[15px] font-medium text-ink transition-colors hover:bg-well"
         >
+          <span className="agent-dot h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden />
           <span className="truncate">{currentLabel}</span>
-          <ChevronDown size={12} className="shrink-0 text-muted" />
+          <ChevronDown size={14} className="shrink-0 text-muted" />
         </button>
       )}
     >
@@ -45,22 +49,52 @@ export function ModelPicker({
                   close();
                 }}
                 className={cn(
-                  'flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] transition-colors hover:bg-surface',
-                  selected && 'bg-accent-soft',
+                  'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-sm transition-colors hover:bg-well',
+                  selected && 'bg-well',
                 )}
               >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate">{model.label}</span>
-                  {model.comingSoon && (
-                    <span className="shrink-0 rounded-full border border-line px-1.5 py-px text-[10px] text-muted">
-                      Coming soon
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate font-medium">{model.label}</span>
+                    {model.comingSoon && (
+                      <span className="shrink-0 rounded-full border border-line px-1.5 py-px text-[10px] text-muted">
+                        Coming soon
+                      </span>
+                    )}
+                  </span>
+                  {model.contextWindow && (
+                    <span className="block text-[11px] text-muted">
+                      {Math.round(model.contextWindow / 1000)}K context window
                     </span>
                   )}
                 </span>
-                {selected && <Check size={13} className="shrink-0 text-accent" />}
+                {selected && <Check size={14} className="shrink-0 text-ink" />}
               </button>
             );
           })}
+          {!quota.active && (
+            <div className="mt-1.5 border-t border-line/70 pt-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  close();
+                  openUpgrade('Unlock 250–2,500 requests/week, 8K replies and 24-step Coding.');
+                }}
+                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent/10 px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent/15"
+              >
+                <span className="min-w-0">
+                  <span className="flex items-center gap-1 font-semibold text-accent">
+                    <Sparkles size={12} className="shrink-0" />
+                    Unlock Pro limits
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-muted">
+                    250/wk · 8K replies · 24-step Coding
+                  </span>
+                </span>
+                <span className="shrink-0 text-[11px] font-semibold text-accent">$19</span>
+              </button>
+            </div>
+          )}
         </div>
       )}
     </Popover>

@@ -100,7 +100,7 @@ export function PasswordForm({
   }
 
   return (
-    <section className="mb-6 max-w-xl rounded-lg border border-line bg-raised p-5">
+    <section className="surface-card mb-6 max-w-xl rounded-2xl p-5 sm:p-6">
       <h2 className="text-sm font-semibold">Password</h2>
       <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
         {hasPassword

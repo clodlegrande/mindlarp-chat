@@ -2,7 +2,21 @@
 
 import { useChat } from '@ai-sdk/react';
 import { DefaultChatTransport, isToolUIPart } from 'ai';
-import { AlertCircle, NotebookPen, Sparkles, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowUpRight,
+  CalendarDays,
+  FileText,
+  LayoutDashboard,
+  Menu,
+  NotebookPen,
+  PanelLeftOpen,
+  Presentation,
+  Sparkles,
+  SquarePen,
+  X,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -13,9 +27,10 @@ import { ModelPicker } from '@/components/chat/model-picker';
 import { NotesPicker, type NoteOption } from '@/components/chat/notes-picker';
 import { SkillsPicker } from '@/components/chat/skills-picker';
 import { TaskPlanCard, TOOL_LABELS, type TaskPlan } from '@/components/chat/tool-part';
+import { useShell } from '@/components/layout/app-shell';
 import { ProjectIcon } from '@/components/project-icon';
 import { AgentSteps, CodingSteps, Spinner } from '@/components/ui/misc';
-import { updateConversationSettings } from '@/lib/actions/conversations';
+import { createConversation, updateConversationSettings } from '@/lib/actions/conversations';
 import { MAX_SELECTED_NOTES } from '@/lib/limits';
 import { CODE_MODEL, DEFAULT_MODEL, GATEWAY_PROVIDER } from '@/lib/models';
 import { isAgentMode, modeMeta } from '@/lib/modes';
@@ -24,10 +39,30 @@ import type { ChatMode, ChatUIMessage, Conversation, Project, Skill } from '@/li
 import { cn } from '@/lib/utils';
 
 const SUGGESTIONS = [
-  'Write a one-page project brief as a PDF',
-  'Build a 6-slide pitch deck for a product idea',
-  'Draft a launch plan for next month',
-  'Make a self-contained HTML status dashboard',
+  {
+    title: 'Project brief PDF',
+    subtitle: 'One-page executive summary',
+    prompt: 'Write a one-page project brief as a PDF',
+    icon: FileText,
+  },
+  {
+    title: '6-slide pitch deck',
+    subtitle: 'Presentation for a new product idea',
+    prompt: 'Build a 6-slide pitch deck for a product idea',
+    icon: Presentation,
+  },
+  {
+    title: 'Monthly launch plan',
+    subtitle: 'Milestones, channels and rollout steps',
+    prompt: 'Draft a launch plan for next month',
+    icon: CalendarDays,
+  },
+  {
+    title: 'HTML status dashboard',
+    subtitle: 'Self-contained interactive metrics view',
+    prompt: 'Make a self-contained HTML status dashboard',
+    icon: LayoutDashboard,
+  },
 ];
 
 export function ChatView({
@@ -46,11 +81,13 @@ export function ChatView({
   sendOnEnter: boolean;
 }) {
   const router = useRouter();
+  const { openDrawer, sidebarCollapsed, expandSidebar, quota, openUpgrade } = useShell();
   const [model, setModel] = useState(conversation.model);
   const [mode, setMode] = useState<ChatMode>(conversation.mode);
   const [enabledSkills, setEnabledSkills] = useState(conversation.enabled_skills);
   const [selectedNotes, setSelectedNotes] = useState<string[]>([]);
   const [actionError, setActionError] = useState('');
+  const [creatingChat, setCreatingChat] = useState(false);
 
   const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
     id: conversation.id,
@@ -64,6 +101,8 @@ export function ChatView({
   const streaming = status === 'streaming' || status === 'submitted';
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(true);
+  const [showScrollDown, setShowScrollDown] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
 
   const agentWorking = streaming && isAgentMode(mode);
   const coding = mode === 'coding';
@@ -104,13 +143,20 @@ export function ChatView({
     }
   }, [messages, status]);
 
-  const errorMessage = useMemo(() => {
-    if (!error) return '';
+  const { errorMessage, isQuotaError } = useMemo(() => {
+    if (!error) return { errorMessage: '', isQuotaError: false };
     try {
-      const parsed = JSON.parse(error.message) as { error?: string };
-      return parsed.error ?? error.message;
+      const parsed = JSON.parse(error.message) as { error?: string; code?: string };
+      const msg = parsed.error ?? error.message;
+      return {
+        errorMessage: msg,
+        isQuotaError: parsed.code === 'quota_exceeded' || /limit reached/i.test(msg),
+      };
     } catch {
-      return error.message;
+      return {
+        errorMessage: error.message,
+        isQuotaError: /limit reached/i.test(error.message),
+      };
     }
   }, [error]);
 
@@ -119,6 +165,22 @@ export function ChatView({
   ) {
     const result = await updateConversationSettings(conversation.id, patch);
     if (!result.ok) setActionError(result.error);
+  }
+
+  async function handleQuickNewChat() {
+    if (creatingChat) return;
+    if (messages.length === 0) {
+      document.querySelector<HTMLTextAreaElement>('.chat-composer textarea')?.focus();
+      return;
+    }
+    setCreatingChat(true);
+    const result = await createConversation(project?.id);
+    setCreatingChat(false);
+    if (result.ok && result.data) {
+      router.push(`/${result.data}`);
+    } else if (!result.ok) {
+      setActionError(result.error);
+    }
   }
 
   function handleSelectModel(nextModel: string) {
@@ -175,9 +237,9 @@ export function ChatView({
           return (
             <span
               key={id}
-              className="inline-flex items-center gap-1.5 rounded-md border border-line bg-surface px-2 py-1 text-xs"
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs"
             >
-              <NotebookPen size={11} className="text-muted" />
+              <NotebookPen size={11} className="text-accent" />
               {note.title}
               <button
                 type="button"
@@ -197,23 +259,10 @@ export function ChatView({
     <div className="mx-auto w-full max-w-3xl">
       {coding && latestPlan && <TaskPlanCard plan={latestPlan} className="mb-2" />}
       {agentWorking && (
-        <div
-          className={cn(
-            'rise-in mb-2 flex items-center gap-2.5 rounded-md border px-3 py-1.5 text-xs font-medium',
-            coding
-              ? 'mode-coding-banner border-line bg-surface text-muted'
-              : 'border-line bg-surface text-muted',
-          )}
-        >
+        <div className="glass shimmer rise-in mb-3 flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium text-muted">
           {coding ? <CodingSteps /> : <AgentSteps />}
           <span>{activeToolLabel ? `${activeToolLabel}…` : 'Agent is working…'}</span>
-          <span
-            className={cn(
-              'ml-auto h-0.5 w-16 rounded-full bg-accent/20',
-              coding ? 'mode-coding-track' : 'agent-track',
-            )}
-            aria-hidden
-          />
+          <span className="agent-track ml-auto h-0.5 w-16 rounded-full bg-ink/15" aria-hidden />
         </div>
       )}
       <Composer
@@ -224,7 +273,6 @@ export function ChatView({
         onStop={() => void stop()}
         toolbar={
           <>
-            <ModelPicker currentModel={model} onSelect={handleSelectModel} />
             <NotesPicker notes={notes} selected={selectedNotes} onToggle={handleToggleNote} />
             <SkillsPicker
               enabled={enabledSkills}
@@ -235,63 +283,155 @@ export function ChatView({
           </>
         }
       />
-      <p className="mt-2 text-center text-[11px] text-muted/75">
-        {isAgentMode(mode)
-          ? modeMeta(mode).description
-          : 'Enter to send · Shift+Enter for a new line'}
-      </p>
+      {isAgentMode(mode) ? (
+        <p className="mt-2 text-center text-[11px] text-muted">
+          {modeMeta(mode).description}
+          {!quota.active && (
+            <>
+              {' · '}
+              <button
+                type="button"
+                onClick={() =>
+                  openUpgrade('Free allows 5 Agent/Coding runs per week. Unlock 250–2,500/wk & 2× deeper steps.')
+                }
+                className="cursor-pointer font-medium text-accent hover:underline"
+              >
+                5/wk on Free — unlock 250+/wk & 2× steps →
+              </button>
+            </>
+          )}
+        </p>
+      ) : (
+        <p className="mt-2 hidden text-center text-[11px] text-muted/75 sm:block">
+          Enter to send · Shift+Enter for a new line
+        </p>
+      )}
     </div>
   );
 
-  return (
-    <div className={cn('flex h-full min-w-0 flex-col', coding && 'mode-coding-shell')}>
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line/70 bg-paper px-4 md:px-5">
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-ink">
-          {conversation.title}
-        </h1>
-        {isAgentMode(mode) && (
-          <span
-            className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded-full border border-line px-2.5 py-1 text-[11px] font-medium',
-              coding ? 'mode-coding-badge' : 'bg-surface text-muted',
-            )}
-          >
-            {coding ? <CodingSteps /> : <AgentSteps />}
-            {modeMeta(mode).label}
-          </span>
-        )}
-        {project && (
-          <a
-            href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/projects/${project.id}`}
-            className={cn(
-              'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium',
-              colorClasses(project.color).soft,
-              colorClasses(project.color).text,
-            )}
-          >
-            <ProjectIcon icon={project.icon} size={12} />
-            <span className="hidden sm:inline">{project.name}</span>
-          </a>
-        )}
-      </header>
-
-      {(errorMessage || actionError) && (
-        <div className="rise-in flex items-start gap-2 border-b border-line bg-danger/5 px-4 py-2.5 text-[13px] md:px-5">
-          <AlertCircle size={15} className="mt-0.5 shrink-0 text-danger" />
-          <p className="flex-1">{errorMessage || actionError}</p>
+  const errorBanner =
+    errorMessage || actionError ? (
+      <div className="glass rise-in sticky top-15 z-10 mx-3 mt-2 flex flex-wrap items-center gap-2 rounded-xl bg-danger/10 px-4 py-2.5 text-[13px] md:mx-5">
+        <AlertCircle size={15} className="shrink-0 text-danger" />
+        <p className="min-w-0 flex-1">{errorMessage || actionError}</p>
+        {isQuotaError && !quota.active && (
           <button
             type="button"
-            aria-label="Dismiss error"
-            className="cursor-pointer text-muted hover:text-ink"
-            onClick={() => {
-              clearError();
-              setActionError('');
-            }}
+            onClick={() => openUpgrade('Raise your weekly quota up to 2,500 requests/week.')}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
           >
-            <X size={14} />
+            <Sparkles size={12} />
+            Upgrade now
+          </button>
+        )}
+        <button
+          type="button"
+          aria-label="Dismiss error"
+          className="cursor-pointer text-muted hover:text-ink"
+          onClick={() => {
+            clearError();
+            setActionError('');
+          }}
+        >
+          <X size={14} />
+        </button>
+      </div>
+    ) : null;
+
+  return (
+    <div className="chat-ambient relative flex h-full min-w-0 flex-col">
+      <header className="glass absolute inset-x-0 top-0 z-20 flex h-13 items-center gap-1.5 rounded-none border-x-0 border-t-0 px-2.5 sm:h-14 sm:gap-2 sm:px-4 md:px-5">
+        <button
+          type="button"
+          onClick={openDrawer}
+          aria-label="Open menu"
+          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink lg:hidden"
+        >
+          <Menu size={18} />
+        </button>
+        {sidebarCollapsed && (
+          <button
+            type="button"
+            onClick={expandSidebar}
+            title="Show sidebar"
+            aria-label="Show sidebar"
+            className="hidden h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink lg:flex"
+          >
+            <PanelLeftOpen size={17} />
+          </button>
+        )}
+        <ModelPicker currentModel={model} onSelect={handleSelectModel} />
+        {messages.length > 0 && (
+          <h1 className="hidden min-w-0 flex-1 truncate text-sm text-muted sm:block">
+            {conversation.title}
+          </h1>
+        )}
+        {!quota.active && messages.length === 0 && (
+          <button
+            type="button"
+            onClick={() => openUpgrade()}
+            className="hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3.5 text-xs font-medium text-accent transition-colors hover:bg-accent/15 sm:mx-auto sm:inline-flex"
+          >
+            <Sparkles size={12} className="shrink-0" />
+            <span>Get Pro · 250/wk</span>
+          </button>
+        )}
+        <div
+          className={cn(
+            'flex shrink-0 items-center gap-1.5 sm:gap-2',
+            (quota.active || messages.length > 0) && 'ml-auto',
+            !quota.active && messages.length === 0 && 'ml-auto sm:ml-0',
+          )}
+        >
+          {isAgentMode(mode) && (
+            <span className="glass flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink sm:px-3 sm:py-1.5">
+              {coding ? <CodingSteps /> : <AgentSteps />}
+              <span className="hidden xs:inline sm:inline">{modeMeta(mode).short}</span>
+            </span>
+          )}
+          {project && (
+            <a
+              href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/projects/${project.id}`}
+              className={cn(
+                'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium sm:px-3 sm:py-1.5',
+                colorClasses(project.color).soft,
+                colorClasses(project.color).text,
+              )}
+            >
+              <ProjectIcon icon={project.icon} size={12} />
+              <span className="hidden sm:inline">{project.name}</span>
+            </a>
+          )}
+          {!quota.active && (
+            <button
+              type="button"
+              onClick={() => openUpgrade()}
+              className={cn(
+                'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 text-xs font-medium text-accent transition-colors hover:bg-accent/15',
+                messages.length === 0 && 'sm:hidden',
+              )}
+            >
+              <Sparkles size={12} className="shrink-0" />
+              <span>Upgrade</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void handleQuickNewChat()}
+            disabled={creatingChat}
+            aria-label="Start new chat"
+            title="New chat"
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-muted transition-colors hover:bg-well hover:text-ink disabled:opacity-50 lg:hidden"
+          >
+            {creatingChat ? <Spinner className="h-3.5 w-3.5" /> : <SquarePen size={16} />}
           </button>
         </div>
-      )}
+        <span
+          aria-hidden
+          className=" absolute bottom-0 left-0 h-[1.5px] bg-accent/70 transition-[width] duration-150"
+          style={{ width: `${scrollProgress}%` }}
+        />
+      </header>
 
       {messages.length === 0 ? (
         <div
@@ -301,23 +441,40 @@ export function ChatView({
             stickToBottom.current =
               element.scrollHeight - element.scrollTop - element.clientHeight < 80;
           }}
-          className="relative min-h-0 flex-1 overflow-y-auto"
+          className="relative min-h-0 flex-1 overflow-y-auto pt-13 sm:pt-14"
         >
-          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-4 py-10 text-center md:px-6">
-            <Sparkles size={32} strokeWidth={1.5} className="text-accent" />
-            <h2 className="mt-4 font-display text-[2.75rem] leading-[1.05] text-ink sm:text-[3.25rem]">
-              How can I help?
+          {errorBanner}
+          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-3.5 py-6 sm:px-6 sm:py-10">
+            <h2 className="word-in text-center text-2xl font-semibold tracking-tight text-balance text-ink sm:text-4xl">
+              {"What's on your mind today?".split(' ').map((word, index, words) => (
+                <span key={index}>
+                  {word}
+                  {index < words.length - 1 ? String.fromCharCode(160) : ''}
+                </span>
+              ))}
             </h2>
-            <div className="mt-8 w-full max-w-2xl text-left">{composerBlock}</div>
-            <div className="mt-5 flex max-w-2xl flex-wrap justify-center gap-2">
+            <div className="mt-6 w-full max-w-2xl text-left sm:mt-8">{composerBlock}</div>
+            <div className="stagger mt-4 grid w-full max-w-2xl grid-cols-1 gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-2.5">
               {SUGGESTIONS.map((suggestion) => (
                 <button
-                  key={suggestion}
+                  key={suggestion.prompt}
                   type="button"
-                  onClick={() => handleSend(suggestion, [])}
-                  className="cursor-pointer rounded-full border border-line bg-transparent px-3.5 py-1.5 text-[13px] text-muted transition-colors hover:bg-surface hover:text-ink"
+                  onClick={() => handleSend(suggestion.prompt, [])}
+                  className="glass lift group flex cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors hover:border-ink/15 hover:bg-ink/[0.04] sm:px-4 sm:py-3"
                 >
-                  {suggestion}
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-surface/80 text-muted transition-colors group-hover:border-accent/30 group-hover:bg-accent/10 group-hover:text-accent sm:h-9 sm:w-9">
+                    <suggestion.icon size={15} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-medium text-ink sm:text-sm">
+                      {suggestion.title}
+                    </span>
+                    <span className="block truncate text-xs text-muted">{suggestion.subtitle}</span>
+                  </span>
+                  <ArrowUpRight
+                    size={14}
+                    className="shrink-0 text-muted/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink"
+                  />
                 </button>
               ))}
             </div>
@@ -329,22 +486,16 @@ export function ChatView({
             ref={scrollRef}
             onScroll={(event) => {
               const element = event.currentTarget;
-              stickToBottom.current =
-                element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+              const stick = element.scrollHeight - element.scrollTop - element.clientHeight < 80;
+              stickToBottom.current = stick;
+              setShowScrollDown(!stick);
+              const max = element.scrollHeight - element.clientHeight;
+              setScrollProgress(max > 0 ? (element.scrollTop / max) * 100 : 0);
             }}
-            className="relative min-h-0 flex-1 overflow-y-auto"
+            className="relative min-h-0 flex-1 overflow-y-auto pt-13 pb-48 sm:pt-14"
           >
-            {isAgentMode(mode) && (
-              <div
-                aria-hidden
-                className={cn(
-                  'agent-ambient',
-                  coding ? 'agent-ambient-coding' : 'agent-ambient-agent',
-                  agentWorking && 'agent-ambient-active',
-                )}
-              />
-            )}
-            <div className="relative mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-7 md:px-6">
+            {errorBanner}
+            <div className="thread-stagger relative mx-auto flex w-full max-w-3xl flex-col gap-7 px-3.5 py-6 sm:gap-8 sm:px-6 sm:py-8">
               {messages.map((message, index) => (
                 <MessageItem
                   key={message.id}
@@ -355,7 +506,7 @@ export function ChatView({
                 />
               ))}
               {status === 'submitted' && (
-                <div className="flex w-fit items-center gap-2 rounded-md border border-line bg-surface px-3 py-2 text-[13px] text-muted">
+                <div className="glass shimmer flex w-fit items-center gap-2 rounded-full px-4 py-2 text-[13px] text-muted">
                   {coding ? (
                     <>
                       <CodingSteps /> Coding agent is planning…
@@ -374,8 +525,28 @@ export function ChatView({
             </div>
           </div>
 
-          <div className="shrink-0 bg-paper px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 md:px-6">
-            {composerBlock}
+          <div className="composer-dock pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pt-8 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-[max(1rem,env(safe-area-inset-bottom))] md:px-8">
+            <div className="pointer-events-auto relative">
+              {showScrollDown && (
+                <button
+                  type="button"
+                  aria-label="Scroll to latest messages"
+                  title="Scroll to latest"
+                  onClick={() => {
+                    const element = scrollRef.current;
+                    if (element) {
+                      element.scrollTo({ top: element.scrollHeight, behavior: 'smooth' });
+                    }
+                    stickToBottom.current = true;
+                    setShowScrollDown(false);
+                  }}
+                  className="glass rise-in absolute -top-12 left-1/2 flex h-9 w-9 -translate-x-1/2 cursor-pointer items-center justify-center rounded-full text-ink hover:bg-ink/10"
+                >
+                  <ArrowDown size={16} />
+                </button>
+              )}
+              {composerBlock}
+            </div>
           </div>
         </>
       )}

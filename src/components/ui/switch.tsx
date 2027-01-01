@@ -22,14 +22,14 @@ export function Switch({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        'relative h-5 w-9 shrink-0 cursor-pointer rounded-full border transition-colors duration-150 disabled:opacity-40',
-        checked ? 'border-accent bg-accent' : 'border-line bg-surface',
+        'relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors duration-150 disabled:opacity-40',
+        checked ? 'border-ink bg-ink' : 'border-line bg-well',
       )}
     >
       <span
         className={cn(
-          'absolute top-1/2 h-3.5 w-3.5 -translate-y-1/2 rounded-full bg-paper transition-[left] duration-150',
-          checked ? 'left-[calc(100%-1.1rem)]' : 'left-[3px]',
+          'absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-paper transition-[left] duration-150',
+          checked ? 'left-[calc(100%-1.25rem)]' : 'left-[4px]',
         )}
       />
     </button>

@@ -19,7 +19,7 @@ export function UsageChart({ points }: { points: DailyPoint[] }) {
   const gridValues = [0.5, 1].map((fraction) => Math.round(max * fraction));
 
   return (
-    <figure className="rounded-lg border border-line bg-raised p-4">
+    <figure className="surface-card rounded-2xl p-5">
       <figcaption className="mb-1 text-sm font-medium">
         Daily token usage — last {points.length} days
       </figcaption>

@@ -14,16 +14,24 @@ const SECTIONS = [
 ];
 
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
+  const rawPathname = usePathname();
+  const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  const pathname =
+    basePath && (rawPathname === basePath || rawPathname.startsWith(`${basePath}/`))
+      ? rawPathname.slice(basePath.length) || '/'
+      : rawPathname;
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl px-4 py-8 md:px-8">
+    <div className="workspace-ambient h-full overflow-y-auto">
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10 md:px-6">
         <header className="mb-6">
           <p className="label mb-2">Preferences</p>
-          <h1 className="font-display text-4xl">Settings</h1>
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Settings</h1>
         </header>
-        <nav className="mb-8 flex flex-wrap gap-1 border-b border-line pb-px">
+        <nav
+          aria-label="Settings sections"
+          className="scrollbar-none -mx-4 mb-8 flex flex-nowrap gap-1 overflow-x-auto border-b border-line px-4 pb-px sm:mx-0 sm:px-0"
+        >
           {SECTIONS.map((section) => {
             const active = pathname === section.href;
             return (
@@ -31,7 +39,7 @@ export default function SettingsLayout({ children }: { children: React.ReactNode
                 key={section.href}
                 href={section.href}
                 className={cn(
-                  '-mb-px rounded-t-md border-b-2 px-3 py-2 text-[0.8125rem] font-medium transition-colors',
+                  '-mb-px shrink-0 rounded-t-lg border-b-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
                   active
                     ? 'border-accent text-ink'
                     : 'border-transparent text-muted hover:text-ink',

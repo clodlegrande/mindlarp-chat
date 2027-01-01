@@ -1,10 +1,12 @@
+import { BarChart3, Sparkles, SquarePen } from 'lucide-react';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { UsageChart } from '@/components/usage/usage-chart';
 import { Badge, EmptyState } from '@/components/ui/misc';
-import { createClient } from '@/lib/supabase/server';
+import { UsageChart } from '@/components/usage/usage-chart';
 import { getQuotaStatus } from '@/lib/subscription';
+import { createClient } from '@/lib/supabase/server';
 import type { UsageEvent } from '@/lib/types';
 import { dailySeries, summarizeUsage, usageByModel } from '@/lib/usage';
 import { formatCompact, formatNumber } from '@/lib/utils';
@@ -42,70 +44,110 @@ export default async function UsagePage() {
   ];
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-4xl px-4 py-8 md:px-8">
+    <div className="workspace-ambient h-full overflow-y-auto">
+      <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10 md:px-6">
         <header className="mb-8">
           <p className="label mb-2">Statistics</p>
-          <h1 className="font-display text-4xl">Usage</h1>
-          <p className="mt-2 max-w-lg text-sm text-muted">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Usage</h1>
+          <p className="mt-1.5 max-w-lg text-sm text-muted sm:text-base">
             Requests, tokens and model activity across your chats, linked to your single MindLarp
             account.
           </p>
         </header>
 
-        <section className="mb-6 rounded-lg border border-line bg-raised p-5">
+        <section className="surface-card mb-6 rounded-2xl p-5 sm:p-6">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-semibold">Subscription</h2>
-            <Badge tone={quota.subscription.active ? 'accent' : 'neutral'}>
-              {quota.subscription.planName}
-              {quota.subscription.active ? ' · active' : ' · free'}
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Badge tone={quota.subscription.active ? 'accent' : 'neutral'}>
+                {quota.subscription.planName}
+                {quota.subscription.active ? ' · active' : ' · free'}
+              </Badge>
+              {!quota.subscription.active && (
+                <Link
+                  href="/billing"
+                  className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                >
+                  <Sparkles size={11} />
+                  Upgrade
+                </Link>
+              )}
+            </div>
           </div>
-          <p className="text-[0.8125rem] text-muted">
-            Today: <span className="font-medium text-ink">{quota.used}</span>
+          <p className="text-[0.8125rem] leading-relaxed text-muted">
+            This week: <span className="font-medium text-ink">{quota.used}</span>
             {quota.limit !== null ? ` / ${quota.limit}` : ''} requests
             {quota.remaining !== null ? ` · ${quota.remaining} remaining` : ''}.
             {quota.codingLimit !== null && (
               <>
-                {' '}Coding/agent:{' '}
-                <span className="font-medium text-ink">{quota.codingUsed}</span> /{' '}
-                {quota.codingLimit} this week.
+                {' '}
+                Coding/agent: <span className="font-medium text-ink">
+                  {quota.codingUsed}
+                </span> / {quota.codingLimit} sub-cap.
               </>
             )}{' '}
             Your subscription is shared across MindLarp services.
           </p>
           {quota.limit !== null && (
-            <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
-              <div
-                className="h-1.5 rounded-full bg-accent"
-                style={{ width: `${Math.min((quota.used / (quota.limit || 1)) * 100, 100)}%` }}
-              />
+            <div className="mt-4">
+              <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
+                <span>Weekly requests</span>
+                <span className="tabular-nums">
+                  {quota.used} / {quota.limit}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
+                <div
+                  className="h-full rounded-full bg-accent"
+                  style={{ width: `${Math.min((quota.used / (quota.limit || 1)) * 100, 100)}%` }}
+                />
+              </div>
             </div>
           )}
           {quota.codingLimit !== null && (
-            <div className="mt-3 h-1.5 w-full rounded-full bg-surface">
-              <div
-                className="h-1.5 rounded-full bg-accent"
-                style={{
-                  width: `${Math.min((quota.codingUsed / (quota.codingLimit || 1)) * 100, 100)}%`,
-                }}
-              />
+            <div className="mt-3">
+              <div className="mb-1 flex items-center justify-between text-[11px] text-muted">
+                <span>Coding & agent sub-cap</span>
+                <span className="tabular-nums">
+                  {quota.codingUsed} / {quota.codingLimit}
+                </span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
+                <div
+                  className="h-full rounded-full bg-ink/70"
+                  style={{
+                    width: `${Math.min((quota.codingUsed / (quota.codingLimit || 1)) * 100, 100)}%`,
+                  }}
+                />
+              </div>
             </div>
           )}
         </section>
 
         {rows.length === 0 ? (
           <EmptyState
+            icon={<BarChart3 size={22} />}
             title="No usage yet"
-            description="Send your first message and the statistics will appear here."
+            description="Send your first message and daily token statistics will appear here."
+            action={
+              <Link
+                href="/"
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-sm font-medium text-paper transition-opacity hover:opacity-90"
+              >
+                <SquarePen size={14} />
+                Start a chat
+              </Link>
+            }
           />
         ) : (
           <>
             <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
               {cards.map((card) => (
-                <div key={card.label} className="rounded-lg border border-line bg-raised p-4">
+                <div key={card.label} className="surface-card rounded-2xl p-5">
                   <p className="label mb-2">{card.label}</p>
-                  <p className="font-display text-3xl tabular-nums">{card.value}</p>
+                  <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+                    {card.value}
+                  </p>
                 </div>
               ))}
             </div>
@@ -116,7 +158,7 @@ export default async function UsagePage() {
 
             <section>
               <h2 className="label mb-3">By model</h2>
-              <div className="overflow-x-auto rounded-lg border border-line bg-raised">
+              <div className="surface-card overflow-x-auto rounded-2xl">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b border-line text-left">
@@ -145,7 +187,7 @@ export default async function UsagePage() {
                             {formatCompact(entry.totalTokens)}
                           </td>
                           <td className="px-4 py-2.5">
-                            <div className="h-1.5 w-full rounded-full bg-surface">
+                            <div className="h-1.5 w-full rounded-full bg-ink/10">
                               <div
                                 className="h-1.5 rounded-full bg-accent"
                                 style={{ width: `${Math.max(share * 100, 2)}%` }}

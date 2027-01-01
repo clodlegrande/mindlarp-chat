@@ -1,13 +1,16 @@
 'use client';
 
+import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
 
+import { useShell } from '@/components/layout/app-shell';
 import { SaveBar, useSettingsSave } from '@/components/settings/settings-form';
 import { Field, Input, Select, Textarea } from '@/components/ui/field';
 import { GATEWAY_MODELS } from '@/lib/models';
 import type { ChatSettings } from '@/lib/types';
 
 export function GenerationForm({ settings }: { settings: ChatSettings }) {
+  const { quota, openUpgrade } = useShell();
   const [model, setModel] = useState(settings.default_model);
   const [temperature, setTemperature] = useState(settings.temperature);
   const [topP, setTopP] = useState(settings.top_p);
@@ -16,7 +19,7 @@ export function GenerationForm({ settings }: { settings: ChatSettings }) {
   const { save, pending, saved, error } = useSettingsSave();
 
   return (
-    <div className="flex max-w-xl flex-col gap-5">
+    <section className="surface-card flex max-w-xl flex-col gap-5 rounded-2xl p-5 sm:p-6">
       <Field
         label="Default model"
         htmlFor="default-model"
@@ -71,6 +74,16 @@ export function GenerationForm({ settings }: { settings: ChatSettings }) {
           value={maxTokens}
           onChange={(event) => setMaxTokens(Number(event.target.value))}
         />
+        {!quota.active && (
+          <button
+            type="button"
+            onClick={() => openUpgrade('Unlock the full 8,192-token output ceiling per reply.')}
+            className="mt-1 inline-flex w-fit cursor-pointer items-center gap-1 text-xs font-medium text-accent hover:underline"
+          >
+            <Sparkles size={12} />
+            Unlock 8,192 output tokens on Pro →
+          </button>
+        )}
       </Field>
 
       <Field
@@ -101,6 +114,6 @@ export function GenerationForm({ settings }: { settings: ChatSettings }) {
           })
         }
       />
-    </div>
+    </section>
   );
 }

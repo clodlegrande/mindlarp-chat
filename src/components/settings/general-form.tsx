@@ -29,7 +29,13 @@ export function GeneralForm({ settings }: { settings: ChatSettings }) {
   const { save, pending, saved, error } = useSettingsSave();
 
   return (
-    <div className="flex max-w-xl flex-col gap-5">
+    <section className="surface-card flex max-w-xl flex-col gap-5 rounded-2xl p-5 sm:p-6">
+      <div>
+        <h2 className="text-sm font-semibold">Chat defaults</h2>
+        <p className="mt-1 text-[0.8125rem] text-muted">
+          Personalize your display name, language and default behavior for new chats.
+        </p>
+      </div>
       <Field label="Display name" htmlFor="display-name">
         <Input
           id="display-name"
@@ -99,7 +105,7 @@ export function GeneralForm({ settings }: { settings: ChatSettings }) {
                 className={cn(
                   'cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors',
                   active
-                    ? 'border-accent/40 bg-accent-soft text-accent'
+                    ? 'border-ink bg-well text-ink'
                     : 'border-line text-muted hover:bg-surface',
                 )}
               >
@@ -124,6 +130,6 @@ export function GeneralForm({ settings }: { settings: ChatSettings }) {
           })
         }
       />
-    </div>
+    </section>
   );
 }

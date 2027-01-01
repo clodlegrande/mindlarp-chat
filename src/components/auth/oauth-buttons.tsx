@@ -44,7 +44,7 @@ function DiscordIcon() {
 }
 
 const BUTTON_CLASS =
-  'flex h-10 cursor-pointer items-center justify-center gap-2.5 rounded-md border border-line bg-raised text-sm font-medium transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50';
+  'flex h-12 cursor-pointer items-center justify-center gap-2.5 rounded-full border border-line bg-raised text-[15px] font-medium transition-colors hover:bg-well disabled:cursor-not-allowed disabled:opacity-50';
 
 export function OAuthButtons() {
   const [busy, setBusy] = useState<string | null>(null);
@@ -56,7 +56,9 @@ export function OAuthButtons() {
     const supabase = createClient();
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider,
-      options: { redirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/callback?next=/` },
+      options: {
+        redirectTo: `${window.location.origin}${process.env.NEXT_PUBLIC_BASE_PATH || ''}/auth/callback?next=/`,
+      },
     });
     if (authError) {
       setError('Could not start sign-in with that provider. Please try again.');

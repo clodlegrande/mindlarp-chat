@@ -1,17 +1,21 @@
 @import 'tailwindcss';
-@import '@fontsource/instrument-serif/400.css';
-@import '@fontsource/instrument-serif/400-italic.css';
 
+/* ---------------------------------------------------------------------------
+   Design tokens — neutral graphite system, one restrained accent.
+   Light and dark themes share the same semantic names.
+--------------------------------------------------------------------------- */
 @theme inline {
   --color-paper: var(--paper);
   --color-surface: var(--surface);
   --color-raised: var(--raised);
+  --color-well: var(--well);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-danger: var(--danger);
+  --color-success: var(--success);
 
   /* Obsidian-style Notes workspace palette. */
   --color-obs-bg: var(--obs-bg);
@@ -30,37 +34,381 @@
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-display: 'Instrument Serif', Georgia, serif;
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.08);
 }
 
 :root {
-  --paper: #f7f5f0;
-  --surface: #f0eee7;
+  --paper: #ffffff;
+  --surface: #f9f9f9;
   --raised: #ffffff;
-  --ink: #1f1e1c;
-  --muted: #6e6a61;
-  --line: #e4e0d7;
-  --accent: #c96442;
-  --accent-soft: #f3e6de;
-  --danger: #b3261e;
+  --well: #f4f4f4;
+  --ink: #0d0d0d;
+  --muted: #5d5d5d;
+  --line: #e5e5e5;
+  --accent: #0066de;
+  --accent-soft: #ececec;
+  --danger: #dc2626;
+  --success: #1a7f37;
+  --top-light: rgb(13 13 13 / 0.02);
+  --aurora-alpha: 0.05;
+  --aurora-warm: #ffb86b;
+  --shimmer-alpha: 0.5;
+  --glass-edge: rgb(13 13 13 / 0.08);
+  --glass-specular: rgb(255 255 255 / 0.9);
+  --glass-glow-alpha: 0.35;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --paper: #262624;
-  --surface: #2b2a27;
-  --raised: #33322e;
-  --ink: #eeeae2;
-  --muted: #a6a196;
-  --line: #3d3b36;
-  --accent: #d97757;
-  --accent-soft: #3a2c26;
-  --danger: #e06c75;
+  --paper: #212121;
+  --surface: #171717;
+  --raised: #2f2f2f;
+  --well: #2f2f2f;
+  --ink: #ececec;
+  --muted: #b4b4b4;
+  --line: #373737;
+  --accent: #5aa2ff;
+  --accent-soft: #2f2f2f;
+  --danger: #f87171;
+  --success: #3fb950;
+  --top-light: rgb(255 255 255 / 0.035);
+  --aurora-alpha: 0.1;
+  --aurora-warm: #ff9d5c;
+  --shimmer-alpha: 0.12;
+  --glass-edge: rgb(255 255 255 / 0.12);
+  --glass-specular: rgb(255 255 255 / 0.14);
+  --glass-glow-alpha: 0.12;
+  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.4);
   color-scheme: dark;
+}
+
+/* Registered so the pointer-following specular glow can fade in and out. */
+@property --glass-glow {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/* Film grain + a soft top light: material depth so surfaces never read flat. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+[data-theme='dark'] body::after {
+  opacity: 0.04;
+}
+
+.chat-ambient {
+  isolation: isolate;
+  overflow: hidden;
+  background-image: radial-gradient(1100px 380px at 50% -120px, var(--top-light), transparent 70%);
+}
+
+/* Soft ambient top-light for workspace and auth screens so pages share the same material world. */
+.workspace-ambient {
+  isolation: isolate;
+  background-image:
+    radial-gradient(960px 340px at 50% -110px, var(--top-light), transparent 72%),
+    radial-gradient(
+      520px 320px at 85% -80px,
+      color-mix(in srgb, var(--accent) 6%, transparent),
+      transparent 70%
+    );
+}
+
+/* Two slow-drifting light fields behind the thread: the room breathes. */
+.chat-ambient::before,
+.chat-ambient::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: var(--aurora-alpha);
+  pointer-events: none;
+}
+
+.chat-ambient::before {
+  width: 42rem;
+  height: 42rem;
+  top: -14rem;
+  left: -10rem;
+  background: radial-gradient(circle, var(--accent) 0%, transparent 65%);
+  animation: aurora-a 46s ease-in-out infinite alternate;
+}
+
+.chat-ambient::after {
+  width: 36rem;
+  height: 36rem;
+  right: -12rem;
+  bottom: -10rem;
+  background: radial-gradient(circle, var(--aurora-warm) 0%, transparent 65%);
+  animation: aurora-b 38s ease-in-out infinite alternate;
+}
+
+@keyframes aurora-a {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(16rem, 10rem) scale(1.25);
+  }
+}
+
+@keyframes aurora-b {
+  from {
+    transform: translate(0, 0) scale(1.1);
+  }
+  to {
+    transform: translate(-14rem, -8rem) scale(0.9);
+  }
+}
+
+/* Light sweep across working indicators. */
+.shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 30%,
+    rgb(255 255 255 / var(--shimmer-alpha)) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer-sweep 2.4s linear infinite;
+}
+
+@keyframes shimmer-sweep {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Staggered entrances: greeting words, suggestion chips, thread messages. */
+.word-in > span {
+  display: inline-block;
+  animation: rise-in 0.5s ease-out both;
+}
+.word-in > span:nth-child(2) {
+  animation-delay: 60ms;
+}
+.word-in > span:nth-child(3) {
+  animation-delay: 120ms;
+}
+.word-in > span:nth-child(4) {
+  animation-delay: 180ms;
+}
+.word-in > span:nth-child(5) {
+  animation-delay: 240ms;
+}
+.word-in > span:nth-child(6) {
+  animation-delay: 300ms;
+}
+
+.stagger > * {
+  animation: rise-in 0.45s ease-out both;
+}
+.stagger > *:nth-child(2) {
+  animation-delay: 70ms;
+}
+.stagger > *:nth-child(3) {
+  animation-delay: 140ms;
+}
+.stagger > *:nth-child(4) {
+  animation-delay: 210ms;
+}
+
+.thread-stagger > article:nth-child(2) {
+  animation-delay: 40ms;
+}
+.thread-stagger > article:nth-child(3) {
+  animation-delay: 80ms;
+}
+.thread-stagger > article:nth-child(4) {
+  animation-delay: 120ms;
+}
+.thread-stagger > article:nth-child(5) {
+  animation-delay: 160ms;
+}
+.thread-stagger > article:nth-child(6) {
+  animation-delay: 200ms;
+}
+.thread-stagger > article:nth-child(7) {
+  animation-delay: 240ms;
+}
+.thread-stagger > article:nth-child(8) {
+  animation-delay: 280ms;
+}
+
+/* Hover lift for chips and cards. */
+.lift {
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+.lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.08);
+}
+[data-theme='dark'] .lift:hover {
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.4);
+}
+
+/* ---------------------------------------------------------------------------
+   Liquid glass — translucent refractive surfaces for floating layers.
+   Specular top edge + soft refraction shadow; content blurs underneath.
+--------------------------------------------------------------------------- */
+@layer components {
+  .glass {
+    background: color-mix(in srgb, var(--well) 72%, transparent);
+    background-image: radial-gradient(
+      240px circle at var(--glass-x, 50%) var(--glass-y, 0%),
+      rgb(255 255 255 / calc(var(--glass-glow-alpha) * var(--glass-glow))),
+      transparent 70%
+    );
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    border: 1px solid var(--glass-edge);
+    box-shadow:
+      inset 0 1px 0 var(--glass-specular),
+      inset 0 -1px 0 rgb(255 255 255 / 0.06),
+      0 8px 24px rgb(0 0 0 / 0.08);
+    transition: --glass-glow 0.35s ease;
+  }
+
+  .glass-strong {
+    background: color-mix(in srgb, var(--raised) 82%, transparent);
+    background-image: radial-gradient(
+      280px circle at var(--glass-x, 50%) var(--glass-y, 0%),
+      rgb(255 255 255 / calc(var(--glass-glow-alpha) * var(--glass-glow))),
+      transparent 70%
+    );
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid var(--glass-edge);
+    box-shadow:
+      inset 0 1px 0 var(--glass-specular),
+      var(--shadow-pop);
+    transition: --glass-glow 0.35s ease;
+  }
+
+  .glass:hover,
+  .glass-strong:hover {
+    --glass-glow: 1;
+  }
+
+  .chat-composer:focus-within {
+    --glass-glow: 0.7;
+  }
+
+  .surface-card {
+    background: var(--raised);
+    border: 1px solid var(--line);
+    box-shadow:
+      inset 0 1px 0 var(--glass-specular),
+      0 1px 2px rgb(0 0 0 / 0.04);
+  }
+
+  [data-theme='dark'] .surface-card {
+    background: color-mix(in srgb, var(--raised) 88%, var(--paper));
+    border-color: color-mix(in srgb, var(--line) 92%, rgb(255 255 255 / 0.14));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 4px 16px rgb(0 0 0 / 0.22);
+  }
+
+  [data-theme='dark'] .surface-card input:not([type='checkbox']):not([type='range']),
+  [data-theme='dark'] .surface-card textarea,
+  [data-theme='dark'] .surface-card select {
+    background: color-mix(in srgb, var(--surface) 60%, var(--paper));
+  }
+
+  .composer-dock {
+    background: linear-gradient(
+      to top,
+      var(--paper) 28%,
+      color-mix(in srgb, var(--paper) 82%, transparent) 68%,
+      transparent 100%
+    );
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Theme switch expands as a circle from the toggle (View Transitions API). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass,
+  .glass-strong {
+    transition: none;
+  }
+  .chat-ambient::before,
+  .chat-ambient::after,
+  .shimmer::after,
+  .word-in > span,
+  .stagger > *,
+  .thread-stagger > article {
+    animation: none;
+  }
+  .lift,
+  .lift:hover {
+    transition: none;
+    transform: none;
+  }
+}
+
+[data-theme='dark'] .glass {
+  box-shadow:
+    inset 0 1px 0 var(--glass-specular),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04),
+    0 8px 24px rgb(0 0 0 / 0.32);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--well);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .glass-strong {
+    background: var(--raised);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 html,
@@ -68,22 +416,18 @@ body {
   height: 100%;
 }
 
-/* Baseline font size; the final UI scale is set on :root below. */
-html {
-  font-size: 100%;
-}
-
 body {
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
+  letter-spacing: -0.011em;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
   background: var(--accent);
-  color: var(--paper);
+  color: #ffffff;
 }
 
 * {
@@ -92,7 +436,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--muted);
   outline-offset: 2px;
 }
 
@@ -102,17 +446,11 @@ body {
   outline-offset: 0;
 }
 
-/* Uppercase micro-label used across the interface. */
+/* Small quiet label used for section headings across the interface. */
 .label {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.02em;
   color: var(--muted);
-}
-
-.font-display {
-  font-family: var(--font-display);
-  font-weight: 400;
 }
 
 /* ---------------------------------------------------------------------------
@@ -120,7 +458,7 @@ body {
 --------------------------------------------------------------------------- */
 .prose-chat {
   font-size: 1rem;
-  line-height: 1.7;
+  line-height: 1.75;
   overflow-wrap: anywhere;
 }
 
@@ -133,6 +471,7 @@ body {
 .prose-chat h3,
 .prose-chat h4 {
   font-weight: 600;
+  letter-spacing: -0.015em;
   line-height: 1.3;
   margin-top: 1.4em;
 }
@@ -171,7 +510,7 @@ body {
 }
 
 .prose-chat blockquote {
-  border-left: 2px solid var(--accent);
+  border-left: 2px solid var(--line);
   padding-left: 1em;
   color: var(--muted);
 }
@@ -185,9 +524,9 @@ body {
 .prose-chat code:not(pre code) {
   font-family: var(--font-mono);
   font-size: 0.85em;
-  background: var(--accent-soft);
+  background: var(--well);
   border-radius: var(--radius-sm);
-  padding: 0.15em 0.35em;
+  padding: 0.15em 0.4em;
 }
 
 .prose-chat table {
@@ -237,23 +576,25 @@ body {
   border-bottom-color: var(--accent);
 }
 
-/* Code blocks */
+/* Code blocks stay dark in both themes, like ChatGPT's code surfaces. */
 .code-block {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: 1px solid #2f2f2f;
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  background: var(--surface);
+  background: #0d0d0d;
+  color: #ececec;
 }
 
 .code-block-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.4rem 0.75rem;
-  border-bottom: 1px solid var(--line);
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #2f2f2f;
+  background: #171717;
   font-family: var(--font-mono);
   font-size: 0.7rem;
-  color: var(--muted);
+  color: #b4b4b4;
 }
 
 .code-block pre {
@@ -265,80 +606,55 @@ body {
   line-height: 1.6;
 }
 
-/* highlight.js tokens mapped onto the editorial palette */
+/* highlight.js tokens — one dark syntax palette for the dark code surface. */
 .hljs-comment,
 .hljs-quote {
-  color: var(--muted);
+  color: #8b949e;
   font-style: italic;
 }
 .hljs-keyword,
 .hljs-selector-tag,
 .hljs-literal,
 .hljs-doctag {
-  color: var(--muted);
+  color: #ff7b72;
 }
 .hljs-string,
 .hljs-regexp,
 .hljs-addition {
-  color: #006656;
+  color: #a5d6ff;
 }
 .hljs-number,
 .hljs-symbol,
 .hljs-bullet {
-  color: #fb4804;
+  color: #79c0ff;
 }
 .hljs-title,
 .hljs-section,
 .hljs-name {
-  color: var(--ink);
-  font-weight: 600;
+  color: #d2a8ff;
 }
 .hljs-attr,
 .hljs-attribute,
 .hljs-variable,
 .hljs-template-variable {
-  color: #ed6dc8;
+  color: #ffa657;
 }
 .hljs-built_in,
 .hljs-type,
 .hljs-class {
-  color: #007b80;
+  color: #7ee787;
 }
 .hljs-deletion {
-  color: var(--danger);
-}
-
-[data-theme='dark'] .hljs-keyword,
-[data-theme='dark'] .hljs-selector-tag,
-[data-theme='dark'] .hljs-literal,
-[data-theme='dark'] .hljs-doctag {
-  color: #6b6b6b;
-}
-[data-theme='dark'] .hljs-string,
-[data-theme='dark'] .hljs-regexp,
-[data-theme='dark'] .hljs-addition {
-  color: #00ceb9;
-}
-[data-theme='dark'] .hljs-number,
-[data-theme='dark'] .hljs-symbol {
-  color: #ffba92;
-}
-[data-theme='dark'] .hljs-attr,
-[data-theme='dark'] .hljs-variable {
-  color: #ff9ae2;
-}
-[data-theme='dark'] .hljs-built_in,
-[data-theme='dark'] .hljs-type {
-  color: #93e9f6;
+  color: #f87171;
 }
 
 /* ---------------------------------------------------------------------------
-   Motion
+   Motion — short, functional transitions only.
 --------------------------------------------------------------------------- */
 @keyframes rise-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -347,7 +663,7 @@ body {
 }
 
 .rise-in {
-  animation: rise-in 0.25s ease-out both;
+  animation: rise-in 0.18s ease-out both;
 }
 
 @keyframes caret-blink {
@@ -367,21 +683,19 @@ body {
   height: 1em;
   margin-left: 2px;
   vertical-align: text-bottom;
-  background: var(--accent);
+  background: var(--ink);
   animation: caret-blink 1s steps(1) infinite;
 }
 
-/* Agent mode: a calm pulse on the armed toggle, stepping squares while tools
-   run, and an indeterminate hairline while the agent works. */
+/* Agent activity: a calm pulse on the armed toggle and stepping squares while
+   tools run. */
 @keyframes agent-pulse {
   0%,
   100% {
     opacity: 1;
-    transform: scale(1);
   }
   50% {
-    opacity: 0.3;
-    transform: scale(0.7);
+    opacity: 0.35;
   }
 }
 
@@ -394,11 +708,9 @@ body {
   80%,
   100% {
     opacity: 0.25;
-    transform: translateY(0);
   }
   40% {
     opacity: 1;
-    transform: translateY(-2px);
   }
 }
 
@@ -414,6 +726,19 @@ body {
   animation-delay: 0.3s;
 }
 
+.coding-steps > span {
+  animation: agent-step 1.2s ease-in-out infinite;
+}
+
+.coding-steps > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.coding-steps > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+/* Indeterminate hairline progress while the agent works. */
 @keyframes agent-track {
   0% {
     transform: translateX(-110%);
@@ -434,266 +759,8 @@ body {
   inset: 0;
   width: 25%;
   border-radius: inherit;
-  background: var(--accent);
+  background: var(--muted);
   animation: agent-track 1.4s ease-in-out infinite;
-}
-
-/* Coding agent mode: a distinct, slightly more energetic motion language.
-   These classes are only applied while coding mode is active. */
-@keyframes coding-wave {
-  0%,
-  100% {
-    opacity: 0.3;
-    transform: scaleY(0.6);
-  }
-  50% {
-    opacity: 1;
-    transform: scaleY(1);
-  }
-}
-
-.coding-steps > span {
-  transform-origin: bottom;
-  animation: coding-wave 1s ease-in-out infinite;
-}
-
-.coding-steps > span:nth-child(2) {
-  animation-delay: 0.18s;
-}
-
-.coding-steps > span:nth-child(3) {
-  animation-delay: 0.36s;
-}
-
-@keyframes coding-blink {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.35;
-  }
-}
-
-.mode-coding-dot {
-  animation: coding-blink 1.1s steps(2, jump-none) infinite;
-}
-
-.mode-coding-icon {
-  animation: coding-blink 1.6s ease-in-out infinite;
-}
-
-@keyframes coding-track {
-  0% {
-    transform: translateX(-120%);
-  }
-  100% {
-    transform: translateX(440%);
-  }
-}
-
-.mode-coding-track {
-  position: relative;
-  overflow: hidden;
-}
-
-.mode-coding-track::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 30%;
-  border-radius: inherit;
-  background: var(--accent);
-  animation: coding-track 1s ease-in-out infinite;
-}
-
-@keyframes coding-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 22%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent);
-  }
-}
-
-.mode-coding-banner {
-  animation: coding-glow 2s ease-in-out infinite;
-}
-
-.mode-coding-badge {
-  background: var(--accent-soft);
-  color: var(--accent);
-  animation: coding-glow 2.4s ease-in-out infinite;
-}
-
-/* A faint scanning sheen across the top of the thread while coding is armed. */
-@keyframes coding-scan {
-  0% {
-    background-position: -150% 0;
-  }
-  100% {
-    background-position: 250% 0;
-  }
-}
-
-.mode-coding-shell {
-  background-image: linear-gradient(
-    100deg,
-    transparent 30%,
-    color-mix(in srgb, var(--accent) 7%, transparent) 50%,
-    transparent 70%
-  );
-  background-size: 200% 2px;
-  background-repeat: no-repeat;
-  background-position: -150% 0;
-  animation: coding-scan 3.2s linear infinite;
-}
-
-.mode-coding-active {
-  animation: coding-blink 2.2s ease-in-out infinite;
-}
-
-@keyframes coding-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.mode-coding-spin {
-  animation: coding-spin 0.9s linear infinite;
-}
-
-/* Ambient background behind the thread while an agent is working. It is
-   mounted only during streaming in agent/coding mode and sits behind content. */
-@keyframes ambient-fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-.agent-ambient {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  animation: ambient-fade 0.4s ease-out backwards;
-}
-
-/* Clearly present while the agent mode is armed; brighter while it works. */
-.agent-ambient-agent::before,
-.agent-ambient-agent::after {
-  opacity: 0.75;
-  transition: opacity 0.5s ease;
-}
-
-.agent-ambient-active.agent-ambient-agent::before,
-.agent-ambient-active.agent-ambient-agent::after {
-  opacity: 1;
-}
-
-.agent-ambient-coding {
-  opacity: 0.5;
-  transition: opacity 0.5s ease;
-}
-
-.agent-ambient-active.agent-ambient-coding {
-  opacity: 1;
-}
-
-/* Agent: two soft accent glows breathing and drifting across the thread. */
-.agent-ambient-agent::before,
-.agent-ambient-agent::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
-  background: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--accent) 32%, transparent) 0%,
-    color-mix(in srgb, var(--accent) 12%, transparent) 45%,
-    transparent 72%
-  );
-}
-
-.agent-ambient-agent::before {
-  width: 38rem;
-  height: 38rem;
-  top: -8rem;
-  left: -8rem;
-  animation: ambient-drift-a 13s ease-in-out infinite alternate;
-}
-
-.agent-ambient-agent::after {
-  width: 32rem;
-  height: 32rem;
-  right: -7rem;
-  bottom: -7rem;
-  animation: ambient-drift-b 17s ease-in-out infinite alternate;
-}
-
-@keyframes ambient-drift-a {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(11rem, 8rem) scale(1.18);
-  }
-}
-
-@keyframes ambient-drift-b {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(-10rem, -7rem) scale(1.12);
-  }
-}
-
-/* Coding: a faint drifting blueprint grid with a vertical scan beam. */
-.agent-ambient-coding {
-  background-image:
-    linear-gradient(color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(90deg, color-mix(in srgb, var(--accent) 7%, transparent) 1px, transparent 1px);
-  background-size: 28px 28px;
-  animation:
-    ambient-fade 0.4s ease-out backwards,
-    ambient-grid 7s linear infinite;
-}
-
-.agent-ambient-coding::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 34%;
-  background: linear-gradient(
-    180deg,
-    transparent,
-    color-mix(in srgb, var(--accent) 11%, transparent),
-    transparent
-  );
-  animation: ambient-scan 3.6s ease-in-out infinite;
-}
-
-@keyframes ambient-grid {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: 28px 28px;
-  }
-}
-
-@keyframes ambient-scan {
-  0% {
-    transform: translateY(-130%);
-  }
-  100% {
-    transform: translateY(320%);
-  }
 }
 
 /* Entrance motion for overlays and the mobile navigation drawer. */
@@ -707,7 +774,7 @@ body {
 }
 
 .drawer-in {
-  animation: drawer-in 0.25s ease-out both;
+  animation: drawer-in 0.22s ease-out both;
 }
 
 @keyframes fade-in {
@@ -720,7 +787,7 @@ body {
 }
 
 .fade-in {
-  animation: fade-in 0.2s ease-out both;
+  animation: fade-in 0.15s ease-out both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -730,30 +797,14 @@ body {
   .stream-caret::after,
   .agent-dot,
   .agent-steps > span,
-  .agent-track::after,
   .coding-steps > span,
-  .mode-coding-dot,
-  .mode-coding-icon,
-  .mode-coding-track::after,
-  .mode-coding-banner,
-  .mode-coding-badge,
-  .mode-coding-shell,
-  .mode-coding-active,
-  .mode-coding-spin,
-  .agent-ambient,
-  .agent-ambient-agent::before,
-  .agent-ambient-agent::after,
-  .agent-ambient-coding,
-  .agent-ambient-coding::after {
+  .agent-track::after {
     animation: none;
   }
 }
 
 /* Mobile viewport and compact chat layout fixes. */
 @media (max-width: 1023px) {
-  html {
-    font-size: 100%;
-  }
   html,
   body {
     height: 100%;
@@ -766,7 +817,7 @@ body {
 
 /* Responsive sizing system: fluid type scale and viewport-safe defaults. */
 :root {
-  font-size: 17px;
+  font-size: 16px;
   --app-gutter: clamp(0.75rem, 2.2vw, 1.5rem);
   --app-content-width: min(100%, 52rem);
 }
@@ -822,6 +873,13 @@ code {
   select,
   button {
     max-width: 100%;
+  }
+
+  /* Prevent iOS Safari from auto-zooming the page when focusing form fields. */
+  input,
+  textarea,
+  select {
+    font-size: max(16px, 1rem);
   }
 
   .prose-chat {
@@ -1025,6 +1083,7 @@ code {
   font-size: 0.875em;
   background: #2a2a2a;
   color: #e4e4e4;
+  border: 0;
   border-radius: 4px;
   padding: 0.15em 0.35em;
 }

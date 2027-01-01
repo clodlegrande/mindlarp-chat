@@ -19,11 +19,14 @@ export function AppearanceForm({ initialTheme }: { initialTheme: Theme }) {
   const current = mounted ? theme : initialTheme;
 
   return (
-    <div className="flex max-w-xl flex-col gap-4">
-      <p className="text-sm text-muted">
-        The interface is monochrome by design — one accent, hairline borders, no gradients.
-      </p>
-      <div className="grid grid-cols-3 gap-3">
+    <div className="surface-card flex max-w-xl flex-col gap-4 rounded-2xl p-5 sm:p-6">
+      <div>
+        <h2 className="text-sm font-semibold">Theme</h2>
+        <p className="mt-1 text-[0.8125rem] text-muted">
+          Choose light, dark or follow your device preference.
+        </p>
+      </div>
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
         {OPTIONS.map((option) => (
           <button
             key={option.value}
@@ -33,10 +36,10 @@ export function AppearanceForm({ initialTheme }: { initialTheme: Theme }) {
               void updateSettings({ theme: option.value });
             }}
             className={cn(
-              'flex cursor-pointer flex-col items-center gap-2 rounded-lg border p-5 transition-colors',
+              'flex cursor-pointer flex-col items-center gap-2 rounded-xl border p-4 transition-colors sm:p-5',
               current === option.value
-                ? 'border-accent bg-accent-soft'
-                : 'border-line bg-raised hover:border-accent/40',
+                ? 'border-accent/50 bg-accent/8 text-ink ring-1 ring-accent/20'
+                : 'border-line bg-surface/60 hover:border-muted/50 hover:bg-well/60',
             )}
           >
             <option.icon

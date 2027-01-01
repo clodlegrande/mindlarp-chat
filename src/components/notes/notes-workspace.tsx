@@ -129,6 +129,7 @@ export function NotesWorkspace({
   const [showBacklinks, setShowBacklinks] = useState(false);
   const [collapsedFolders, setCollapsedFolders] = useState<Set<string>>(() => new Set());
   const [tagsOpen, setTagsOpen] = useState(true);
+  const [mobileFilesOpen, setMobileFilesOpen] = useState(() => !selectedNote);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
   const dirtyRef = useRef(false);
@@ -161,6 +162,7 @@ export function NotesWorkspace({
       }
       dirtyRef.current = false;
       setView('editor');
+      setMobileFilesOpen(false);
       const params = new URLSearchParams();
       if (search.trim()) params.set('q', search.trim());
       params.set('note', id);
@@ -185,6 +187,7 @@ export function NotesWorkspace({
     }
     dirtyRef.current = false;
     setView('editor');
+    setMobileFilesOpen(false);
     const params = new URLSearchParams();
     if (search.trim()) params.set('q', search.trim());
     params.set('note', result.data);
@@ -334,11 +337,27 @@ export function NotesWorkspace({
 
   return (
     <div className="notes-obsidian flex h-full min-h-0 flex-col overflow-hidden bg-obs-bg text-obs-text md:flex-row">
-      <aside className="flex max-h-[42%] w-full shrink-0 flex-col border-b border-obs-border bg-obs-panel md:max-h-none md:w-[17rem] md:border-r md:border-b-0">
+      <aside
+        className={cn(
+          'flex w-full shrink-0 flex-col border-b border-obs-border bg-obs-panel md:max-h-none md:w-[17rem] md:border-r md:border-b-0',
+          mobileFilesOpen ? 'max-h-[48%]' : 'max-h-10 overflow-hidden md:overflow-visible',
+        )}
+      >
         <div className="flex h-10 shrink-0 items-center gap-1 border-b border-obs-border-light px-2.5">
-          <span className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-obs-muted">
-            Files
-          </span>
+          <button
+            type="button"
+            onClick={() => setMobileFilesOpen((open) => !open)}
+            aria-expanded={mobileFilesOpen}
+            className="flex cursor-pointer items-center gap-1 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-obs-muted md:pointer-events-none"
+          >
+            <span className="md:hidden">
+              {mobileFilesOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            </span>
+            <span>Files</span>
+            <span className="ml-1 rounded bg-obs-hover px-1.5 py-px text-[10px] font-normal tabular-nums md:hidden">
+              {allNotes.length}
+            </span>
+          </button>
           <div className="ml-auto flex items-center gap-0.5">
             <button
               type="button"

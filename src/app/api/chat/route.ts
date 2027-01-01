@@ -237,9 +237,9 @@ export async function POST(request: Request) {
       return Response.json({ error: quota.message }, { status: 503 });
     }
     const error =
-      quota.window === 'week'
-        ? `Weekly coding limit reached (${quota.limit} coding requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`
-        : `Daily limit reached (${quota.limit} requests on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise it.`;
+      quota.cap === 'coding'
+        ? `Weekly Agent & Coding limit reached (${quota.limit} runs/week on the ${quota.subscription.planName} plan). Upgrade on the billing page for 250–2,500 requests/week with no coding cap.`
+        : `Weekly limit reached (${quota.limit} requests/week on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise your weekly quota.`;
     return Response.json(
       {
         error,
@@ -247,6 +247,7 @@ export async function POST(request: Request) {
         limit: quota.limit,
         used: quota.used,
         window: quota.window,
+        cap: quota.cap,
         plan: quota.subscription.planName,
       },
       { status: 429 },

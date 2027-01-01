@@ -158,10 +158,10 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
             value={plan}
             onChange={(event) => setPlan(event.target.value as ManagedPlan)}
           >
-            <option value="free">Free — 50 requests / day, coding capped per week</option>
-            <option value="pro">Pro — 500 / day</option>
-            <option value="plus">Plus — 2500 / day</option>
-            <option value="studio">Studio — 10000 / day</option>
+            <option value="free">Free — 20 requests / week (5 coding/agent)</option>
+            <option value="pro">Pro — 250 / week</option>
+            <option value="plus">Plus — 1,000 / week</option>
+            <option value="studio">Studio — 2,500 / week</option>
           </Select>
         </Field>
         {plan !== 'free' && (
@@ -319,7 +319,10 @@ function ResetPasswordDialog({ user, onClose }: { user: ManagedUser | null; onCl
           <Button variant="ghost" onClick={onClose}>
             Cancel
           </Button>
-          <Button onClick={() => void submit()} disabled={pending || password.length < MIN_PASSWORD_LENGTH}>
+          <Button
+            onClick={() => void submit()}
+            disabled={pending || password.length < MIN_PASSWORD_LENGTH}
+          >
             {pending && <Spinner />} Reset password
           </Button>
         </div>
@@ -348,7 +351,11 @@ function ResetMfaDialog({ user, onClose }: { user: ManagedUser | null; onClose: 
   }
 
   return (
-    <Dialog open={user !== null} onClose={onClose} title={`Reset authenticator — ${user?.email ?? ''}`}>
+    <Dialog
+      open={user !== null}
+      onClose={onClose}
+      title={`Reset authenticator — ${user?.email ?? ''}`}
+    >
       <div className="flex flex-col gap-4">
         {error && <p className="text-xs text-danger">{error}</p>}
         <p className="text-sm text-muted">
@@ -443,10 +450,10 @@ export function AdminClient({
 
   return (
     <div className="h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8">
+      <div className="mx-auto w-full max-w-5xl px-4 py-10 md:px-6">
         <p className="label mb-2">Service account</p>
-        <h1 className="font-display mb-2 text-4xl">Users & subscriptions</h1>
-        <p className="mb-6 max-w-xl text-sm text-muted">
+        <h1 className="mb-2 text-3xl font-semibold tracking-tight">Users & subscriptions</h1>
+        <p className="mb-6 max-w-xl text-base text-muted">
           Manage chat accounts, plans and access without opening Supabase. Changes apply
           immediately; the canonical MindLarp billing record is the source of truth.
         </p>
@@ -454,13 +461,13 @@ export function AdminClient({
         {error && <p className="mb-4 text-xs text-danger">{error}</p>}
         {!freshAuth && (
           <p className="mb-4 rounded-md border border-danger/30 px-3 py-2 text-xs text-danger">
-            Admin actions are locked because your sign-in is older than 12 hours. Sign out and
-            sign back in (with 2FA) to continue.
+            Admin actions are locked because your sign-in is older than 12 hours. Sign out and sign
+            back in (with 2FA) to continue.
           </p>
         )}
 
         {refunds.length > 0 && (
-          <section className="mb-6 rounded-lg border border-line bg-raised p-5">
+          <section className="mb-6 rounded-2xl border border-line bg-raised p-6">
             <h2 className="mb-1 text-sm font-semibold">Refund requests</h2>
             <p className="mb-4 text-xs text-muted">
               Pro-rata for unused full days. Approving cancels the plan immediately; send the money
@@ -516,7 +523,7 @@ export function AdminClient({
           className="mb-4 max-w-sm"
         />
 
-        <div className="overflow-x-auto rounded-lg border border-line bg-raised">
+        <div className="overflow-x-auto rounded-2xl border border-line bg-raised">
           <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-line text-left">
@@ -655,7 +662,7 @@ export function AdminClient({
       </div>
 
       {audit.length > 0 && (
-        <section className="mt-8 rounded-lg border border-line bg-raised p-5">
+        <section className="mt-8 rounded-2xl border border-line bg-raised p-6">
           <h2 className="mb-1 text-sm font-semibold">Recent admin actions</h2>
           <p className="mb-3 text-xs text-muted">Append-only audit trail of privileged changes.</p>
           <ul className="flex flex-col gap-2">

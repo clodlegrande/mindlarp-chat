@@ -8,18 +8,18 @@ type Variant = 'primary' | 'accent' | 'outline' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'icon' | 'icon-sm';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-accent text-white hover:opacity-90 border border-transparent',
+  primary: 'bg-ink text-paper hover:opacity-85 border border-transparent',
   accent: 'bg-accent text-white hover:opacity-90 border border-transparent',
-  outline: 'bg-transparent text-ink border border-line hover:bg-surface',
-  ghost: 'bg-transparent text-ink border border-transparent hover:bg-surface',
-  danger: 'bg-transparent text-danger border border-line hover:bg-surface',
+  outline: 'bg-transparent text-ink border border-line hover:bg-well',
+  ghost: 'bg-transparent text-ink border border-transparent hover:bg-well',
+  danger: 'bg-danger text-white hover:opacity-90 border border-transparent',
 };
 
 const SIZES: Record<Size, string> = {
-  sm: 'h-8 px-3 text-[0.8125rem] gap-1.5',
-  md: 'h-9 px-4 text-sm gap-2',
-  icon: 'h-9 w-9',
-  'icon-sm': 'h-7 w-7',
+  sm: 'h-9 px-3.5 text-[0.8125rem] gap-1.5',
+  md: 'h-10 px-4 text-sm gap-2',
+  icon: 'h-10 w-10',
+  'icon-sm': 'h-8 w-8',
 };
 
 export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
@@ -36,7 +36,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       className={cn(
-        'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md font-medium transition-[opacity,background-color,color] duration-150 disabled:pointer-events-none disabled:opacity-45',
+        'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-medium transition-[opacity,background-color,color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45',
         VARIANTS[variant],
         SIZES[size],
         className,

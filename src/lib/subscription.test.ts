@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 
-import { effectiveMaxOutputTokens, maxModelSteps, type Subscription } from './subscription';
+import {
+  DEFAULT_WEEKLY_LIMITS,
+  effectiveMaxOutputTokens,
+  freeCodingWeeklyLimit,
+  freeWeeklyLimit,
+  maxModelSteps,
+  type Subscription,
+} from './subscription';
 
 const free: Subscription = {
   active: false,
   planId: null,
   planName: 'Free',
-  dailyLimit: 50,
-  codingWeeklyLimit: 50,
+  weeklyLimit: DEFAULT_WEEKLY_LIMITS.free,
+  codingWeeklyLimit: DEFAULT_WEEKLY_LIMITS.freeCoding,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
 };
@@ -16,13 +23,25 @@ const paid: Subscription = {
   active: true,
   planId: 'pro',
   planName: 'Pro',
-  dailyLimit: 500,
+  weeklyLimit: DEFAULT_WEEKLY_LIMITS.pro,
   codingWeeklyLimit: null,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
 };
 
 describe('subscription caps', () => {
+  it('uses tight weekly defaults for sustainable unit economics', () => {
+    expect(DEFAULT_WEEKLY_LIMITS).toEqual({
+      free: 20,
+      freeCoding: 5,
+      pro: 250,
+      plus: 1000,
+      studio: 2500,
+    });
+    expect(freeWeeklyLimit()).toBe(20);
+    expect(freeCodingWeeklyLimit()).toBe(5);
+  });
+
   it('limits model steps per plan and mode', () => {
     expect(maxModelSteps(free, 'chat')).toBe(3);
     expect(maxModelSteps(free, 'agent')).toBe(6);

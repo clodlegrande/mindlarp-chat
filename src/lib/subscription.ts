@@ -2,7 +2,11 @@ import 'server-only';
 
 import type { User } from '@supabase/supabase-js';
 
-import { countApiUsageToday, resolveCanonicalAccount, type BillingRecord } from '@/lib/account';
+import {
+  countApiUsageThisWeek,
+  resolveCanonicalAccount,
+  type BillingRecord,
+} from '@/lib/account';
 import { MAX_OUTPUT_TOKENS } from '@/lib/limits';
 import { CODE_MODEL } from '@/lib/models';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -10,14 +14,34 @@ import type { ChatMode } from '@/lib/types';
 
 interface PlanDef {
   name: string;
-  dailyLimit: number;
+  weeklyLimit: number;
   limitEnv: string;
 }
 
+export const DEFAULT_WEEKLY_LIMITS = {
+  free: 20,
+  freeCoding: 5,
+  pro: 250,
+  plus: 1000,
+  studio: 2500,
+} as const;
+
 const PLANS: Record<string, PlanDef> = {
-  pro: { name: 'Pro', dailyLimit: 500, limitEnv: 'INFERENCE_DAILY_REQUEST_LIMIT_PRO' },
-  plus: { name: 'Plus', dailyLimit: 2500, limitEnv: 'INFERENCE_DAILY_REQUEST_LIMIT_PLUS' },
-  studio: { name: 'Studio', dailyLimit: 10000, limitEnv: 'INFERENCE_DAILY_REQUEST_LIMIT_STUDIO' },
+  pro: {
+    name: 'Pro',
+    weeklyLimit: DEFAULT_WEEKLY_LIMITS.pro,
+    limitEnv: 'INFERENCE_WEEKLY_REQUEST_LIMIT_PRO',
+  },
+  plus: {
+    name: 'Plus',
+    weeklyLimit: DEFAULT_WEEKLY_LIMITS.plus,
+    limitEnv: 'INFERENCE_WEEKLY_REQUEST_LIMIT_PLUS',
+  },
+  studio: {
+    name: 'Studio',
+    weeklyLimit: DEFAULT_WEEKLY_LIMITS.studio,
+    limitEnv: 'INFERENCE_WEEKLY_REQUEST_LIMIT_STUDIO',
+  },
 };
 
 const FREE_PLAN_NAME = 'Free';
@@ -28,29 +52,29 @@ function envPositiveInt(name: string, fallback: number): number {
 }
 
 /**
- * Free plan: capped daily requests AND a rolling weekly cap on coding/agent
- * mode (the coding model counts as coding in any mode). Paid plans keep their
- * daily request limits and are not subject to the weekly cap.
+ * Every plan is bounded on a rolling 7-day window. Free gets a strict total
+ * weekly allowance plus a smaller sub-cap on coding/agent runs; paid plans use
+ * their full weekly quota across any mode without a separate coding sub-cap.
  */
-function freeDailyLimit(): number {
-  return envPositiveInt('INFERENCE_DAILY_REQUEST_LIMIT_FREE', 50);
+export function freeWeeklyLimit(): number {
+  return envPositiveInt('INFERENCE_WEEKLY_REQUEST_LIMIT_FREE', DEFAULT_WEEKLY_LIMITS.free);
 }
 
-function freeCodingWeeklyLimit(): number {
-  return envPositiveInt('INFERENCE_WEEKLY_CODING_LIMIT_FREE', 50);
+export function freeCodingWeeklyLimit(): number {
+  return envPositiveInt('INFERENCE_WEEKLY_CODING_LIMIT_FREE', DEFAULT_WEEKLY_LIMITS.freeCoding);
 }
 
-function planDailyLimit(plan: PlanDef): number {
-  return envPositiveInt(plan.limitEnv, plan.dailyLimit);
+function planWeeklyLimit(plan: PlanDef): number {
+  return envPositiveInt(plan.limitEnv, plan.weeklyLimit);
 }
 
 export interface Subscription {
   active: boolean;
   planId: string | null;
   planName: string;
-  /** Daily request ceiling. Every plan, including Free, has a finite limit. */
-  dailyLimit: number | null;
-  /** null = no weekly coding/agent cap (paid plans). */
+  /** Rolling 7-day total request ceiling. */
+  weeklyLimit: number | null;
+  /** null = no separate weekly coding/agent sub-cap (paid plans). */
   codingWeeklyLimit: number | null;
   currentPeriodEnd: string | null;
   /** User cancelled: access stays until currentPeriodEnd, then auto-cancels. */
@@ -77,7 +101,7 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
     active: false,
     planId: null,
     planName: FREE_PLAN_NAME,
-    dailyLimit: freeDailyLimit(),
+    weeklyLimit: freeWeeklyLimit(),
     codingWeeklyLimit: freeCodingWeeklyLimit(),
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
@@ -105,7 +129,7 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
       active: true,
       planId,
       planName: plan.name,
-      dailyLimit: planDailyLimit(plan),
+      weeklyLimit: planWeeklyLimit(plan),
       codingWeeklyLimit: null,
       currentPeriodEnd: billing.currentPeriodEnd ?? null,
       cancelAtPeriodEnd: Boolean(billing.cancelAtPeriodEnd),
@@ -117,25 +141,25 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
   }
 }
 
-function startOfUtcDay(now = new Date()): string {
-  return `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
+function rollingWeekStartIso(now = Date.now()): string {
+  return new Date(now - 7 * 86_400_000).toISOString();
 }
 
 /**
- * API usage recorded against the canonical account. Throws when the account
- * cannot be resolved or read — quota enforcement must not read an outage as
- * zero.
+ * API usage recorded against the canonical account in the rolling 7-day window.
+ * Throws when the account cannot be resolved or read — quota enforcement must
+ * not read an outage as zero.
  */
-async function countApiRequestsToday(user: User): Promise<number> {
+async function countApiRequestsThisWeek(user: User): Promise<number> {
   const account = await resolveCanonicalAccount(user);
-  return countApiUsageToday(account.id);
+  return countApiUsageThisWeek(account.id);
 }
 
 /**
- * Combined API and chat requests used today (UTC), for display. Tolerates an
- * unreachable account; enforcement goes through reserveRequest().
+ * Combined API and chat requests used in the rolling 7-day window, for display.
+ * Tolerates an unreachable account; enforcement goes through reserveRequest().
  */
-export async function countRequestsToday(user: User): Promise<number> {
+export async function countRequestsThisWeek(user: User): Promise<number> {
   const admin = createAdminClient();
   const [chatUsage, apiCount] = await Promise.all([
     admin
@@ -143,23 +167,22 @@ export async function countRequestsToday(user: User): Promise<number> {
       .from('usage_events')
       .select('id', { count: 'exact', head: true })
       .eq('user_id', user.id)
-      .gte('created_at', startOfUtcDay()),
-    countApiRequestsToday(user).catch(() => 0),
+      .gte('created_at', rollingWeekStartIso()),
+    countApiRequestsThisWeek(user).catch(() => 0),
   ]);
   if (chatUsage.error) throw new Error(chatUsage.error.message);
   return (chatUsage.count ?? 0) + apiCount;
 }
 
-/** Coding requests (coding mode or the coding model) in the rolling week. */
+/** Coding/agent requests (coding or agent mode, or the coding model) in the rolling week. */
 export async function countCodingRequestsThisWeek(user: User): Promise<number> {
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString();
   const { count, error } = await createAdminClient()
     .schema('chat')
     .from('usage_events')
     .select('id', { count: 'exact', head: true })
     .eq('user_id', user.id)
     .or(`mode.eq.coding,mode.eq.agent,model.eq.${CODE_MODEL}`)
-    .gte('created_at', weekAgo);
+    .gte('created_at', rollingWeekStartIso());
   if (error) throw new Error(error.message);
   return count ?? 0;
 }
@@ -174,9 +197,10 @@ export function maxModelSteps(subscription: Subscription, mode: ChatMode): numbe
 
 /** Hard server-side output-token ceiling, regardless of stored/requested value. */
 export function effectiveMaxOutputTokens(subscription: Subscription, requested: number): number {
-  const globalCap = Number.isFinite(MAX_OUTPUT_TOKENS) && MAX_OUTPUT_TOKENS > 0
-    ? Math.floor(MAX_OUTPUT_TOKENS)
-    : 8192;
+  const globalCap =
+    Number.isFinite(MAX_OUTPUT_TOKENS) && MAX_OUTPUT_TOKENS > 0
+      ? Math.floor(MAX_OUTPUT_TOKENS)
+      : 8192;
   const planCap = subscription.active ? globalCap : Math.min(globalCap, 4096);
   const value = Number.isFinite(requested) ? Math.floor(requested) : planCap;
   return Math.min(Math.max(value, 1), planCap);
@@ -185,7 +209,7 @@ export function effectiveMaxOutputTokens(subscription: Subscription, requested: 
 export interface QuotaStatus {
   allowed: boolean;
   used: number;
-  /** Daily request ceiling (null only if a plan explicitly has no daily cap). */
+  /** Rolling 7-day request ceiling (null only if a plan explicitly has no cap). */
   limit: number | null;
   remaining: number | null;
   codingUsed: number;
@@ -197,13 +221,14 @@ export interface QuotaStatus {
 export async function getQuotaStatus(user: User): Promise<QuotaStatus> {
   const [subscription, used, codingUsed] = await Promise.all([
     loadSubscription(user),
-    countRequestsToday(user),
+    countRequestsThisWeek(user),
     countCodingRequestsThisWeek(user).catch(() => 0),
   ]);
-  const limit = subscription.dailyLimit;
+  const limit = subscription.weeklyLimit;
   const codingLimit = subscription.codingWeeklyLimit;
   return {
-    allowed: (limit === null || used < limit) && (codingLimit === null || codingUsed < codingLimit),
+    allowed:
+      (limit === null || used < limit) && (codingLimit === null || codingUsed < codingLimit),
     used,
     limit,
     remaining: limit === null ? null : Math.max(0, limit - used),
@@ -231,32 +256,33 @@ export type ReserveRequestResult =
       used: number;
       limit: number;
       window: 'day' | 'week';
+      cap: 'total' | 'coding';
       subscription: Subscription;
     }
   | { ok: false; reason: 'unavailable'; message: string };
 
 /**
- * Atomically claim one request against today's quota. The row is written
- * before the model stream starts, so parallel requests cannot all pass a stale
- * count and a crashed or timed-out stream is still billed.
+ * Atomically claim one request against the rolling weekly quota. The row is
+ * written before the model stream starts, so parallel requests cannot all pass
+ * a stale count and a crashed or timed-out stream is still billed.
  */
 export async function reserveRequest(input: ReserveRequestInput): Promise<ReserveRequestResult> {
   const subscription = await loadSubscription(input.user);
 
   let apiCount: number;
   try {
-    apiCount = await countApiRequestsToday(input.user);
+    apiCount = await countApiRequestsThisWeek(input.user);
   } catch {
     return {
       ok: false,
       reason: 'unavailable',
       message:
-        'The MindLarp account service is unreachable, so your daily quota cannot be verified. Please try again shortly.',
+        'The MindLarp account service is unreachable, so your weekly quota cannot be verified. Please try again shortly.',
     };
   }
 
-  // The weekly coding cap applies to coding and agent modes and to the coding
-  // model in any mode. Regular requests are bounded by the daily plan limit.
+  // The Free coding sub-cap applies to coding and agent modes and to the coding
+  // model in any mode. All requests are also bounded by the weekly plan limit.
   const isCoding =
     input.mode === 'coding' || input.mode === 'agent' || input.model === CODE_MODEL;
   const codingWeeklyLimit = isCoding ? subscription.codingWeeklyLimit : null;
@@ -264,7 +290,7 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
   const admin = createAdminClient();
   const { data, error } = await admin.schema('chat').rpc('reserve_usage', {
     p_user_id: input.user.id,
-    p_daily_limit: subscription.dailyLimit,
+    p_daily_limit: subscription.weeklyLimit,
     p_external_used: apiCount,
     p_conversation_id: input.conversationId,
     p_provider: input.provider,
@@ -288,15 +314,20 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
     id: number | null;
     used: number;
     limit: number | null;
-    window: 'day' | 'week';
+    window?: 'day' | 'week';
+    cap?: 'total' | 'coding';
   } | null;
   if (!result || result.id === null) {
+    const hitCodingCap =
+      result?.cap === 'coding' ||
+      (!result?.cap && codingWeeklyLimit !== null && result?.limit === codingWeeklyLimit);
     return {
       ok: false,
       reason: 'quota_exceeded',
       used: result?.used ?? 0,
-      limit: result?.limit ?? subscription.codingWeeklyLimit ?? subscription.dailyLimit ?? 0,
-      window: result?.window ?? 'day',
+      limit: result?.limit ?? codingWeeklyLimit ?? subscription.weeklyLimit ?? 0,
+      window: result?.window ?? 'week',
+      cap: hitCodingCap ? 'coding' : 'total',
       subscription,
     };
   }
@@ -305,7 +336,7 @@ export async function reserveRequest(input: ReserveRequestInput): Promise<Reserv
     ok: true,
     usageId: result.id,
     used: result.used,
-    limit: subscription.dailyLimit,
+    limit: subscription.weeklyLimit,
     subscription,
   };
 }

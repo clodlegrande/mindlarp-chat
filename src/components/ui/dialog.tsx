@@ -11,12 +11,14 @@ export function Dialog({
   title,
   children,
   wide,
+  panelClassName,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
   wide?: boolean;
+  panelClassName?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -35,12 +37,13 @@ export function Dialog({
         if (event.target === ref.current) onClose();
       }}
       className={cn(
-        'm-auto w-[calc(100%-2rem)] rounded-lg border border-line bg-raised p-0 text-ink shadow-2xl backdrop:bg-black/40 open:animate-[rise-in_0.2s_ease-out]',
-        wide ? 'max-w-2xl' : 'max-w-md',
+        'glass-strong m-auto w-[calc(100%-1.5rem)] rounded-2xl p-0 text-ink backdrop:bg-black/45 open:animate-[rise-in_0.18s_ease-out] sm:w-[calc(100%-2rem)]',
+        !/\bmax-w-/.test(panelClassName ?? '') && (wide ? 'max-w-2xl' : 'max-w-md'),
+        panelClassName,
       )}
     >
       <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-        <h2 className="font-display text-xl">{title}</h2>
+        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
         <button
           type="button"
           onClick={onClose}

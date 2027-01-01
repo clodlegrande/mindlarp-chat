@@ -113,7 +113,7 @@ export function ProjectForm({
                   className={cn(
                     'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md border transition-colors',
                     icon === option
-                      ? 'border-accent bg-accent-soft text-accent'
+                      ? 'border-ink bg-well text-ink'
                       : 'border-line text-muted hover:bg-surface',
                   )}
                 >
@@ -193,7 +193,7 @@ export function ProjectForm({
                   className={cn(
                     'cursor-pointer rounded-full border px-3 py-1 text-xs font-medium transition-colors',
                     active
-                      ? 'border-accent/40 bg-accent-soft text-accent'
+                      ? 'border-ink bg-well text-ink'
                       : 'border-line text-muted hover:bg-surface',
                   )}
                 >
