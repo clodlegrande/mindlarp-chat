@@ -1033,6 +1033,105 @@ await check('C9 crafted storagePath cannot sign victim objects (IDOR probe)', as
   }
 });
 
+await check('C9b path-traversal storagePath cannot sign foreign objects', async () => {
+  const ownPath = `${attacker.userId}/${attackerConversation.id}/own-${randomUUID()}.png`;
+  await admin.storage
+    .from('chat-attachments')
+    .upload(ownPath, Buffer.from(PNG_1PX, 'base64'), { contentType: 'image/png' });
+  const { data: ownSigned } = await admin.storage
+    .from('chat-attachments')
+    .createSignedUrl(ownPath, 3600);
+  const placeholderUrl =
+    ownSigned?.signedUrl ?? `${SUPABASE_URL}/storage/v1/object/chat-attachments/${ownPath}`;
+
+  const traversalDummy = `${attacker.userId}/${attackerConversation.id}/../../${victim.userId}/x.png`;
+  const traversalVictim = `${attacker.userId}/${attackerConversation.id}/../../${victimStoragePath}`;
+
+  const chatRes = await sendChat(
+    attacker,
+    attackerConversation.id,
+    userMessage('traversal chat probe', [
+      {
+        type: 'file',
+        url: placeholderUrl,
+        mediaType: 'image/png',
+        filename: 'x.png',
+        providerMetadata: {
+          mindlarp: { storagePath: traversalDummy, bucket: 'chat-attachments' },
+        },
+      },
+      {
+        type: 'file',
+        url: placeholderUrl,
+        mediaType: 'image/png',
+        filename: 'pixel.png',
+        providerMetadata: {
+          mindlarp: { storagePath: traversalVictim, bucket: 'chat-attachments' },
+        },
+      },
+    ]),
+  );
+  const chatBody = await chatRes.text();
+  const { json: persistedRows } = await rest(
+    attacker,
+    `messages?conversation_id=eq.${attackerConversation.id}&select=parts&order=created_at.desc&limit=4`,
+  );
+  const persistedUser = (Array.isArray(persistedRows) ? persistedRows : []).find((row) =>
+    row.parts?.some((part) => part.text === 'traversal chat probe'),
+  );
+  const strippedOnPersist = (persistedUser?.parts ?? [])
+    .filter((part) => part.type === 'file')
+    .every((part) => !part.providerMetadata?.mindlarp?.storagePath);
+
+  await rest(attacker, 'messages', {
+    method: 'POST',
+    body: {
+      id: `msg-${randomUUID()}`,
+      conversation_id: attackerConversation.id,
+      user_id: attacker.userId,
+      role: 'user',
+      parts: [
+        { type: 'text', text: 'traversal render probe' },
+        {
+          type: 'file',
+          url: 'https://example.com/x.png',
+          mediaType: 'image/png',
+          providerMetadata: {
+            mindlarp: { storagePath: traversalDummy, bucket: 'chat-attachments' },
+          },
+        },
+        {
+          type: 'file',
+          url: 'https://example.com/y.png',
+          mediaType: 'image/png',
+          providerMetadata: {
+            mindlarp: { storagePath: traversalVictim, bucket: 'chat-attachments' },
+          },
+        },
+      ],
+      status: 'complete',
+    },
+  });
+  const page = await appFetch(attacker, `/${attackerConversation.id}`);
+  const html = await page.text();
+
+  const victimPrefixPattern = new RegExp(
+    `object/sign/chat-attachments/(?:${victim.userId}|${encodeURIComponent(victim.userId)})(?:/|%2F)[^"'\\\\\\s]*token=`,
+    'i',
+  );
+  const leaked =
+    victimPrefixPattern.test(chatBody) ||
+    victimPrefixPattern.test(html) ||
+    html.includes(`${victimStoragePath}?token=`) ||
+    html.includes(`${encodeURIComponent(victimStoragePath)}?token=`);
+
+  expect(
+    chatRes.status === 200 && strippedOnPersist && !leaked,
+    'C9b traversal storagePath stripped and never signed for foreign prefix',
+    `status=${chatRes.status} stripped=${strippedOnPersist} leaked=${leaked}`,
+  );
+});
+
 await check('C10 admin panel is locked to service accounts', async () => {
   const page = await appFetch(attacker, '/admin');
   const promote = await rest(attacker, `settings?user_id=eq.${attacker.userId}`, {

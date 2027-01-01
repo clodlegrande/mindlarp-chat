@@ -81,6 +81,36 @@ export function dayBucket(iso: string): string {
 }
 
 /**
+ * Reject storage object keys that could traverse folders (`..`, `.`, `\`,
+ * empty segments, query/fragment delimiters, ASCII control chars, or
+ * percent-encoded dot/separator segments) before passing them to a prefix check
+ * or URL builder.
+ */
+export function isUnsafeStoragePath(p: string): boolean {
+  if (!p || p.includes('\\') || p.includes('?') || p.includes('#')) return true;
+  for (let index = 0; index < p.length; index += 1) {
+    const code = p.charCodeAt(index);
+    if (code <= 0x1f || code === 0x7f) return true;
+  }
+  return p.split('/').some((s) => {
+    if (s === '' || s === '.' || s === '..') return true;
+    if (!s.includes('%')) return false;
+    try {
+      const decoded = decodeURIComponent(s);
+      return (
+        decoded === '.' ||
+        decoded === '..' ||
+        decoded.includes('/') ||
+        decoded.includes('\\') ||
+        decoded.includes('%')
+      );
+    } catch {
+      return true;
+    }
+  });
+}
+
+/**
  * HTML/XHTML must never be stored inline-renderable: a signed URL opened at
  * the top level would execute scripts on the Supabase storage origin.
  */

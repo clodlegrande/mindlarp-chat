@@ -9,7 +9,7 @@ import { MAX_ATTACHMENT_TOTAL_BYTES, MAX_HISTORY_MESSAGES } from '@/lib/limits';
 import { DEFAULT_MODEL, GATEWAY_PROVIDER, isAllowedModel, normalizeModelId } from '@/lib/models';
 import { parseNoteIds } from '@/lib/notes';
 import type { ChatUIMessage, Conversation, MessageRow, MessageStatus, Project } from '@/lib/types';
-import { safeStorageContentType } from '@/lib/utils';
+import { isUnsafeStoragePath, safeStorageContentType } from '@/lib/utils';
 
 const SIGNED_URL_TTL = 3600;
 const ATTACHMENT_BUCKET = 'chat-attachments';
@@ -182,7 +182,11 @@ async function rowToUIMessage(
       const storagePath = part.providerMetadata?.mindlarp?.storagePath;
       // The admin client bypasses storage RLS: only ever sign objects inside
       // the message owner's own folder, never a client-claimed foreign path.
-      if (typeof storagePath !== 'string' || !storagePath.startsWith(`${row.user_id}/`)) {
+      if (
+        typeof storagePath !== 'string' ||
+        isUnsafeStoragePath(storagePath) ||
+        !storagePath.startsWith(`${row.user_id}/`)
+      ) {
         return part;
       }
       const admin = createAdminClient();
@@ -356,7 +360,8 @@ export async function persistUserMessage(
         const claimedPath = part.providerMetadata?.mindlarp?.storagePath;
         if (
           typeof claimedPath === 'string' &&
-          !claimedPath.startsWith(`${userId}/${conversationId}/`)
+          (isUnsafeStoragePath(claimedPath) ||
+            !claimedPath.startsWith(`${userId}/${conversationId}/`))
         ) {
           const { mindlarp: _dropped, ...restMeta } = part.providerMetadata ?? {};
           return { ...part, providerMetadata: restMeta };
