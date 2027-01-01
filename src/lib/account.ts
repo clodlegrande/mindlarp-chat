@@ -240,18 +240,26 @@ function checkoutRedirectUrls(): { successUrl: string; failUrl: string } {
  * Best-effort: release an order whose provider creation failed so the
  * in-flight guard in mindlarp.begin_checkout does not block retries. A failure
  * of this update is logged but never replaces the original checkout error.
+ * Contract: this helper NEVER throws.
  */
 async function markCreationFailed(
   admin: ReturnType<typeof createAdminClient>,
   orderId: string,
 ): Promise<void> {
-  const { error } = await admin
-    .schema('mindlarp')
-    .from('payment_orders')
-    .update({ status: 'creation_failed', updated_at: new Date().toISOString() })
-    .eq('order_id', orderId);
-  if (error) {
-    console.error('[billing] Could not mark order creation_failed:', error.message);
+  try {
+    const { error } = await admin
+      .schema('mindlarp')
+      .from('payment_orders')
+      .update({ status: 'creation_failed', updated_at: new Date().toISOString() })
+      .eq('order_id', orderId);
+    if (error) {
+      console.error('[billing] Could not mark order creation_failed:', error.message);
+    }
+  } catch (error) {
+    console.error(
+      '[billing] Could not mark order creation_failed:',
+      error instanceof Error ? error.message : String(error),
+    );
   }
 }
 

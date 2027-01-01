@@ -22,6 +22,7 @@ const UPDATE_OK = { data: null, error: null };
 let ordersResult: { data: PaymentOrder[]; error: unknown };
 let orderUpdates: Record<string, unknown>[];
 let finalUpdateError: string | null;
+let releaseUpdateThrows: boolean;
 
 function chainable(settle: () => Promise<{ data: unknown; error: unknown }>) {
   const q: Record<string, unknown> = {};
@@ -38,15 +39,17 @@ function chainable(settle: () => Promise<{ data: unknown; error: unknown }>) {
 function ordersQuery() {
   let mode: 'select' | 'update' = 'select';
   let updateFailed = false;
-  const q = chainable(() =>
-    Promise.resolve(
+  let releaseThrows = false;
+  const q = chainable(() => {
+    if (mode === 'update' && releaseThrows) return Promise.reject(new Error('boom'));
+    return Promise.resolve(
       mode === 'select'
         ? ordersResult
         : updateFailed
           ? { data: null, error: { message: finalUpdateError } }
           : UPDATE_OK,
-    ),
-  );
+    );
+  });
   q.select = () => {
     mode = 'select';
     return q;
@@ -55,6 +58,7 @@ function ordersQuery() {
     mode = 'update';
     orderUpdates.push(payload);
     updateFailed = finalUpdateError !== null && payload.provider_payment_id !== undefined;
+    releaseThrows = releaseUpdateThrows && payload.status === 'creation_failed';
     return q;
   };
   return q;
@@ -107,6 +111,7 @@ beforeEach(() => {
   ordersResult = { data: [], error: null };
   orderUpdates = [];
   finalUpdateError = null;
+  releaseUpdateThrows = false;
   mockRpc.mockReset();
   mockFrom.mockReset().mockImplementation((table: string) => {
     if (table === 'sso_identity_links') return chainable(() => Promise.resolve(LINKS));
@@ -255,6 +260,35 @@ describe('createCheckout idempotency', () => {
     await expect(createCheckout(user(), 'pro')).rejects.toMatchObject({ status: 503 });
     expect(orderUpdates).toContainEqual(expect.objectContaining({ provider_payment_id: 'pay_1' }));
     expect(orderUpdates).toContainEqual(expect.objectContaining({ status: 'creation_failed' }));
+  });
+
+  it('keeps the original 502 when releasing the order itself throws', async () => {
+    releaseUpdateThrows = true;
+    mockRpc
+      .mockResolvedValueOnce({
+        data: { reuse: false, id: 'row-1', order_id: 'mlp_a' },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { reuse: false, id: 'row-2', order_id: 'mlp_b' },
+        error: null,
+      });
+    vi.mocked(fetch)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ payment_id: 'pay_1', pay_url: 'not-a-url' }),
+      } as unknown as Response)
+      .mockResolvedValueOnce(rollyPayResponse());
+
+    const error = await createCheckout(user(), 'pro').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(AccountError);
+    expect((error as AccountError).status).toBe(502);
+    expect((error as AccountError).message).toBe('RollyPay returned an invalid payment link.');
+
+    // The failed release must not block the retry either.
+    const retry = await createCheckout(user(), 'pro');
+    expect(retry.orderId).toBe('mlp_b');
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });
 
