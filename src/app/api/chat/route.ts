@@ -7,6 +7,7 @@ import {
   validateUIMessages,
 } from 'ai';
 
+import { attachmentDownload } from '@/lib/ai/attachment-download';
 import { resolveGatewayKey } from '@/lib/ai/gateway';
 import { resolveLanguageModel } from '@/lib/ai/providers';
 import { buildSystemPrompt } from '@/lib/ai/system-prompt';
@@ -359,6 +360,7 @@ export async function POST(request: Request) {
     maxOutputTokens: effectiveMaxOutputTokens(quota.subscription, Number(settings.max_tokens)),
     topP: Math.min(Math.max(Number(settings.top_p) || 1, 0), 1),
     abortSignal: request.signal,
+    experimental_download: attachmentDownload(),
   });
 
   return createUIMessageStreamResponse({
