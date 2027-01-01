@@ -240,6 +240,11 @@ function checkoutRedirectUrls(): { successUrl: string; failUrl: string } {
  * Create a RollyPay payment directly from `mindlarp-chat`.
  * Sandbox mode (`test: true`) is strictly opt-in via `ROLLYPAY_TEST_MODE="true"`
  * and is always disabled when `VERCEL_ENV === 'production'`.
+ *
+ * Creation is idempotent and throttled inside `mindlarp.begin_checkout`:
+ * a live pending order for the same plan/amount/mode is reused, a concurrent
+ * in-flight creation is rejected, stale pending orders expire lazily, and at
+ * most 5 orders may be created per rolling 10 minutes.
  */
 export async function createCheckout(
   user: User,
@@ -260,24 +265,43 @@ export async function createCheckout(
     process.env.VERCEL_ENV !== 'production' && process.env.ROLLYPAY_TEST_MODE === 'true';
   const { successUrl, failUrl } = checkoutRedirectUrls();
 
-  const { data: inserted, error: insertError } = await admin
-    .schema('mindlarp')
-    .from('payment_orders')
-    .insert({
-      order_id: orderId,
-      user_id: account.id,
-      plan_id: planId,
-      amount_rub: plan.amount,
-      currency: 'RUB',
-      status: 'pending',
-      test_mode: testMode,
-    })
-    .select('id')
-    .single();
-
-  if (insertError || !inserted) {
+  const { data: begin, error: beginError } = await admin.schema('mindlarp').rpc('begin_checkout', {
+    p_user_id: account.id,
+    p_plan_id: planId,
+    p_amount: plan.amount,
+    p_test_mode: testMode,
+    p_order_id: orderId,
+  });
+  if (beginError) {
     throw new AccountError(503, 'Could not create a payment order in the billing database.');
   }
+  const started = begin as {
+    reuse?: boolean;
+    in_progress?: boolean;
+    throttled?: boolean;
+    id?: string;
+    order_id?: string;
+    pay_url?: string;
+  } | null;
+  if (started?.throttled) {
+    throw new AccountError(
+      429,
+      'Too many checkout attempts. Please wait about 10 minutes before trying again.',
+    );
+  }
+  if (started?.in_progress) {
+    throw new AccountError(
+      409,
+      'A checkout is already being created. Please wait a moment and try again.',
+    );
+  }
+  if (started?.reuse && started.pay_url && started.order_id) {
+    return { payUrl: started.pay_url, orderId: started.order_id };
+  }
+  if (!started?.id || !started.order_id) {
+    throw new AccountError(503, 'Could not create a payment order in the billing database.');
+  }
+  const inserted = { id: started.id };
 
   let response: Response;
   try {
@@ -356,12 +380,14 @@ export async function createCheckout(
     throw new AccountError(503, 'Payment was created, but the order could not be saved.');
   }
 
-  return { payUrl: payUrl.toString(), orderId };
+  return { payUrl: payUrl.toString(), orderId: started.order_id };
 }
 
 /**
- * Read the latest payment order and canonical billing record.
+ * Read the most relevant payment order and canonical billing record.
  * Payment state changes only through `POST /api/webhooks/rollypay` on this app.
+ * A paid order outranks a newer pending one so paying the first of two orders
+ * never reads as "awaiting payment"; stale pending orders expire lazily here.
  */
 export async function readPaymentStatus(
   user: User,
@@ -371,14 +397,27 @@ export async function readPaymentStatus(
   const select =
     'order_id,plan_id,status,provider_payment_id,pay_url,amount_rub,currency,test_mode,expires_at,paid_at,created_at';
 
+  const { error: expireError } = await admin
+    .schema('mindlarp')
+    .from('payment_orders')
+    .update({ status: 'expired', updated_at: new Date().toISOString() })
+    .eq('user_id', account.id)
+    .eq('status', 'pending')
+    .not('expires_at', 'is', null)
+    .lte('expires_at', new Date().toISOString());
+  if (expireError) dbUnavailable();
+
   const { data: orders, error: orderError } = await admin
     .schema('mindlarp')
     .from('payment_orders')
     .select(select)
     .eq('user_id', account.id)
     .order('created_at', { ascending: false })
-    .limit(1);
+    .limit(20);
   if (orderError) dbUnavailable();
+
+  const rows = (orders ?? []) as PaymentOrder[];
+  const order = rows.find((row) => row.status === 'paid') ?? rows[0] ?? null;
 
   const { data: refreshed, error: billingError } = await admin
     .schema('mindlarp')
@@ -389,7 +428,7 @@ export async function readPaymentStatus(
   if (billingError) dbUnavailable();
 
   return {
-    order: (orders?.[0] as PaymentOrder | undefined) ?? null,
+    order,
     billing: (refreshed?.[0]?.billing as BillingRecord | null) ?? {},
   };
 }

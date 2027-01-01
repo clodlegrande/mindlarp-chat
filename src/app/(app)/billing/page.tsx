@@ -24,6 +24,9 @@ const CHECKOUT_NOTICES: Record<string, string> = {
   failed: 'The payment was not completed. You have not been charged; you can try again.',
   invalid: 'The selected checkout request could not be processed.',
   unavailable: 'Checkout is temporarily unavailable. Please try again later.',
+  throttled:
+    'Too many checkout attempts. Please wait about 10 minutes before trying again — your previous payment link is still valid.',
+  'in-progress': 'A checkout is already being created. Please wait a moment and try again.',
 };
 
 const SETTLED_STATUSES = ['paid', 'refunded', 'chargeback'];
@@ -322,7 +325,12 @@ export default async function BillingPage({
                   <tr key={row.feature}>
                     <td className="px-4 py-3 font-medium text-ink">{row.feature}</td>
                     <td className="px-3 py-3 text-muted">{row.free}</td>
-                    <td className={cn('px-3 py-3', row.highlight ? 'font-medium text-ink' : 'text-ink/85')}>
+                    <td
+                      className={cn(
+                        'px-3 py-3',
+                        row.highlight ? 'font-medium text-ink' : 'text-ink/85',
+                      )}
+                    >
                       {row.pro}
                     </td>
                     <td

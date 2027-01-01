@@ -44,7 +44,11 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   requests/week)** · **Pro — 250/week** · **Plus — 1,000/week** · **Studio —
   2,500/week**. Checkout and webhook verification both run directly in this app
   (`/billing` → RollyPay API + `POST /api/webhooks/rollypay`); a plan activates
-  only after a verified payment callback. Each request atomically reserves a
+  only after a verified payment callback. Checkout creation is idempotent and
+  throttled in `mindlarp.begin_checkout`: a live pending order for the same
+  plan is reused instead of creating a second payment, stale pending orders
+  expire lazily, and at most 5 orders may be created per rolling 10 minutes.
+  Each request atomically reserves a
   slot before the stream starts; upstream provider errors (`status = 'error'`)
   do not consume the user's weekly quota, while completed and client-aborted
   streams are billed. Shown on the Usage page. Users can cancel on `/billing`

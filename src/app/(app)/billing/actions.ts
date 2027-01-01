@@ -37,6 +37,12 @@ export async function startCheckout(formData: FormData) {
           ? (error as { status?: unknown }).status
           : undefined,
     });
+    const status =
+      typeof error === 'object' && error !== null && 'status' in error
+        ? (error as { status?: unknown }).status
+        : undefined;
+    if (status === 429) redirect('/billing?checkout=throttled');
+    if (status === 409) redirect('/billing?checkout=in-progress');
     redirect('/billing?checkout=unavailable');
   }
 
