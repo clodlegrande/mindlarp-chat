@@ -159,14 +159,15 @@ sandbox.
 ## Deploy (Vercel)
 
 1. Push this repo and import it in Vercel.
-2. Set the environment variables from `.env.example` (production Supabase
-   project = the one used by mindlarp-site). Crucially set
+2. Set the environment variables from `.env.example` (the confirmed production
+   Supabase project ref is in
+   [docs/PRODUCTION-DEPLOY.md](docs/PRODUCTION-DEPLOY.md)). Crucially set
    `MINDLARP_API_KEY` to a valid MindLarp gateway key and the RollyPay cashier
    credentials (`ROLLYPAY_API_KEY`, `ROLLYPAY_SIGNING_SECRET`); point the
    cashier `callback_url` at `https://chat.mindlarp.com/api/webhooks/rollypay`
    — see [docs/PRODUCTION-DEPLOY.md](docs/PRODUCTION-DEPLOY.md).
 3. Apply the migrations to the shared project — see
-   [docs/SYNC.md §1](docs/SYNC.md). **Never run `seed.sql` against production.**
+   [docs/SYNC.md](docs/SYNC.md). **Never run `seed.sql` against production.**
 4. In the Supabase dashboard enable the Google/GitHub/Discord providers and add
    `https://chat.mindlarp.com/auth/callback` to the redirect allow-list; add
    `https://<project-ref>.supabase.co/auth/v1/callback` to each OAuth app.

@@ -7,9 +7,11 @@
 - Domain attached: `chat.mindlarp.com`
 - Node.js: 22.x
 
-The repository is **public** and owned by a GitHub organization. Vercel Hobby
-rejected the Git integration with `repo_owned_by_org`, so deployment runs through
-GitHub Actions + the Vercel CLI instead of Vercel's Git integration.
+The repository is **public** and owned by a GitHub organization. Production is
+deployed by **Vercel's Git integration** on pushes to `main` (confirmed live on
+2027-01-01). The `Deploy Chat to Vercel` GitHub Actions workflow also exists but
+cannot run until the three secrets below are added; whether to keep it alongside
+the Git integration or remove it is an open founder decision (see PR #17).
 
 ## GitHub Actions secrets
 
@@ -63,9 +65,11 @@ not read by the code and must not be set.
 
 ## Supabase project
 
-Use the same project as `mindlarp-site`: **`aqtjjwhjmejpfzaqwuwb`**. Confirm the
-reference in the Supabase dashboard before copying keys or applying migrations —
-earlier revisions of these docs named a different project.
+Production project: **`cpavdkcfwtevchmclfag`** — confirmed 2027-01-01 from the
+live `Content-Security-Policy` `connect-src` on `https://chat.mindlarp.com`
+(`https://cpavdkcfwtevchmclfag.supabase.co`). Earlier revisions of these docs
+named a different, now-stale project reference. Re-confirm against the Vercel
+env (`NEXT_PUBLIC_SUPABASE_URL`) before copying keys or applying migrations.
 
 ## OAuth callback URLs
 
@@ -79,7 +83,7 @@ Add it to Supabase → Authentication → URL Configuration → Redirect URLs.
 Each provider application (Google Cloud Console, GitHub OAuth app, Discord
 Developer Portal) must instead allow the **Supabase** callback:
 
-- `https://aqtjjwhjmejpfzaqwuwb.supabase.co/auth/v1/callback`
+- `https://cpavdkcfwtevchmclfag.supabase.co/auth/v1/callback`
 
 Enable Google, GitHub and Discord in Supabase → Authentication → Providers with
 the same client ids used by mindlarp.com. Discord needs the `identify` and
@@ -110,6 +114,13 @@ graph), and `chat.messages.note_ids` (up to 8 note ids attached as chat
 context). It grants explicit `authenticated`/`service_role` access because
 default privileges in `chat` were revoked; apply it before deploying the
 Notes tab.
+`20270101000003_weekly_plan_quotas.sql` moves every plan to a rolling 7-day
+quota window in `chat.reserve_usage()`.
+`20270101000004_audit_hardening.sql` excludes provider stream errors
+(`status = 'error'`) from quota counts and adds the transactional
+`chat.sync_note_links()` RPC used by note autosaves.
+`20270101000005_checkout_idempotency.sql` adds `mindlarp.begin_checkout()`
+(advisory-locked, reuse/throttle/lazy-expiry checkout creation).
 **Never run `seed.sql` against production.**
 
 ### Service accounts

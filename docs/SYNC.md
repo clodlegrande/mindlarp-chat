@@ -5,8 +5,9 @@ The chat lives in `ClodLeGrande/mindlarp-chat` at `https://chat.mindlarp.com`.
 
 Both properties use the **same Supabase project**. Chat data lives in a
 dedicated `chat` schema; the canonical account and billing records live in
-the `mindlarp` schema, whose migrations are maintained in this repo (the
-site is marketing-only).
+the `mindlarp` schema, whose migrations are maintained in this repo. The site
+is a static marketing property with **no API routes** — the chat is the single
+owner of checkout, webhooks and billing mutations.
 
 ## Identity
 
@@ -36,9 +37,13 @@ cross-site HTTP hop):
 - `countApiUsageToday` — API requests recorded against the account today.
 - `createCheckout` — creates a `mindlarp.payment_orders` row and a RollyPay
   payment (`POST https://rollypay.io/api/v1/payments`), returns the pay URL.
-- `readPaymentStatus` — latest stored order and canonical billing record.
-  Payment state changes only through the verified webhook below; "Check
-  payment" on `/billing` re-reads the stored status.
+  Creation is idempotent and throttled in `mindlarp.begin_checkout()`: a live
+  pending order for the same plan/amount/mode is reused, stale pending orders
+  expire lazily, and at most 5 orders may be created per rolling 10 minutes.
+- `readPaymentStatus` — most relevant stored order (a paid order outranks a
+  newer pending one) and canonical billing record. Payment state changes only
+  through the verified webhook below; "Check payment" on `/billing` re-reads
+  the stored status.
 
 RollyPay callbacks arrive at **`POST /api/webhooks/rollypay`** on this app. The
 route verifies `X-Signature` (HMAC-SHA256 over `timestamp.rawBody` with
@@ -51,10 +56,9 @@ Required env: `ROLLYPAY_API_KEY`, `ROLLYPAY_SIGNING_SECRET`, optional
 The `mindlarp` schema itself — `users`, `usage_events`, `payment_orders`,
 `apply_rollypay_event()`, `refund_requests` — is created by **this repo's**
 migrations (`20261204000000_billing_prerequisites.sql` through
-`20261215300000_refund_requests.sql`). They were consolidated here from
-mindlarp-site on 2026-12-15 so the chat is self-contained; the site is
-marketing-only. The site's former `/api/chat-console` bridge and webhook route
-are gone.
+`20270101000005_checkout_idempotency.sql`). They were consolidated here from
+mindlarp-site on 2026-12-15 so the chat is self-contained; the site is a
+static marketing property with no checkout or webhook routes.
 
 Limits (rolling 7-day window): Free — 20 requests per week
 (`INFERENCE_WEEKLY_REQUEST_LIMIT_FREE`) with a 5/week sub-cap on coding/agent
