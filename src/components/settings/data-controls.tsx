@@ -30,13 +30,11 @@ export function DataControls() {
       setError(result.error);
       return;
     }
-    const blob = new Blob([result.data], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = `mindlarp-chat-export-${new Date().toISOString().slice(0, 10)}.json`;
+    anchor.href = result.data.downloadUrl;
+    anchor.download = result.data.fileName;
+    anchor.rel = 'noopener';
     anchor.click();
-    URL.revokeObjectURL(url);
   }
 
   async function handleDelete() {
@@ -69,11 +67,12 @@ export function DataControls() {
       <section className="surface-card rounded-2xl p-5 sm:p-6">
         <h2 className="text-sm font-semibold">Export everything</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
-          Downloads settings, projects, notes, conversations, messages, skills, artifact metadata
-          and usage history as JSON. The server-side gateway credential is never exported.
+          Streams settings, projects, notes, conversations, messages, skills, artifact metadata and
+          usage history into an NDJSON archive (one JSON object per line) and returns a private
+          download link valid for 24 hours. The server-side gateway credential is never exported.
         </p>
         <Button onClick={() => void handleExport()} disabled={exporting}>
-          {exporting ? <Spinner /> : <Download size={14} />} Export JSON
+          {exporting ? <Spinner /> : <Download size={14} />} Export NDJSON
         </Button>
       </section>
 
@@ -92,8 +91,8 @@ export function DataControls() {
         <h2 className="text-sm font-semibold text-danger">Delete account</h2>
         <p className="mt-1 mb-4 text-[0.8125rem] text-muted">
           Permanently deletes your account and everything in it: chats, projects, notes, skills,
-          artifacts and attachments. Your MindLarp account on mindlarp.com and its subscription
-          stay intact.
+          artifacts and attachments. Your MindLarp account on mindlarp.com and its subscription stay
+          intact.
         </p>
         <Button variant="danger" onClick={() => setAccountDeleteOpen(true)}>
           <Trash2 size={14} /> Delete account

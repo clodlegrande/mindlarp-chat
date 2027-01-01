@@ -65,7 +65,10 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   end refunds nothing (the period is lived out).
 - **Settings** — temperature / top-p / max tokens / global system prompt;
   default model and mode; response language; theme; data export, data deletion
-  and full account deletion.
+  and full account deletion. The full export streams every user table
+  batch-by-batch into an NDJSON archive in the private `chat-exports` bucket
+  (flat memory, no row cap) and returns a 24-hour signed download URL; only
+  the newest export is kept per user.
 - **Service accounts** — admins manage users and subscriptions at `/admin`
   without opening Supabase: plans (Free/Pro/Plus/Studio, paid-through date),
   immediate subscription cancellation, email changes, password resets,

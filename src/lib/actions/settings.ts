@@ -1,5 +1,10 @@
 'use server';
 
+import { createReadStream, createWriteStream, type WriteStream } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { revalidatePath } from 'next/cache';
 
 import { failure, PublicError, type ActionResult } from '@/lib/action-result';
@@ -8,7 +13,6 @@ import { removeUserStorage } from '@/lib/chat-store';
 import {
   MAX_DISPLAY_NAME_CHARS,
   MAX_ENABLED_SKILLS,
-  MAX_EXPORT_ROWS,
   MAX_OUTPUT_TOKENS,
   MAX_SKILL_NAME_CHARS,
   MAX_SYSTEM_PROMPT_CHARS,
@@ -155,22 +159,42 @@ export async function updateSettings(patch: SettingsPatch): Promise<ActionResult
 }
 
 const EXPORT_PAGE_SIZE = 1000;
+const EXPORT_SIGNED_URL_SECONDS = 24 * 60 * 60;
+
+interface ExportTableSpec {
+  table: string;
+  columns?: string;
+  orderColumn?: string;
+  ascending?: boolean;
+}
+
+const EXPORT_TABLES: ExportTableSpec[] = [
+  { table: 'projects' },
+  { table: 'conversations' },
+  { table: 'messages' },
+  { table: 'skills' },
+  {
+    table: 'artifacts',
+    columns: 'id, kind, title, mime_type, size_bytes, meta, created_at',
+  },
+  { table: 'notes', orderColumn: 'updated_at', ascending: false },
+  {
+    table: 'note_links',
+    columns: 'id, source_note_id, target_note_id, target_title, created_at',
+  },
+  { table: 'usage_events', orderColumn: 'created_at', ascending: false },
+];
 
 /**
- * Paginate through every row owned by `userId` in `table` up to `maxRows`.
- * Throws if a table exceeds `maxRows` instead of silently returning a partial
- * slice disguised as a complete export.
+ * Yield every row owned by `userId` in `table`, one bounded batch at a time.
+ * No row cap and no full-table accumulation: the caller streams each batch to
+ * disk, so memory stays flat regardless of account size.
  */
-async function exportTableRows(
+async function* exportTableBatches(
   supabase: Awaited<ReturnType<typeof requireUser>>['supabase'],
   userId: string,
-  table: string,
-  columns = '*',
-  orderColumn = 'created_at',
-  ascending = true,
-  maxRows = MAX_EXPORT_ROWS,
-): Promise<unknown[]> {
-  const rows: unknown[] = [];
+  { table, columns = '*', orderColumn = 'created_at', ascending = true }: ExportTableSpec,
+): AsyncGenerator<Record<string, unknown>[]> {
   for (let offset = 0; ; offset += EXPORT_PAGE_SIZE) {
     let query = supabase
       .schema('chat')
@@ -183,78 +207,115 @@ async function exportTableRows(
     }
     const { data, error } = await query.range(offset, offset + EXPORT_PAGE_SIZE - 1);
     if (error) throw new Error(error.message);
-    const batch = data ?? [];
-    rows.push(...batch);
-    if (rows.length > maxRows) {
-      throw new PublicError(
-        `Export exceeds ${maxRows.toLocaleString('en-US')} rows in "${table}". Contact support for a streaming archive.`,
-      );
-    }
+    const batch = (data ?? []) as unknown as Record<string, unknown>[];
+    if (batch.length > 0) yield batch;
     if (batch.length < EXPORT_PAGE_SIZE) break;
   }
-  return rows;
 }
 
-/** Full account export: paginated across every user table with zero silent truncation. */
-export async function exportAccountData(): Promise<ActionResult<string>> {
+function writeJsonLine(out: WriteStream, value: unknown): Promise<void> {
+  const chunk = `${JSON.stringify(value)}\n`;
+  if (out.write(chunk)) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    out.once('drain', resolve);
+    out.once('error', reject);
+  });
+}
+
+export interface AccountExportResult {
+  downloadUrl: string;
+  expiresAt: string;
+  fileName: string;
+}
+
+/**
+ * Full account export, streamed: rows are paginated batch-by-batch into a
+ * temporary NDJSON file (flat memory), uploaded to the private `chat-exports`
+ * bucket as a stream, and returned as a 24-hour signed download URL. Only the
+ * newest export is kept per user.
+ */
+export async function exportAccountData(): Promise<ActionResult<AccountExportResult>> {
+  let tmpDir: string | null = null;
   try {
     const { supabase, user } = await requireUser();
+    const admin = createAdminClient();
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const fileName = `mindlarp-chat-export-${stamp}.ndjson`;
+    const objectPath = `${user.id}/${fileName}`;
 
-    const [
-      settingsResult,
-      projects,
-      conversations,
-      messages,
-      skills,
-      artifacts,
-      notes,
-      noteLinks,
-      usage,
-    ] = await Promise.all([
-      supabase.schema('chat').from('settings').select('*').eq('user_id', user.id).limit(1),
-      exportTableRows(supabase, user.id, 'projects', '*', 'created_at', true),
-      exportTableRows(supabase, user.id, 'conversations', '*', 'created_at', true),
-      exportTableRows(supabase, user.id, 'messages', '*', 'created_at', true),
-      exportTableRows(supabase, user.id, 'skills', '*', 'created_at', true),
-      exportTableRows(
-        supabase,
-        user.id,
-        'artifacts',
-        'id, kind, title, mime_type, size_bytes, meta, created_at',
-        'created_at',
-        true,
-      ),
-      exportTableRows(supabase, user.id, 'notes', '*', 'updated_at', false),
-      exportTableRows(
-        supabase,
-        user.id,
-        'note_links',
-        'id, source_note_id, target_note_id, target_title, created_at',
-        'created_at',
-        true,
-      ),
-      exportTableRows(supabase, user.id, 'usage_events', '*', 'created_at', false),
-    ]);
-    if (settingsResult.error) throw new Error(settingsResult.error.message);
+    tmpDir = await mkdtemp(join(tmpdir(), 'mindlarp-export-'));
+    const tmpPath = join(tmpDir, 'export.ndjson');
+    const out = createWriteStream(tmpPath);
+    try {
+      await writeJsonLine(out, {
+        type: 'manifest',
+        exportedAt: new Date().toISOString(),
+        format: 'ndjson',
+        account: { id: user.id, email: user.email },
+        tables: ['settings', ...EXPORT_TABLES.map((spec) => spec.table)],
+      });
 
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      complete: true,
-      account: { id: user.id, email: user.email },
-      settings: settingsResult.data ?? [],
-      projects,
-      conversations,
-      messages,
-      skills,
-      artifacts,
-      notes,
-      noteLinks,
-      usageEvents: usage,
-    };
+      const settingsResult = await supabase
+        .schema('chat')
+        .from('settings')
+        .select('*')
+        .eq('user_id', user.id)
+        .limit(1);
+      if (settingsResult.error) throw new Error(settingsResult.error.message);
+      for (const row of settingsResult.data ?? []) {
+        await writeJsonLine(out, { type: 'row', table: 'settings', row });
+      }
 
-    return { ok: true, data: JSON.stringify(payload, null, 2) };
+      for (const spec of EXPORT_TABLES) {
+        for await (const batch of exportTableBatches(supabase, user.id, spec)) {
+          for (const row of batch) {
+            await writeJsonLine(out, { type: 'row', table: spec.table, row });
+          }
+        }
+      }
+      await new Promise<void>((resolve, reject) => {
+        out.end(() => resolve());
+        out.once('error', reject);
+      });
+
+      const bucket = admin.storage.from('chat-exports');
+      const { data: existing, error: listError } = await bucket.list(user.id, { limit: 100 });
+      if (listError) throw new Error(listError.message);
+      if (existing && existing.length > 0) {
+        const { error: removeError } = await bucket.remove(
+          existing.map((entry) => `${user.id}/${entry.name}`),
+        );
+        if (removeError) throw new Error(removeError.message);
+      }
+
+      const { error: uploadError } = await bucket.upload(objectPath, createReadStream(tmpPath), {
+        contentType: 'application/x-ndjson',
+        upsert: true,
+      });
+      if (uploadError) throw new Error(uploadError.message);
+
+      const { data: signed, error: signError } = await bucket.createSignedUrl(
+        objectPath,
+        EXPORT_SIGNED_URL_SECONDS,
+        { download: fileName },
+      );
+      if (signError || !signed) throw new Error(signError?.message ?? 'Could not sign export URL.');
+
+      return {
+        ok: true,
+        data: {
+          downloadUrl: signed.signedUrl,
+          expiresAt: new Date(Date.now() + EXPORT_SIGNED_URL_SECONDS * 1000).toISOString(),
+          fileName,
+        },
+      };
+    } finally {
+      out.destroy();
+    }
   } catch (error) {
     return failure(error);
+  } finally {
+    if (tmpDir) await rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }
 

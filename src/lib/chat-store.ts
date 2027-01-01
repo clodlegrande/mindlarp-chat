@@ -5,10 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { loadSettings } from '@/lib/auth';
-import {
-  MAX_ATTACHMENT_TOTAL_BYTES,
-  MAX_HISTORY_MESSAGES,
-} from '@/lib/limits';
+import { MAX_ATTACHMENT_TOTAL_BYTES, MAX_HISTORY_MESSAGES } from '@/lib/limits';
 import { DEFAULT_MODEL, GATEWAY_PROVIDER, isAllowedModel, normalizeModelId } from '@/lib/models';
 import { parseNoteIds } from '@/lib/notes';
 import type { ChatUIMessage, Conversation, MessageRow, MessageStatus, Project } from '@/lib/types';
@@ -77,7 +74,12 @@ export async function createConversationRow(
 }
 
 const STORAGE_PAGE = 1000;
-const STORAGE_BUCKETS = ['chat-attachments', 'chat-artifacts', 'chat-project-files'];
+const STORAGE_BUCKETS = [
+  'chat-attachments',
+  'chat-artifacts',
+  'chat-project-files',
+  'chat-exports',
+];
 
 /**
  * Walk a user's storage folder recursively. `list` caps at 1000 entries per
@@ -256,7 +258,13 @@ export function validateUserMessageInput(message: unknown): asserts message is C
     if (!rawPart || typeof rawPart !== 'object' || Array.isArray(rawPart)) {
       throw new ChatInputError('Message part is invalid.');
     }
-    const part = rawPart as { type?: unknown; text?: unknown; url?: unknown; filename?: unknown; mediaType?: unknown };
+    const part = rawPart as {
+      type?: unknown;
+      text?: unknown;
+      url?: unknown;
+      filename?: unknown;
+      mediaType?: unknown;
+    };
     if (typeof part.type !== 'string' || !part.type) {
       throw new ChatInputError('Message part type is invalid.');
     }
@@ -363,7 +371,8 @@ export async function persistUserMessage(
       }
 
       const bytes = Buffer.from(match[2], 'base64');
-      const safeName = (part.filename ?? 'attachment').replace(/[^\w.\-]+/g, '_').slice(0, 100) || 'attachment';
+      const safeName =
+        (part.filename ?? 'attachment').replace(/[^\w.\-]+/g, '_').slice(0, 100) || 'attachment';
       const storagePath = `${userId}/${conversationId}/${randomUUID()}-${safeName}`;
 
       const { error } = await admin.storage
