@@ -15,7 +15,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { BackgroundPicker, IdeaShelf, useBackground } from './studio';
+import { Sky, PromptLinks } from './start';
 import { Composer } from '@/components/chat/composer';
 import { MessageItem } from '@/components/chat/message-item';
 import { ModePicker } from '@/components/chat/mode-picker';
@@ -49,7 +49,6 @@ export function ChatView({
   notes: NoteOption[];
   sendOnEnter: boolean;
 }) {
-  const background = useBackground();
   const composerRef = useRef<{ insert: (value: string) => void }>(null);
   const router = useRouter();
   const { openDrawer, sidebarCollapsed, expandSidebar, quota, openUpgrade } = useShell();
@@ -287,11 +286,13 @@ export function ChatView({
           )}
         </p>
       ) : (
-        <p className="mt-2 hidden text-center text-[0.6875rem] text-muted/75 sm:block">
-          {sendOnEnter
-            ? 'Enter to send · Shift+Enter for a new line'
-            : 'Enter for a new line · Click the arrow to send'}
-        </p>
+        messages.length > 0 && (
+          <p className="mt-2 hidden text-center text-[0.6875rem] text-muted/75 sm:block">
+            {sendOnEnter
+              ? 'Enter to send · Shift+Enter for a new line'
+              : 'Enter for a new line · Click the arrow to send'}
+          </p>
+        )
       )}
     </div>
   );
@@ -327,7 +328,7 @@ export function ChatView({
 
   return (
     <div
-      data-scene={messages.length === 0 ? background : undefined}
+      data-welcome={messages.length === 0 || undefined}
       className="chat-ambient relative flex h-full min-w-0 flex-col"
     >
       <header className="glass absolute inset-x-0 top-0 z-20 flex h-13 items-center gap-1.5 rounded-none border-x-0 border-t-0 px-2.5 sm:h-14 sm:gap-2 sm:px-4 md:px-5">
@@ -357,7 +358,6 @@ export function ChatView({
           </h1>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {messages.length === 0 && <BackgroundPicker />}
           {isAgentMode(mode) && (
             <span className="glass hidden sm:flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink sm:px-3 sm:py-1.5">
               {coding ? <CodingSteps /> : <AgentSteps />}
@@ -388,8 +388,7 @@ export function ChatView({
                 'upgrade-control rounded-lg inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 border border-accent/30 bg-accent/10 px-3 text-xs font-medium text-accent transition-colors hover:bg-accent/15',
               )}
             >
-              <Sparkles size={13.2} className="shrink-0" />
-              <span className="hidden sm:inline">Upgrade</span>
+              Upgrade
             </button>
           )}
           <button
@@ -418,32 +417,14 @@ export function ChatView({
             stickToBottom.current =
               element.scrollHeight - element.scrollTop - element.clientHeight < 80;
           }}
-          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto pt-13 sm:pt-14"
+          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto"
         >
+          <Sky />
           {errorBanner}
           <div className="welcome-body">
-            <div className="welcome-heading rise-in">
-              <svg
-                aria-hidden
-                viewBox="0 0 96 72"
-                className="orbit-mark"
-                fill="none"
-                stroke="currentColor"
-              >
-                <ellipse cx="48" cy="36" rx="44" ry="13" transform="rotate(-25 48 36)" />
-                <circle cx="48" cy="36" r="28" opacity=".5" strokeDasharray="2 3" />
-                <path
-                  fill="currentColor"
-                  d="M48 10Q49 35 71 36Q49 37 48 62Q47 37 25 36Q47 35 48 10Z"
-                />
-                <circle cx="77" cy="13" r="3" fill="currentColor" />
-              </svg>
-              <h2 className="welcome-title">
-                What’s on your <em>mind?</em>
-              </h2>
-            </div>
-            <div className="relative z-10 w-full">{composerBlock}</div>
-            <IdeaShelf choose={(prompt) => composerRef.current?.insert(prompt)} />
+            <h2 className="welcome-title">Start a conversation</h2>
+            {composerBlock}
+            <PromptLinks choose={(prompt) => composerRef.current?.insert(prompt)} />
           </div>
         </div>
       ) : (
