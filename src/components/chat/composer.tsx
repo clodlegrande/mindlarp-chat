@@ -190,7 +190,7 @@ export function Composer({
               title="Send message"
               disabled={!canSend}
               onClick={submit}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center bg-action text-white transition-[opacity,transform,background-color] hover:opacity-90 disabled:scale-95 disabled:cursor-default disabled:bg-action/55 disabled:shadow-none"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center bg-action text-white transition-[opacity,transform,background-color] hover:opacity-90 disabled:scale-95 disabled:cursor-default disabled:bg-ink/15 disabled:text-muted disabled:shadow-none"
             >
               <ArrowUp size={17.6} />
             </button>

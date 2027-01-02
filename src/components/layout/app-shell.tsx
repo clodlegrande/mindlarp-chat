@@ -82,9 +82,12 @@ const NAV = [
   { href: '/projects', label: 'Projects', icon: FolderKanban },
   { href: '/notes', label: 'Notes', icon: NotebookPen },
   { href: '/skills', label: 'Skills', icon: Wand2 },
+  { href: '/usage', label: 'Usage', icon: BarChart3 },
+  { href: '/billing', label: 'Billing', icon: CreditCard },
+  { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const SIDEBAR_WIDTH = 284;
+const SIDEBAR_WIDTH = 264;
 const CHAT_PATH_RE = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function AppShell({
@@ -356,7 +359,7 @@ export function AppShell({
   const sidebarBody = (onNavigate?: () => void, onCollapse?: () => void, glass = false) => (
     <div
       className={cn(
-        'studio-sidebar flex h-full min-h-0 flex-col border-r border-line',
+        'studio-sidebar flex h-full min-h-0 flex-col border-r border-line/60',
         glass ? 'glass-strong rounded-none border-y-0 border-l-0' : 'bg-surface',
       )}
     >
@@ -412,32 +415,23 @@ export function AppShell({
 
       {pathname !== '/billing' && (
         <div className="px-2.5 pb-2">
-          <div className="surface-card plan-summary p-3">
-            <div className="mb-2 flex items-center justify-between text-xs font-medium">
-              <Link href="/usage" onClick={onNavigate} className="hover:text-accent">
-                Token usage
-              </Link>
-              {!quota.active && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onNavigate?.();
-                    openUpgrade();
-                  }}
-                  className="cursor-pointer text-accent hover:underline"
-                >
-                  View plans ↗
-                </button>
-              )}
-            </div>
-            <Link
-              href="/usage"
-              aria-label="View token usage"
-              onClick={onNavigate}
-              className="block"
-            >
+          <div className="surface-card p-3">
+            <Link href="/usage" onClick={onNavigate} className="block">
+              <p className="mb-2 text-xs font-medium">{quota.planName} · Token usage</p>
               <QuotaMeters meters={quota.meters} compact />
             </Link>
+            {!quota.active && (
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate?.();
+                  openUpgrade();
+                }}
+                className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center rounded-xl bg-action text-xs font-medium text-white transition-opacity hover:opacity-90"
+              >
+                View plans
+              </button>
+            )}
           </div>
         </div>
       )}

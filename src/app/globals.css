@@ -91,7 +91,7 @@
 :root {
   --action: #1167c3;
   --paper: #fff;
-  --surface: #fafafa;
+  --surface: #f6f8fb;
   --raised: #fff;
   --well: #eaf0f7;
   --ink: #14161c;
@@ -1106,31 +1106,6 @@ code {
 }
 .prompt-links > button {
   color: var(--muted);
-}
-.workspace-links {
-  margin: 0 0.7rem;
-  border-block: 1px solid var(--line);
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: 0.6rem 0;
-}
-.workspace-links a:last-child:nth-child(odd) {
-  grid-column: span 2;
-}
-.workspace-links a {
-  font-size: 0.82rem;
-  gap: 0.45rem;
-  padding: 0.38rem;
-}
-.studio-sidebar .plan-summary {
-  background: transparent;
-  border: 0;
-  border-top: 1px solid var(--line);
-  border-radius: 0;
-  padding: 0.8rem 0.5rem 0.25rem;
-}
-.studio-sidebar .plan-summary [role='progressbar'] {
-  height: 3px;
 }
 .assistant-signature {
   display: flex;
