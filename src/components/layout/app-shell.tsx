@@ -87,7 +87,7 @@ const NAV = [
   { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const SIDEBAR_WIDTH = 264;
+const SIDEBAR_WIDTH = 284;
 const CHAT_PATH_RE = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function AppShell({
@@ -139,6 +139,25 @@ export function AppShell({
   const openUpgrade = useCallback((reason?: string) => {
     setUpgradeReason(reason);
     setUpgradeOpen(true);
+  }, []);
+
+  useEffect(() => {
+    function search(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'k') return;
+      event.preventDefault();
+      if (window.matchMedia('(min-width: 1024px)').matches) setSidebar(false);
+      else setDrawerOpen(true);
+      requestAnimationFrame(() => {
+        const fields = document.querySelectorAll<HTMLInputElement>(
+          '.studio-sidebar input[aria-label="Search chats"]',
+        );
+        Array.from(fields)
+          .find((input) => input.getClientRects().length)
+          ?.focus();
+      });
+    }
+    window.addEventListener('keydown', search);
+    return () => window.removeEventListener('keydown', search);
   }, []);
 
   // Mobile browsers can change the visual viewport independently of 100dvh
@@ -336,7 +355,7 @@ export function AppShell({
   const sidebarBody = (onNavigate?: () => void, onCollapse?: () => void, glass = false) => (
     <div
       className={cn(
-        'flex h-full min-h-0 flex-col border-r border-line/60',
+        'studio-sidebar flex h-full min-h-0 flex-col border-r border-line',
         glass ? 'glass-strong rounded-none border-y-0 border-l-0' : 'bg-surface',
       )}
     >
@@ -392,7 +411,7 @@ export function AppShell({
 
       {pathname !== '/billing' && (
         <div className="px-2.5 pb-2">
-          <div className="surface-card p-3">
+          <div className="surface-card plan-summary p-3">
             <Link href="/usage" onClick={onNavigate} className="block">
               <p className="mb-2 text-xs font-medium">{quota.planName} · Token usage</p>
               <QuotaMeters meters={quota.meters} compact />

@@ -1,7 +1,7 @@
 'use client';
 
 import { ArrowUp, Plus, Square, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useImperativeHandle, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { formatBytes } from '@/lib/utils';
@@ -9,14 +9,8 @@ import { formatBytes } from '@/lib/utils';
 const MAX_FILES = 6;
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
-const PLACEHOLDERS = [
-  'How can I help you today?',
-  'Ask anything — or attach a file…',
-  'Summarize a document or draft a plan…',
-  'Turn an idea into a deck or a PDF…',
-];
-
 export function Composer({
+  ref,
   streaming,
   sendOnEnter,
   toolbar,
@@ -24,6 +18,7 @@ export function Composer({
   onSend,
   onStop,
 }: {
+  ref?: React.Ref<{ insert: (value: string) => void }>;
   streaming: boolean;
   sendOnEnter: boolean;
   toolbar: React.ReactNode;
@@ -35,19 +30,30 @@ export function Composer({
   const [text, setText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [fileError, setFileError] = useState('');
-  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Rotate the idle placeholder so the empty composer feels awake.
-  useEffect(() => {
-    if (text || streaming) return;
-    const id = setInterval(
-      () => setPlaceholderIndex((index) => (index + 1) % PLACEHOLDERS.length),
-      5000,
-    );
-    return () => clearInterval(id);
-  }, [text, streaming]);
+  const suggestion = useRef('');
+  useImperativeHandle(
+    ref,
+    () => ({
+      insert(value: string) {
+        const previous = suggestion.current;
+        suggestion.current = value;
+        setText(
+          (current) =>
+            value + (current.startsWith(previous) ? current.slice(previous.length) : current),
+        );
+        textareaRef.current?.focus();
+        requestAnimationFrame(() => {
+          resize();
+          textareaRef.current?.setSelectionRange(value.length, value.length);
+        });
+      },
+    }),
+    [],
+  );
 
   function resize() {
     const textarea = textareaRef.current;
@@ -64,6 +70,7 @@ export function Composer({
     // Release input focus immediately so mobile virtual keyboards close after sending.
     textareaRef.current?.blur();
     onSend(trimmed, files);
+    suggestion.current = '';
     setText('');
     setFiles([]);
     setFileError('');
@@ -117,21 +124,12 @@ export function Composer({
       {fileError && <p className="px-4 pt-2 text-xs text-danger sm:px-5">{fileError}</p>}
 
       <div className="relative">
-        {!text && (
-          <span
-            key={placeholderIndex}
-            aria-hidden
-            className="fade-in pointer-events-none absolute inset-x-4 top-3.5 truncate text-base leading-[1.55] text-muted/70 sm:inset-x-5 sm:top-4"
-          >
-            {PLACEHOLDERS[placeholderIndex]}
-          </span>
-        )}
         <textarea
           ref={textareaRef}
           value={text}
           autoFocus={false}
           rows={1}
-          placeholder=""
+          placeholder="Ask MindLarp anything…"
           aria-label="Message"
           onChange={(event) => {
             setText(event.target.value);
@@ -192,7 +190,7 @@ export function Composer({
               title="Send message"
               disabled={!canSend}
               onClick={submit}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center bg-action text-white transition-[opacity,transform,background-color] hover:opacity-90 disabled:scale-95 disabled:cursor-default disabled:bg-ink/15 disabled:text-muted disabled:shadow-none"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center bg-action text-white transition-[opacity,transform,background-color] hover:opacity-90 disabled:scale-95 disabled:cursor-default disabled:bg-action/55 disabled:shadow-none"
             >
               <ArrowUp size={17.6} />
             </button>

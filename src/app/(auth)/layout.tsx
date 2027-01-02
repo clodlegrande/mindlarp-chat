@@ -2,13 +2,13 @@ import { Wordmark } from '@/components/wordmark';
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="chat-ambient relative flex min-h-dvh flex-col items-center justify-center bg-paper px-4 py-10">
-      <div aria-hidden className="sky-band absolute inset-x-1.5 top-1.5 -z-10 h-[40%]" />
-      <div className="w-full max-w-[26rem]">
-        <p className="mb-3 flex w-fit items-center bg-paper px-4 py-3 text-ink">
+    <div className="auth-layout">
+      <div aria-hidden className="auth-art" />
+      <div className="auth-panel">
+        <p className="mb-8 text-center text-ink">
           <Wordmark />
         </p>
-        <div className="surface-card shadow-pop p-6 sm:p-8">{children}</div>
+        <div className="auth-form">{children}</div>
         <nav
           aria-label="Legal documents"
           className="mt-8 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-muted"

@@ -3,6 +3,7 @@
 import {
   CheckSquare,
   MoreHorizontal,
+  MessageSquare,
   Pencil,
   Pin,
   PinOff,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { useMounted } from '@/components/theme-provider';
 import { useMemo, useState, useTransition } from 'react';
 
 import { ProjectIcon } from '@/components/project-icon';
@@ -57,6 +59,7 @@ export function ConversationSidebar({
     basePath && (rawPathname === basePath || rawPathname.startsWith(`${basePath}/`))
       ? rawPathname.slice(basePath.length) || '/'
       : rawPathname;
+  const mounted = useMounted();
   const [search, setSearch] = useState('');
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<Conversation | null>(null);
@@ -183,14 +186,14 @@ export function ConversationSidebar({
   }
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex flex-col gap-1.5 px-2.5 pb-2">
+    <div className="flex h-full flex-col overflow-y-auto">
+      <div className="flex flex-col gap-2 px-3 pb-3">
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={handleNewChat}
             disabled={creating || selectMode}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 bg-action px-2.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#10569f] disabled:opacity-50"
+            className="new-conversation flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 bg-action px-2.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#10569f] disabled:opacity-50"
           >
             {creating ? (
               <Spinner className="border-ink/30 border-t-ink" />
@@ -222,6 +225,11 @@ export function ConversationSidebar({
             aria-label="Search chats"
             className="h-9 rounded-xl border-transparent bg-well pl-9 pr-8 text-sm focus:border-line"
           />
+          {!search && (
+            <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-[.65rem] text-muted lg:block">
+              {mounted && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}
+            </kbd>
+          )}
           {search && (
             <button
               type="button"
@@ -249,10 +257,8 @@ export function ConversationSidebar({
       </div>
 
       {nav.length > 0 && (
-        <nav
-          className="mx-2.5 mb-1 flex flex-col gap-0.5 border-b border-line/60 pb-2.5"
-          aria-label="Workspace"
-        >
+        <nav className="workspace-links" aria-label="Workspace">
+          <h3 className="label col-span-2">Workspace</h3>
           {nav.map((item) => (
             <Link
               key={item.href}
@@ -276,7 +282,7 @@ export function ConversationSidebar({
         </nav>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
+      <div className="min-h-24 flex-1 overflow-y-auto px-2.5 pb-2">
         {groups.length === 0 && (
           <p className="px-2 py-6 text-center text-xs text-muted">
             {search ? 'Nothing found.' : 'No chats yet. Start a new one.'}
@@ -333,6 +339,7 @@ export function ConversationSidebar({
                               : 'text-ink/90 hover:bg-well/70 hover:text-ink',
                           )}
                         >
+                          {!project && <MessageSquare size={14} className="shrink-0 text-muted" />}
                           {project && (
                             <span
                               className={cn('shrink-0', colorClasses(project.color).text)}

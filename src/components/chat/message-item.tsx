@@ -38,6 +38,19 @@ export function MessageItem({
 
   return (
     <article className={cn('group rise-in', isUser && 'flex justify-end')}>
+      {!isUser && (
+        <div className="assistant-signature">
+          <svg viewBox="0 0 20 20" aria-hidden>
+            <path
+              d="M4 18V12a8 8 0 0 1 8-8h3"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3.4"
+            />
+          </svg>
+          MindLarp
+        </div>
+      )}
       {!isUser &&
         (message.metadata?.status === 'stopped' || message.metadata?.status === 'error') && (
           <div className="mb-1.5 flex items-center gap-2">
@@ -48,8 +61,7 @@ export function MessageItem({
 
       <div
         className={cn(
-          isUser &&
-            'max-w-[88%] border-l-2 border-accent bg-accent-soft px-4 py-2.5 sm:max-w-[80%] sm:px-5',
+          isUser && 'user-turn max-w-[88%] bg-accent-soft px-4 py-2.5 sm:max-w-[80%] sm:px-5',
           !isUser && 'min-w-0',
         )}
       >
@@ -57,7 +69,10 @@ export function MessageItem({
           if (part.type === 'text') {
             if (!part.text) return null;
             return isUser ? (
-              <p key={index} className="text-base leading-[1.6] whitespace-pre-wrap text-ink">
+              <p
+                key={index}
+                className="text-base leading-[1.6] whitespace-pre-wrap wrap-anywhere text-ink"
+              >
                 {part.text}
               </p>
             ) : (

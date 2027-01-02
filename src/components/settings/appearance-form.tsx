@@ -2,6 +2,7 @@
 
 import { Monitor, Moon, Sun } from 'lucide-react';
 
+import { BackgroundChoices } from '@/components/chat/studio';
 import { useMounted, useTheme } from '@/components/theme-provider';
 import { updateSettings } from '@/lib/actions/settings';
 import type { Theme } from '@/lib/types';
@@ -49,6 +50,10 @@ export function AppearanceForm({ initialTheme }: { initialTheme: Theme }) {
             <span className="text-sm font-medium">{option.label}</span>
           </button>
         ))}
+      </div>
+      <div className="border-t border-line pt-5">
+        <h2 className="mb-3 text-sm font-semibold">New chat background</h2>
+        <BackgroundChoices />
       </div>
     </div>
   );

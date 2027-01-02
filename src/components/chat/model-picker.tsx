@@ -21,13 +21,14 @@ export function ModelPicker({
     <Popover
       align="start"
       side="bottom"
+      className="min-w-0"
       panelClassName="w-68"
       trigger={({ open, toggle }) => (
         <button
           type="button"
           onClick={toggle}
           aria-expanded={open}
-          className="flex h-9 max-w-56 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[0.9375rem] font-medium text-ink transition-colors hover:bg-well"
+          className="flex h-9 max-w-full sm:max-w-56 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[0.9375rem] font-medium text-ink transition-colors hover:bg-well"
         >
           <span className="agent-dot h-1.5 w-1.5 shrink-0 rounded-full bg-success" aria-hidden />
           <span className="truncate">{currentLabel}</span>

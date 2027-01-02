@@ -5,14 +5,9 @@ import { DefaultChatTransport, isToolUIPart } from 'ai';
 import {
   AlertCircle,
   ArrowDown,
-  ArrowUpRight,
-  CalendarDays,
-  FileText,
-  LayoutDashboard,
   Menu,
   NotebookPen,
   PanelLeftOpen,
-  Presentation,
   Sparkles,
   SquarePen,
   X,
@@ -20,6 +15,7 @@ import {
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { BackgroundPicker, IdeaShelf, useBackground } from './studio';
 import { Composer } from '@/components/chat/composer';
 import { MessageItem } from '@/components/chat/message-item';
 import { ModePicker } from '@/components/chat/mode-picker';
@@ -38,33 +34,6 @@ import { colorClasses } from '@/lib/project-options';
 import type { ChatMode, ChatUIMessage, Conversation, Project, Skill } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-const SUGGESTIONS = [
-  {
-    title: 'Project brief PDF',
-    subtitle: 'One-page executive summary',
-    prompt: 'Write a one-page project brief as a PDF',
-    icon: FileText,
-  },
-  {
-    title: '6-slide pitch deck',
-    subtitle: 'Presentation for a new product idea',
-    prompt: 'Build a 6-slide pitch deck for a product idea',
-    icon: Presentation,
-  },
-  {
-    title: 'Monthly launch plan',
-    subtitle: 'Milestones, channels and rollout steps',
-    prompt: 'Draft a launch plan for next month',
-    icon: CalendarDays,
-  },
-  {
-    title: 'HTML status dashboard',
-    subtitle: 'Self-contained interactive metrics view',
-    prompt: 'Make a self-contained HTML status dashboard',
-    icon: LayoutDashboard,
-  },
-];
-
 export function ChatView({
   conversation,
   initialMessages,
@@ -80,6 +49,8 @@ export function ChatView({
   notes: NoteOption[];
   sendOnEnter: boolean;
 }) {
+  const background = useBackground();
+  const composerRef = useRef<{ insert: (value: string) => void }>(null);
   const router = useRouter();
   const { openDrawer, sidebarCollapsed, expandSidebar, quota, openUpgrade } = useShell();
   const [model, setModel] = useState(conversation.model);
@@ -279,6 +250,7 @@ export function ChatView({
         </div>
       )}
       <Composer
+        ref={composerRef}
         streaming={streaming}
         sendOnEnter={sendOnEnter}
         context={noteContext}
@@ -316,7 +288,9 @@ export function ChatView({
         </p>
       ) : (
         <p className="mt-2 hidden text-center text-[0.6875rem] text-muted/75 sm:block">
-          Enter to send · Shift+Enter for a new line
+          {sendOnEnter
+            ? 'Enter to send · Shift+Enter for a new line'
+            : 'Enter for a new line · Click the arrow to send'}
         </p>
       )}
     </div>
@@ -352,7 +326,10 @@ export function ChatView({
     ) : null;
 
   return (
-    <div className="chat-ambient relative flex h-full min-w-0 flex-col">
+    <div
+      data-scene={messages.length === 0 ? background : undefined}
+      className="chat-ambient relative flex h-full min-w-0 flex-col"
+    >
       <header className="glass absolute inset-x-0 top-0 z-20 flex h-13 items-center gap-1.5 rounded-none border-x-0 border-t-0 px-2.5 sm:h-14 sm:gap-2 sm:px-4 md:px-5">
         <button
           type="button"
@@ -379,31 +356,17 @@ export function ChatView({
             {conversation.title}
           </h1>
         )}
-        {!quota.active && messages.length === 0 && (
-          <button
-            type="button"
-            onClick={() => openUpgrade()}
-            className="hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 border border-accent/30 bg-accent/10 px-3.5 text-xs font-medium text-accent transition-colors hover:bg-accent/15 sm:mx-auto sm:inline-flex"
-          >
-            <Sparkles size={13.2} className="shrink-0" />
-            <span>Get Pro</span>
-          </button>
-        )}
-        <div
-          className={cn(
-            'flex shrink-0 items-center gap-1.5 sm:gap-2',
-            (quota.active || messages.length > 0) && 'ml-auto',
-            !quota.active && messages.length === 0 && 'ml-auto sm:ml-0',
-          )}
-        >
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {messages.length === 0 && <BackgroundPicker />}
           {isAgentMode(mode) && (
-            <span className="glass flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink sm:px-3 sm:py-1.5">
+            <span className="glass hidden sm:flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-ink sm:px-3 sm:py-1.5">
               {coding ? <CodingSteps /> : <AgentSteps />}
               <span className="hidden xs:inline sm:inline">{modeMeta(mode).short}</span>
             </span>
           )}
           {project && (
             <a
+              aria-label={project.name}
               href={`${process.env.NEXT_PUBLIC_BASE_PATH || ''}/projects/${project.id}`}
               className={cn(
                 'flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium sm:px-3 sm:py-1.5',
@@ -419,13 +382,14 @@ export function ChatView({
             <button
               type="button"
               onClick={() => openUpgrade()}
+              aria-label="Upgrade"
               className={cn(
-                'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 border border-accent/30 bg-accent/10 px-3 text-xs font-medium text-accent transition-colors hover:bg-accent/15',
-                messages.length === 0 && 'sm:hidden',
+                project && 'max-sm:hidden',
+                'upgrade-control rounded-lg inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 border border-accent/30 bg-accent/10 px-3 text-xs font-medium text-accent transition-colors hover:bg-accent/15',
               )}
             >
               <Sparkles size={13.2} className="shrink-0" />
-              <span>Upgrade</span>
+              <span className="hidden sm:inline">Upgrade</span>
             </button>
           )}
           <button
@@ -457,44 +421,29 @@ export function ChatView({
           className="relative flex min-h-0 flex-1 flex-col overflow-y-auto pt-13 sm:pt-14"
         >
           {errorBanner}
-          <div aria-hidden className="sky-band welcome-sky shrink-0" />
-          <div className="mx-auto flex w-full max-w-3xl grow flex-col items-center justify-center px-3.5 py-6 sm:px-6 sm:py-10">
-            <h2 className="word-in welcome-title text-center text-balance text-ink">
-              {"What's on your mind today?".split(' ').map((word, index, words) => (
-                <span
-                  key={index}
-                  className={index === words.length - 1 ? 'text-accent' : undefined}
-                >
-                  {word}
-                  {index < words.length - 1 ? String.fromCharCode(160) : ''}
-                </span>
-              ))}
-            </h2>
-            <div className="mt-6 w-full max-w-2xl text-left sm:mt-8">{composerBlock}</div>
-            <div className="stagger mt-4 grid w-full max-w-2xl grid-cols-1 border-t border-line sm:mt-6 sm:grid-cols-2 sm:gap-x-5">
-              {SUGGESTIONS.map((suggestion) => (
-                <button
-                  key={suggestion.prompt}
-                  type="button"
-                  onClick={() => handleSend(suggestion.prompt, [])}
-                  className="group flex min-w-0 cursor-pointer items-center gap-3 border-b border-line px-1 py-2.5 text-left transition-colors hover:bg-accent-soft sm:py-3"
-                >
-                  <span className="flex w-7 shrink-0 justify-center text-accent">
-                    <suggestion.icon size={16.5} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[0.8125rem] font-medium text-ink sm:text-sm">
-                      {suggestion.title}
-                    </span>
-                    <span className="block truncate text-xs text-muted">{suggestion.subtitle}</span>
-                  </span>
-                  <ArrowUpRight
-                    size={15.4}
-                    className="shrink-0 text-muted/50 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink"
-                  />
-                </button>
-              ))}
+          <div className="welcome-body">
+            <div className="welcome-heading rise-in">
+              <svg
+                aria-hidden
+                viewBox="0 0 96 72"
+                className="orbit-mark"
+                fill="none"
+                stroke="currentColor"
+              >
+                <ellipse cx="48" cy="36" rx="44" ry="13" transform="rotate(-25 48 36)" />
+                <circle cx="48" cy="36" r="28" opacity=".5" strokeDasharray="2 3" />
+                <path
+                  fill="currentColor"
+                  d="M48 10Q49 35 71 36Q49 37 48 62Q47 37 25 36Q47 35 48 10Z"
+                />
+                <circle cx="77" cy="13" r="3" fill="currentColor" />
+              </svg>
+              <h2 className="welcome-title">
+                What’s on your <em>mind?</em>
+              </h2>
             </div>
+            <div className="relative z-10 w-full">{composerBlock}</div>
+            <IdeaShelf choose={(prompt) => composerRef.current?.insert(prompt)} />
           </div>
         </div>
       ) : (
