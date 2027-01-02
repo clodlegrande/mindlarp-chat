@@ -89,14 +89,27 @@ export function ChatView({
   const [actionError, setActionError] = useState('');
   const [creatingChat, setCreatingChat] = useState(false);
 
-  const { messages, sendMessage, regenerate, stop, status, error, clearError } = useChat({
-    id: conversation.id,
-    messages: initialMessages,
-    transport: new DefaultChatTransport({
-      api: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/chat`,
-    }),
-    onFinish: () => router.refresh(),
-  });
+  const previousAnswer = useRef<ChatUIMessage | null>(null);
+  const { messages, setMessages, sendMessage, regenerate, stop, status, error, clearError } =
+    useChat({
+      id: conversation.id,
+      messages: initialMessages,
+      transport: new DefaultChatTransport({
+        api: `${process.env.NEXT_PUBLIC_BASE_PATH || ''}/api/chat`,
+      }),
+      onFinish: ({ isError, isAbort, message }) => {
+        const previous = previousAnswer.current;
+        previousAnswer.current = null;
+        if (previous && (isError || isAbort || !message.parts.length)) {
+          setMessages((current) =>
+            current.at(-1)?.role === 'assistant'
+              ? [...current.slice(0, -1), previous]
+              : [...current, previous],
+          );
+        }
+        router.refresh();
+      },
+    });
 
   const streaming = status === 'streaming' || status === 'submitted';
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -508,7 +521,10 @@ export function ChatView({
                   message={message as ChatUIMessage}
                   isLast={index === messages.length - 1}
                   streaming={streaming}
-                  onRegenerate={(messageId) => void regenerate({ messageId })}
+                  onRegenerate={(messageId) => {
+                    previousAnswer.current = message as ChatUIMessage;
+                    void regenerate({ messageId });
+                  }}
                 />
               ))}
               {status === 'submitted' && (

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   convertToModelMessages,
   createUIMessageStreamResponse,
@@ -15,9 +16,8 @@ import { buildTools } from '@/lib/ai/tools';
 import { loadSettings } from '@/lib/auth';
 import {
   ChatInputError,
-  deleteMessagesFrom,
+  regenerationContext,
   finishUsage,
-  latestUserNoteIds,
   loadConversation,
   loadMessages,
   persistAssistantMessage,
@@ -127,20 +127,24 @@ export async function POST(request: Request) {
   let project: Project | null = null;
   let projectFiles: ProjectFile[] = [];
   if (conversation.project_id) {
-    const { data } = await supabase
+    const { data, error: projectError } = await supabase
       .schema('chat')
       .from('projects')
       .select('*')
       .eq('id', conversation.project_id)
       .maybeSingle();
+    if (projectError)
+      return Response.json({ error: 'Could not load the project.' }, { status: 503 });
     project = (data as Project) ?? null;
     if (project) {
-      const { data: files } = await supabase
+      const { data: files, error: filesError } = await supabase
         .schema('chat')
         .from('project_files')
         .select('*')
         .eq('project_id', project.id)
         .limit(MAX_PROJECT_FILES_PER_USER);
+      if (filesError)
+        return Response.json({ error: 'Could not load project files.' }, { status: 503 });
       projectFiles = (files ?? []) as ProjectFile[];
     }
   }
@@ -154,12 +158,13 @@ export async function POST(request: Request) {
     .slice(0, MAX_ENABLED_SKILLS);
   let customSkills: Skill[] = [];
   if (customSkillIds.length > 0) {
-    const { data } = await supabase
+    const { data, error: skillsError } = await supabase
       .schema('chat')
       .from('skills')
       .select('*')
       .in('id', customSkillIds)
       .limit(MAX_ENABLED_SKILLS);
+    if (skillsError) return Response.json({ error: 'Could not load skills.' }, { status: 503 });
     customSkills = (data ?? []) as Skill[];
   }
 
@@ -219,8 +224,16 @@ export async function POST(request: Request) {
     incomingMessage = incoming;
   }
 
-  // Claim the quota slot BEFORE any mutation (regenerate deletes the old
-  // answer, submit persists the message): a 429/503 must not destroy data.
+  const context = regenerateMessageId
+    ? regenerationContext(await loadMessages(conversation.id), regenerateMessageId)
+    : null;
+  if (regenerateMessageId && !context) {
+    return Response.json(
+      { error: 'The conversation changed. Refresh before retrying.' },
+      { status: 409 },
+    );
+  }
+  // Reserve before writing anything, and release on any failure before streaming.
   const quota = await reserveRequest({
     user,
     conversationId: conversation.id,
@@ -257,32 +270,22 @@ export async function POST(request: Request) {
       completionTokens: 0,
       latencyMs: 0,
       status: 'error',
-    }).catch(() => {});
+    }).catch((error) => console.error('[chat] quota release failed', error));
 
   let uiMessages: ChatUIMessage[];
   let selectedNoteIds: string[] = [];
   try {
-    if (regenerateMessageId) {
-      await deleteMessagesFrom(conversation.id, regenerateMessageId);
-      uiMessages = await loadMessages(conversation.id);
-      selectedNoteIds = await latestUserNoteIds(conversation.id);
-    } else {
-      const incoming = incomingMessage;
-      if (!incoming) {
-        await releaseReservation();
-        return Response.json({ error: 'Expected a user message.' }, { status: 400 });
-      }
+    if (context) {
+      uiMessages = context.messages;
+      selectedNoteIds = context.noteIds;
+    } else if (incomingMessage) {
       const previous = await loadMessages(conversation.id);
-      let stored: ChatUIMessage;
-      try {
-        stored = await persistUserMessage(conversation.id, user.id, incoming, requestedNoteIds);
-      } catch (error) {
-        if (error instanceof ChatInputError) {
-          await releaseReservation();
-          return Response.json({ error: error.message }, { status: 400 });
-        }
-        throw error;
-      }
+      const stored = await persistUserMessage(
+        conversation.id,
+        user.id,
+        incomingMessage,
+        requestedNoteIds,
+      );
       selectedNoteIds = requestedNoteIds;
       uiMessages = [...previous, stored];
 
@@ -292,116 +295,134 @@ export async function POST(request: Request) {
         .join(' ');
       const title = conversation.title === 'New chat' ? titleFromText(text) : undefined;
       await touchConversation(conversation.id, title);
+    } else {
+      throw new ChatInputError('Expected a user message.');
     }
-  } catch (error) {
-    await releaseReservation();
-    throw error;
-  }
 
-  if (uiMessages.length === 0) {
-    await releaseReservation();
-    return Response.json({ error: 'Nothing to respond to.' }, { status: 400 });
-  }
+    uiMessages = trimPromptHistory(uiMessages);
 
-  uiMessages = trimPromptHistory(uiMessages);
+    const validated = await validateUIMessages({
+      messages: uiMessages,
+      tools: validationTools,
+    }).catch(() => uiMessages);
 
-  const validated = await validateUIMessages({
-    messages: uiMessages,
-    tools: validationTools,
-  }).catch(() => uiMessages);
+    let selectedNotes: Pick<Note, 'title' | 'content'>[] = [];
+    if (selectedNoteIds.length > 0) {
+      const { data: noteRows, error: noteError } = await supabase
+        .schema('chat')
+        .from('notes')
+        .select('id,title,content')
+        .eq('user_id', user.id)
+        .in('id', selectedNoteIds)
+        .limit(selectedNoteIds.length);
+      if (noteError) throw new Error(noteError.message);
+      const notesById = new Map(
+        ((noteRows ?? []) as { id: string; title: string; content: string }[]).map((note) => [
+          note.id,
+          note,
+        ]),
+      );
+      selectedNotes = selectedNoteIds
+        .map((id) => notesById.get(id))
+        .filter((note): note is { id: string; title: string; content: string } => Boolean(note))
+        .map((note) => ({ title: note.title, content: note.content }));
+    }
 
-  let selectedNotes: Pick<Note, 'title' | 'content'>[] = [];
-  if (selectedNoteIds.length > 0) {
-    const { data: noteRows } = await supabase
-      .schema('chat')
-      .from('notes')
-      .select('id,title,content')
-      .eq('user_id', user.id)
-      .in('id', selectedNoteIds)
-      .limit(selectedNoteIds.length);
-    const notesById = new Map(
-      ((noteRows ?? []) as { id: string; title: string; content: string }[]).map((note) => [
-        note.id,
-        note,
-      ]),
-    );
-    selectedNotes = selectedNoteIds
-      .map((id) => notesById.get(id))
-      .filter((note): note is { id: string; title: string; content: string } => Boolean(note))
-      .map((note) => ({ title: note.title, content: note.content }));
-  }
+    const system = buildSystemPrompt({
+      settings,
+      project,
+      projectFiles,
+      enabledSkillKeys: builtinKeys,
+      customSkills,
+      notes: selectedNotes,
+      mode,
+    });
 
-  const system = buildSystemPrompt({
-    settings,
-    project,
-    projectFiles,
-    enabledSkillKeys: builtinKeys,
-    customSkills,
-    notes: selectedNotes,
-    mode,
-  });
+    const modelMessages = await convertToModelMessages(validated);
 
-  const modelMessages = await convertToModelMessages(validated);
+    const startedAt = Date.now();
 
-  const startedAt = Date.now();
-  let streamError: string | null = null;
+    const result = streamText({
+      model: resolveLanguageModel({
+        model: modelId,
+        apiKey: gateway.apiKey,
+        baseUrl: gateway.baseUrl,
+      }),
+      system,
+      messages: modelMessages,
+      tools,
+      stopWhen: stepCountIs(maxModelSteps(quota.subscription, mode)),
+      temperature: Math.min(Math.max(Number(settings.temperature) || 0, 0), 2),
+      maxOutputTokens: effectiveMaxOutputTokens(quota.subscription, Number(settings.max_tokens)),
+      topP: Math.min(Math.max(Number(settings.top_p) || 1, 0), 1),
+      abortSignal: request.signal,
+      experimental_download: attachmentDownload(),
+    });
 
-  const result = streamText({
-    model: resolveLanguageModel({
-      model: modelId,
-      apiKey: gateway.apiKey,
-      baseUrl: gateway.baseUrl,
-    }),
-    system,
-    messages: modelMessages,
-    tools,
-    stopWhen: stepCountIs(maxModelSteps(quota.subscription, mode)),
-    temperature: Math.min(Math.max(Number(settings.temperature) || 0, 0), 2),
-    maxOutputTokens: effectiveMaxOutputTokens(quota.subscription, Number(settings.max_tokens)),
-    topP: Math.min(Math.max(Number(settings.top_p) || 1, 0), 1),
-    abortSignal: request.signal,
-    experimental_download: attachmentDownload(),
-  });
+    return createUIMessageStreamResponse({
+      stream: toUIMessageStream({
+        stream: result.stream,
+        originalMessages: uiMessages,
+        generateMessageId: () => regenerateMessageId ?? randomUUID(),
+        sendReasoning: true,
+        onError: (error) => {
+          console.error('[chat] model stream failed:', error);
+          return 'The model request failed.';
+        },
+        onEnd: async ({ responseMessage, isAborted, isCancelled, outcome }) => {
+          const usage = await Promise.resolve(result.totalUsage).catch(() => undefined);
+          const promptTokens = usage?.inputTokens ?? 0;
+          const completionTokens = usage?.outputTokens ?? 0;
+          const stopped = isAborted || isCancelled || request.signal.aborted;
+          // Recoverable tool errors also call onError. Use the final SDK outcome.
+          const failed =
+            outcome.status === 'failed' ||
+            (!stopped && (outcome.status !== 'completed' || !responseMessage.parts.length));
+          let status: 'complete' | 'error' | 'stopped' = failed
+            ? 'error'
+            : stopped
+              ? 'stopped'
+              : 'complete';
+          const latencyMs = Date.now() - startedAt;
 
-  return createUIMessageStreamResponse({
-    stream: toUIMessageStream({
-      stream: result.stream,
-      originalMessages: uiMessages,
-      sendReasoning: true,
-      onError: (error) => {
-        console.error('[chat] model stream failed:', error);
-        streamError = 'The model request failed.';
-        return streamError;
-      },
-      onEnd: async ({ messages, isAborted }) => {
-        const usage = await Promise.resolve(result.totalUsage).catch(() => undefined);
-        const promptTokens = usage?.inputTokens ?? 0;
-        const completionTokens = usage?.outputTokens ?? 0;
-        const status = streamError ? 'error' : isAborted ? 'stopped' : 'complete';
-        const latencyMs = Date.now() - startedAt;
-
-        const responseMessage = messages[messages.length - 1];
-        try {
-          if (responseMessage?.role === 'assistant') {
-            await persistAssistantMessage(conversation.id, user.id, responseMessage, {
-              provider: GATEWAY_PROVIDER,
-              model: modelId,
-              status,
-              error: streamError ?? undefined,
+          try {
+            if (
+              status === 'complete' ||
+              (!context && status === 'stopped' && responseMessage.parts.length)
+            ) {
+              await persistAssistantMessage(conversation.id, user.id, responseMessage, {
+                replace: Boolean(context),
+                provider: GATEWAY_PROVIDER,
+                model: modelId,
+                status,
+                promptTokens,
+                completionTokens,
+              });
+            }
+          } catch (error) {
+            status = 'error';
+            throw error;
+          } finally {
+            await finishUsage(quota.usageId, {
               promptTokens,
               completionTokens,
+              latencyMs,
+              status,
             });
           }
-        } finally {
-          await finishUsage(quota.usageId, {
-            promptTokens,
-            completionTokens,
-            latencyMs,
-            status,
-          });
-        }
-        await touchConversation(conversation.id);
-      },
-    }),
-  });
+          await touchConversation(conversation.id);
+        },
+      }),
+    });
+  } catch (error) {
+    await releaseReservation();
+    if (error instanceof ChatInputError) {
+      return Response.json({ error: error.message }, { status: 400 });
+    }
+    console.error('[chat] could not prepare response', error);
+    return Response.json(
+      { error: 'Could not prepare the response. Please try again.' },
+      { status: 503 },
+    );
+  }
 }

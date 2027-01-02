@@ -25,6 +25,7 @@ export default async function UsagePage() {
     .from('usage_events')
     .select('*')
     .eq('user_id', user.id)
+    .neq('status', 'error')
     .order('created_at', { ascending: false })
     .limit(2000);
   const rows = (chatUsage ?? []) as UsageEvent[];
@@ -50,8 +51,7 @@ export default async function UsagePage() {
           <p className="label mb-2">Statistics</p>
           <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Usage</h1>
           <p className="mt-1.5 max-w-lg text-sm text-muted sm:text-base">
-            Requests, tokens and model activity across your chats, linked to your single MindLarp
-            account.
+            Activity from your latest 2,000 chat requests. Failed requests are excluded.
           </p>
         </header>
 

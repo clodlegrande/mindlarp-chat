@@ -46,7 +46,8 @@ function cleanSkills(value: unknown): string[] {
   for (const entry of value) {
     if (typeof entry !== 'string') throw new PublicError('Invalid skill selection.');
     const key = entry.trim();
-    if (!key || key.length > MAX_SKILL_NAME_CHARS) throw new PublicError('Invalid skill selection.');
+    if (!key || key.length > MAX_SKILL_NAME_CHARS)
+      throw new PublicError('Invalid skill selection.');
     if (!result.includes(key)) result.push(key);
   }
   return result;
@@ -143,11 +144,7 @@ export async function updateProject(id: string, input: ProjectInput): Promise<Ac
   try {
     const { supabase } = await requireUser();
     const clean = cleanProjectInput(input);
-    const { error } = await supabase
-      .schema('chat')
-      .from('projects')
-      .update(clean)
-      .eq('id', id);
+    const { error } = await supabase.schema('chat').from('projects').update(clean).eq('id', id);
     if (error) throw new Error(error.message);
     revalidatePath('/projects');
     revalidatePath(`/projects/${id}`);
@@ -161,16 +158,18 @@ export async function deleteProject(id: string): Promise<ActionResult> {
   try {
     const { supabase } = await requireUser();
 
-    const { data: files } = await supabase
+    const { data: files, error: listError } = await supabase
       .schema('chat')
       .from('project_files')
       .select('storage_path')
       .eq('project_id', id)
       .limit(MAX_PROJECT_FILES_PER_USER);
+    if (listError) throw new Error(listError.message);
     if (files?.length) {
-      await supabase.storage
+      const { error: storageError } = await supabase.storage
         .from('chat-project-files')
         .remove(files.map((file) => file.storage_path));
+      if (storageError) throw new Error(storageError.message);
     }
 
     const { error } = await supabase.schema('chat').from('projects').delete().eq('id', id);
@@ -203,28 +202,29 @@ export async function uploadProjectFile(
       .maybeSingle();
     if (!project) throw new PublicError('Project not found.');
 
-    const [{ count, error: countError }, { data: sizeRows, error: sizeError }] = await Promise.all(
-      [
-        supabase
-          .schema('chat')
-          .from('project_files')
-          .select('id', { count: 'exact', head: true })
-          .eq('user_id', user.id),
-        supabase
-          .schema('chat')
-          .from('project_files')
-          .select('size_bytes')
-          .eq('user_id', user.id)
-          .limit(MAX_PROJECT_FILES_PER_USER + 1),
-      ],
-    );
+    const [{ count, error: countError }, { data: sizeRows, error: sizeError }] = await Promise.all([
+      supabase
+        .schema('chat')
+        .from('project_files')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id),
+      supabase
+        .schema('chat')
+        .from('project_files')
+        .select('size_bytes')
+        .eq('user_id', user.id)
+        .limit(MAX_PROJECT_FILES_PER_USER + 1),
+    ]);
     if (countError || sizeError) throw new Error((countError ?? sizeError)?.message ?? 'quota');
     if ((count ?? 0) >= MAX_PROJECT_FILES_PER_USER) {
       throw new PublicError(
         `You can store up to ${MAX_PROJECT_FILES_PER_USER} project files. Delete some files first.`,
       );
     }
-    const usedBytes = (sizeRows ?? []).reduce((total, row) => total + Number(row.size_bytes ?? 0), 0);
+    const usedBytes = (sizeRows ?? []).reduce(
+      (total, row) => total + Number(row.size_bytes ?? 0),
+      0,
+    );
     if (usedBytes + file.size > MAX_PROJECT_FILES_TOTAL_BYTES) {
       throw new PublicError('Project file storage quota exceeded (100 MB per account).');
     }
@@ -257,7 +257,10 @@ export async function uploadProjectFile(
       .single();
 
     if (error || !data) {
-      await supabase.storage.from('chat-project-files').remove([storagePath]).catch(() => {});
+      await supabase.storage
+        .from('chat-project-files')
+        .remove([storagePath])
+        .catch(() => {});
       if (error) console.error('[projects] file insert failed:', error.message);
       throw new Error('Could not save the file.');
     }
@@ -271,15 +274,19 @@ export async function uploadProjectFile(
 export async function deleteProjectFile(id: string): Promise<ActionResult> {
   try {
     const { supabase } = await requireUser();
-    const { data: file } = await supabase
+    const { data: file, error: lookupError } = await supabase
       .schema('chat')
       .from('project_files')
       .select('storage_path, project_id')
       .eq('id', id)
       .maybeSingle();
+    if (lookupError) throw new Error(lookupError.message);
     if (!file) throw new PublicError('File not found.');
 
-    await supabase.storage.from('chat-project-files').remove([file.storage_path]);
+    const { error: storageError } = await supabase.storage
+      .from('chat-project-files')
+      .remove([file.storage_path]);
+    if (storageError) throw new Error(storageError.message);
     const { error } = await supabase.schema('chat').from('project_files').delete().eq('id', id);
     if (error) throw new Error(error.message);
     revalidatePath(`/projects/${file.project_id}`);

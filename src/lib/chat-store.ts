@@ -219,19 +219,16 @@ async function rowToUIMessage(
   };
 }
 
-/** Note ids attached to the most recent user message (used on regenerate). */
-export async function latestUserNoteIds(conversationId: string): Promise<string[]> {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .schema('chat')
-    .from('messages')
-    .select('note_ids')
-    .eq('conversation_id', conversationId)
-    .eq('role', 'user')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  return parseNoteIds(data?.note_ids) ?? [];
+// The UI only offers regeneration on the final answer. Never truncate history
+// for a stale tab, and take notes from the same snapshot as the prompt.
+export function regenerationContext(history: ChatUIMessage[], id: string) {
+  const answer = history.at(-1);
+  const prompt = history.at(-2);
+  if (answer?.role !== 'assistant' || answer.id !== id || prompt?.role !== 'user') return null;
+  return {
+    messages: history.slice(0, -1),
+    noteIds: prompt.metadata?.notes?.map((note) => note.id) ?? [],
+  };
 }
 
 /** Validate untrusted client message input before it touches quota/storage. */
@@ -334,6 +331,17 @@ export async function persistUserMessage(
   const cleanNoteIds = parseNoteIds(noteIds);
   if (cleanNoteIds === null) throw new ChatInputError('Invalid note selection.');
 
+  // Reject replayed ids before uploading files. INSERT also covers concurrent submissions.
+  const supabase = await createClient();
+  const { data: existing, error: lookupError } = await supabase
+    .schema('chat')
+    .from('messages')
+    .select('id')
+    .eq('id', message.id)
+    .maybeSingle();
+  if (lookupError) throw new Error(lookupError.message);
+  if (existing) throw new ChatInputError('This message id is already in use.');
+
   const storageOrigin = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL!).origin;
   const admin = createAdminClient();
   const parts = await Promise.all(
@@ -397,21 +405,7 @@ export async function persistUserMessage(
 
   const stored: ChatUIMessage = { ...message, parts };
 
-  // The message id is supplied by the client. Write through the caller's own
-  // RLS-scoped client so a guessed id can never overwrite somebody else's row,
-  // and reject ids that already belong to a different conversation.
-  const supabase = await createClient();
-  const { data: existing } = await supabase
-    .schema('chat')
-    .from('messages')
-    .select('conversation_id, user_id')
-    .eq('id', stored.id)
-    .maybeSingle();
-  if (existing && (existing.conversation_id !== conversationId || existing.user_id !== userId)) {
-    throw new ChatInputError('This message id is already used by another conversation.');
-  }
-
-  const { error } = await supabase.schema('chat').from('messages').upsert({
+  const { error } = await supabase.schema('chat').from('messages').insert({
     id: stored.id,
     conversation_id: conversationId,
     user_id: userId,
@@ -421,10 +415,8 @@ export async function persistUserMessage(
     note_ids: cleanNoteIds,
   });
   if (error) {
-    // A conflicting id owned by another user is invisible to the RLS-scoped
-    // pre-check above, so the upsert itself fails with 42501/23505.
-    if (error.code === '42501' || error.code === '23505') {
-      throw new ChatInputError('This message id is already used by another conversation.');
+    if (error.code === '23505') {
+      throw new ChatInputError('This message id is already in use.');
     }
     throw new Error(error.message);
   }
@@ -440,49 +432,42 @@ export async function persistAssistantMessage(
     provider: string;
     model: string;
     status: MessageStatus;
+    replace?: boolean;
     error?: string;
     promptTokens?: number;
     completionTokens?: number;
   },
 ) {
-  const admin = createAdminClient();
-  const { error } = await admin
-    .schema('chat')
-    .from('messages')
-    .upsert({
-      id: message.id,
-      conversation_id: conversationId,
-      user_id: userId,
-      role: 'assistant',
-      parts: message.parts,
-      status: info.status,
-      provider: info.provider,
-      model: info.model,
-      error: info.error ?? '',
-      prompt_tokens: info.promptTokens ?? 0,
-      completion_tokens: info.completionTokens ?? 0,
-    });
-  if (error) throw new Error(error.message);
-}
-
-/** Delete a message and everything after it (used by regenerate). */
-export async function deleteMessagesFrom(conversationId: string, messageId: string) {
-  const supabase = await createClient();
-  const { data: target } = await supabase
-    .schema('chat')
-    .from('messages')
-    .select('created_at')
-    .eq('id', messageId)
-    .eq('conversation_id', conversationId)
-    .maybeSingle();
-  if (!target) return;
-
-  const { error } = await supabase
-    .schema('chat')
-    .from('messages')
-    .delete()
-    .eq('conversation_id', conversationId)
-    .gte('created_at', target.created_at);
+  if (!message.id) throw new Error('Missing assistant message id.');
+  const messages = createAdminClient().schema('chat').from('messages');
+  const fields = {
+    parts: message.parts,
+    status: info.status,
+    provider: info.provider,
+    model: info.model,
+    error: info.error ?? '',
+    prompt_tokens: info.promptTokens ?? 0,
+    completion_tokens: info.completionTokens ?? 0,
+  };
+  if (info.replace) {
+    const { error } = await messages
+      .update(fields)
+      .eq('id', message.id)
+      .eq('conversation_id', conversationId)
+      .eq('user_id', userId)
+      .eq('role', 'assistant')
+      .select('id')
+      .single();
+    if (error) throw new Error(error.message);
+    return;
+  }
+  const { error } = await messages.insert({
+    ...fields,
+    id: message.id,
+    conversation_id: conversationId,
+    user_id: userId,
+    role: 'assistant',
+  });
   if (error) throw new Error(error.message);
 }
 
@@ -497,7 +482,7 @@ export async function touchConversation(conversationId: string, title?: string) 
 
 /**
  * Close out a usage row reserved before the stream started. The reservation
- * already counts against the daily quota, so a stream that never reaches this
+ * already counts against the weekly quota, so a stream that never reaches this
  * point is still billed.
  */
 export async function finishUsage(
