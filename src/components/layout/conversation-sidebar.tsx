@@ -190,12 +190,12 @@ export function ConversationSidebar({
             type="button"
             onClick={handleNewChat}
             disabled={creating || selectMode}
-            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-well disabled:opacity-50"
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 bg-action px-2.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#10569f] disabled:opacity-50"
           >
             {creating ? (
               <Spinner className="border-ink/30 border-t-ink" />
             ) : (
-              <SquarePen size={17.6} className="shrink-0 text-muted" />
+              <SquarePen size={17.6} className="shrink-0" />
             )}
             New chat
           </button>

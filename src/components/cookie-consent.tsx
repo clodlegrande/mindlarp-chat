@@ -77,14 +77,10 @@ export function CookieConsent() {
         maxWidth: '38.75rem',
         marginLeft: 'auto',
         padding: 'clamp(1rem, 4vw, 1.25rem)',
-        borderRadius: '1rem',
-        border: '1px solid rgba(255,255,255,0.12)',
-        background: 'rgba(23,23,23,0.72)',
-        color: '#ececec',
-        backdropFilter: 'blur(24px) saturate(180%)',
-        WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-        boxShadow:
-          'inset 0 1px 0 rgba(255,255,255,0.1), 0 8px 24px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.4)',
+        border: '1px solid var(--line)',
+        background: 'var(--raised)',
+        color: 'var(--ink)',
+        boxShadow: 'var(--panel-shadow)',
         fontFamily: 'inherit',
         boxSizing: 'border-box',
       }}
@@ -92,7 +88,7 @@ export function CookieConsent() {
       <div
         style={{
           fontSize: '0.75rem',
-          color: '#b4b4b4',
+          color: 'var(--muted)',
           marginBottom: '0.5rem',
         }}
       >
@@ -112,7 +108,12 @@ export function CookieConsent() {
       </h2>
       <p
         id="cookie-consent-description"
-        style={{ fontSize: '0.8125rem', lineHeight: 1.55, color: '#b4b4b4', margin: '0 0 1rem' }}
+        style={{
+          fontSize: '0.8125rem',
+          lineHeight: 1.55,
+          color: 'var(--muted)',
+          margin: '0 0 1rem',
+        }}
       >
         Essential cookies keep the service secure and working. Optional analytics cookies are used
         only if you accept all. Your choice is stored for 180 days.
@@ -123,10 +124,10 @@ export function CookieConsent() {
           onClick={() => choose('all')}
           style={{
             border: 0,
-            borderRadius: 9999,
+            borderRadius: 2,
             padding: '0.625rem 1.125rem',
-            background: '#ececec',
-            color: '#171717',
+            background: 'var(--action)',
+            color: '#ffffff',
             fontSize: '0.8125rem',
             fontWeight: 500,
             cursor: 'pointer',
@@ -138,11 +139,11 @@ export function CookieConsent() {
           type="button"
           onClick={() => choose('necessary')}
           style={{
-            border: '1px solid #373737',
-            borderRadius: 9999,
+            border: '1px solid var(--line)',
+            borderRadius: 2,
             padding: '0.625rem 1.125rem',
             background: 'transparent',
-            color: '#ececec',
+            color: 'var(--ink)',
             fontSize: '0.8125rem',
             fontWeight: 500,
             cursor: 'pointer',

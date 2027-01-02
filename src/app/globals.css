@@ -1,9 +1,52 @@
 @import 'tailwindcss';
 
-/* ---------------------------------------------------------------------------
-   Design tokens — neutral graphite system, one restrained accent.
-   Light and dark themes share the same semantic names.
---------------------------------------------------------------------------- */
+/* latin-ext */
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(./sky/3c299662.woff2) format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter Tight';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url(./sky/83d548cd.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 300 500;
+  font-display: swap;
+  src: url(./sky/cbca0011.woff2) format('woff2');
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 300 500;
+  font-display: swap;
+  src: url(./sky/01817351.woff2) format('woff2');
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme inline {
   --color-paper: var(--paper);
   --color-surface: var(--surface);
@@ -32,148 +75,100 @@
   --color-obs-danger: var(--obs-danger);
   --color-obs-danger-soft: var(--obs-danger-soft);
 
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: 'Inter Tight', var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--jetbrains), ui-monospace, monospace;
 
-  --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 16px;
-
-  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.12), 0 2px 6px rgb(0 0 0 / 0.08);
+  --color-action: var(--action);
+  --radius-sm: 2px;
+  --radius-md: 2px;
+  --radius-lg: 3px;
+  --radius-xl: 3px;
+  --radius-2xl: 3px;
+  --radius-3xl: 3px;
+  --shadow-pop: var(--panel-shadow);
 }
 
 :root {
-  --paper: #ffffff;
-  --surface: #f9f9f9;
-  --raised: #ffffff;
-  --well: #f4f4f4;
-  --ink: #0d0d0d;
-  --muted: #5d5d5d;
-  --line: #e5e5e5;
-  --accent: #0066de;
-  --accent-soft: #ececec;
-  --danger: #dc2626;
+  --action: #1167c3;
+  --paper: #fff;
+  --surface: #f6f8fb;
+  --raised: #fff;
+  --well: #eaf0f7;
+  --ink: #14161c;
+  --muted: #5c6470;
+  --line: #e6e7ea;
+  --accent: #1167c3;
+  --accent-soft: #edf6ff;
+  --danger: #c12936;
   --success: #1a7f37;
-  --top-light: rgb(13 13 13 / 0.02);
-  --aurora-alpha: 0.05;
-  --aurora-warm: #ffb86b;
   --shimmer-alpha: 0.5;
-  --glass-edge: rgb(13 13 13 / 0.08);
-  --glass-specular: rgb(255 255 255 / 0.9);
-  --glass-glow-alpha: 0.35;
+  --sky-tint: transparent;
+  --panel-shadow: 0 14px 35px #17355120;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --paper: #212121;
-  --surface: #171717;
-  --raised: #2f2f2f;
-  --well: #2f2f2f;
-  --ink: #ececec;
-  --muted: #b4b4b4;
-  --line: #373737;
-  --accent: #5aa2ff;
-  --accent-soft: #2f2f2f;
-  --danger: #f87171;
-  --success: #3fb950;
-  --top-light: rgb(255 255 255 / 0.035);
-  --aurora-alpha: 0.1;
-  --aurora-warm: #ff9d5c;
+  --paper: #0a1020;
+  --surface: #10192b;
+  --raised: #152137;
+  --well: #202e46;
+  --ink: #f1f6ff;
+  --muted: #acb9ce;
+  --line: #2b3a54;
+  --accent: #83beff;
+  --accent-soft: #182f50;
+  --danger: #ff8891;
+  --success: #70d59b;
   --shimmer-alpha: 0.12;
-  --glass-edge: rgb(255 255 255 / 0.12);
-  --glass-specular: rgb(255 255 255 / 0.14);
-  --glass-glow-alpha: 0.12;
-  --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.5), 0 2px 6px rgb(0 0 0 / 0.4);
+  --sky-tint: #06163899;
+  --panel-shadow: 0 14px 35px #02071255;
   color-scheme: dark;
-}
-
-/* Registered so the pointer-following specular glow can fade in and out. */
-@property --glass-glow {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
-}
-
-/* Film grain + a soft top light: material depth so surfaces never read flat. */
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  pointer-events: none;
-  opacity: 0.028;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
-[data-theme='dark'] body::after {
-  opacity: 0.04;
 }
 
 .chat-ambient {
   isolation: isolate;
   overflow: hidden;
-  background-image: radial-gradient(1100px 380px at 50% -120px, var(--top-light), transparent 70%);
 }
 
-/* Soft ambient top-light for workspace and auth screens so pages share the same material world. */
 .workspace-ambient {
   isolation: isolate;
-  background-image:
-    radial-gradient(960px 340px at 50% -110px, var(--top-light), transparent 72%),
-    radial-gradient(
-      520px 320px at 85% -80px,
-      color-mix(in srgb, var(--accent) 6%, transparent),
-      transparent 70%
-    );
 }
 
-/* Two slow-drifting light fields behind the thread: the room breathes. */
-.chat-ambient::before,
-.chat-ambient::after {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  border-radius: 50%;
-  filter: blur(70px);
-  opacity: var(--aurora-alpha);
-  pointer-events: none;
+.sky-band {
+  background:
+    linear-gradient(var(--sky-tint), var(--sky-tint)),
+    #3987d8 url('./sky/0.webp') center 38% / cover;
 }
 
-.chat-ambient::before {
-  width: 42rem;
-  height: 42rem;
-  top: -14rem;
-  left: -10rem;
-  background: radial-gradient(circle, var(--accent) 0%, transparent 65%);
-  animation: aurora-a 46s ease-in-out infinite alternate;
+.welcome-sky {
+  height: clamp(5rem, min(24dvh, 55dvh - 13rem), 22rem);
+  margin: 6px;
 }
 
-.chat-ambient::after {
-  width: 36rem;
-  height: 36rem;
-  right: -12rem;
-  bottom: -10rem;
-  background: radial-gradient(circle, var(--aurora-warm) 0%, transparent 65%);
-  animation: aurora-b 38s ease-in-out infinite alternate;
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 1.12rem;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-@keyframes aurora-a {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(16rem, 10rem) scale(1.25);
-  }
+h1.tracking-tight,
+.welcome-title {
+  font-family: 'Newsreader', Georgia, serif;
+  font-weight: 340;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
 }
 
-@keyframes aurora-b {
-  from {
-    transform: translate(0, 0) scale(1.1);
-  }
-  to {
-    transform: translate(-14rem, -8rem) scale(0.9);
-  }
+h1.tracking-tight {
+  font-size: clamp(2rem, 3.4vw, 2.7rem);
+}
+
+.welcome-title {
+  font-size: clamp(2.1rem, 4.6vw, 3.35rem);
 }
 
 /* Light sweep across working indicators. */
@@ -261,88 +256,21 @@ body::after {
   animation-delay: 280ms;
 }
 
-/* Hover lift for chips and cards. */
-.lift {
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease,
-    background-color 0.18s ease;
-}
-.lift:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.08);
-}
-[data-theme='dark'] .lift:hover {
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.4);
-}
-
-/* ---------------------------------------------------------------------------
-   Liquid glass — translucent refractive surfaces for floating layers.
-   Specular top edge + soft refraction shadow; content blurs underneath.
---------------------------------------------------------------------------- */
 @layer components {
-  .glass {
-    background: color-mix(in srgb, var(--well) 72%, transparent);
-    background-image: radial-gradient(
-      240px circle at var(--glass-x, 50%) var(--glass-y, 0%),
-      rgb(255 255 255 / calc(var(--glass-glow-alpha) * var(--glass-glow))),
-      transparent 70%
-    );
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid var(--glass-edge);
-    box-shadow:
-      inset 0 1px 0 var(--glass-specular),
-      inset 0 -1px 0 rgb(255 255 255 / 0.06),
-      0 8px 24px rgb(0 0 0 / 0.08);
-    transition: --glass-glow 0.35s ease;
-  }
-
-  .glass-strong {
-    background: color-mix(in srgb, var(--raised) 82%, transparent);
-    background-image: radial-gradient(
-      280px circle at var(--glass-x, 50%) var(--glass-y, 0%),
-      rgb(255 255 255 / calc(var(--glass-glow-alpha) * var(--glass-glow))),
-      transparent 70%
-    );
-    -webkit-backdrop-filter: blur(28px) saturate(180%);
-    backdrop-filter: blur(28px) saturate(180%);
-    border: 1px solid var(--glass-edge);
-    box-shadow:
-      inset 0 1px 0 var(--glass-specular),
-      var(--shadow-pop);
-    transition: --glass-glow 0.35s ease;
-  }
-
-  .glass:hover,
-  .glass-strong:hover {
-    --glass-glow: 1;
-  }
-
-  .chat-composer:focus-within {
-    --glass-glow: 0.7;
-  }
-
+  .glass,
+  .glass-strong,
   .surface-card {
     background: var(--raised);
     border: 1px solid var(--line);
-    box-shadow:
-      inset 0 1px 0 var(--glass-specular),
-      0 1px 2px rgb(0 0 0 / 0.04);
   }
 
-  [data-theme='dark'] .surface-card {
-    background: color-mix(in srgb, var(--raised) 88%, var(--paper));
-    border-color: color-mix(in srgb, var(--line) 92%, rgb(255 255 255 / 0.14));
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.06),
-      0 4px 16px rgb(0 0 0 / 0.22);
+  .glass-strong {
+    box-shadow: var(--panel-shadow);
   }
 
-  [data-theme='dark'] .surface-card input:not([type='checkbox']):not([type='range']),
-  [data-theme='dark'] .surface-card textarea,
-  [data-theme='dark'] .surface-card select {
-    background: color-mix(in srgb, var(--surface) 60%, var(--paper));
+  .chat-composer {
+    border-color: color-mix(in srgb, var(--muted) 34%, var(--paper));
+    box-shadow: 0 5px 18px #1536620a;
   }
 
   .composer-dock {
@@ -372,42 +300,11 @@ body::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .glass,
-  .glass-strong {
-    transition: none;
-  }
-  .chat-ambient::before,
-  .chat-ambient::after,
   .shimmer::after,
   .word-in > span,
   .stagger > *,
   .thread-stagger > article {
     animation: none;
-  }
-  .lift,
-  .lift:hover {
-    transition: none;
-    transform: none;
-  }
-}
-
-[data-theme='dark'] .glass {
-  box-shadow:
-    inset 0 1px 0 var(--glass-specular),
-    inset 0 -1px 0 rgb(255 255 255 / 0.04),
-    0 8px 24px rgb(0 0 0 / 0.32);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glass {
-    background: var(--well);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .glass-strong {
-    background: var(--raised);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 
@@ -426,7 +323,7 @@ body {
 }
 
 ::selection {
-  background: var(--accent);
+  background: var(--action);
   color: #ffffff;
 }
 
@@ -581,7 +478,7 @@ body {
   border: 1px solid #2f2f2f;
   border-radius: var(--radius-xl);
   overflow: hidden;
-  background: #0d0d0d;
+  background: #0a1020;
   color: #ececec;
 }
 
@@ -591,7 +488,7 @@ body {
   justify-content: space-between;
   padding: 0.5rem 1rem;
   border-bottom: 1px solid #2f2f2f;
-  background: #171717;
+  background: #152137;
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: #b4b4b4;
@@ -909,37 +806,21 @@ code {
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Notes workspace — Obsidian-like dark theme (scoped so the rest of the app
-   keeps its own palette). Overriding the shared theme variables also makes
-   the shared Markdown renderer inherit the dark Obsidian colours.
---------------------------------------------------------------------------- */
+/* Notes inherit the same theme, including Markdown and graph labels. */
 .notes-obsidian {
-  --obs-bg: #1e1e1e;
-  --obs-panel: #262626;
-  --obs-raised: #2c2c2c;
-  --obs-hover: #333333;
-  --obs-border: #363636;
-  --obs-border-light: #2b2b2b;
-  --obs-text: #dadada;
-  --obs-muted: #999999;
-  --obs-faint: #6f6f6f;
-  --obs-accent: #8b7cf6;
-  --obs-accent-soft: rgba(139, 124, 246, 0.16);
-  --obs-danger: #e06c75;
-  --obs-danger-soft: rgba(224, 108, 117, 0.14);
-
-  --paper: var(--obs-bg);
-  --surface: var(--obs-panel);
-  --raised: var(--obs-raised);
-  --ink: var(--obs-text);
-  --muted: var(--obs-muted);
-  --line: var(--obs-border);
-  --accent: var(--obs-accent);
-  --accent-soft: var(--obs-accent-soft);
-  --danger: var(--obs-danger);
-
-  color-scheme: dark;
+  --obs-bg: var(--paper);
+  --obs-panel: var(--surface);
+  --obs-raised: var(--raised);
+  --obs-hover: var(--well);
+  --obs-border: var(--line);
+  --obs-border-light: var(--line);
+  --obs-text: var(--ink);
+  --obs-muted: var(--muted);
+  --obs-faint: var(--muted);
+  --obs-accent: var(--accent);
+  --obs-accent-soft: var(--accent-soft);
+  --obs-danger: var(--danger);
+  --obs-danger-soft: color-mix(in srgb, var(--danger) 14%, transparent);
   background: var(--obs-bg);
   color: var(--obs-text);
   font-family: var(--font-sans);
@@ -947,8 +828,8 @@ code {
 }
 
 .notes-obsidian ::selection {
-  background: rgba(139, 124, 246, 0.38);
-  color: #ffffff;
+  background: var(--accent-soft);
+  color: var(--ink);
 }
 
 .notes-obsidian input:focus-visible,
@@ -959,7 +840,7 @@ code {
 .notes-obsidian,
 .notes-obsidian * {
   scrollbar-width: thin;
-  scrollbar-color: #4a4a4a transparent;
+  scrollbar-color: var(--line) transparent;
 }
 
 .notes-obsidian ::-webkit-scrollbar {
@@ -972,14 +853,14 @@ code {
 }
 
 .notes-obsidian ::-webkit-scrollbar-thumb {
-  background: #444444;
+  background: var(--line);
   border: 2px solid transparent;
   border-radius: 999px;
   background-clip: content-box;
 }
 
 .notes-obsidian ::-webkit-scrollbar-thumb:hover {
-  background: #5c5c5c;
+  background: var(--muted);
   border: 2px solid transparent;
   background-clip: content-box;
 }
@@ -1006,7 +887,7 @@ code {
   font-family: var(--font-sans);
   font-weight: 650;
   letter-spacing: -0.015em;
-  color: #f0f0f0;
+  color: var(--ink);
   line-height: 1.3;
 }
 
@@ -1031,17 +912,17 @@ code {
 }
 
 .notes-obsidian .prose-chat a {
-  color: #a78bfa;
+  color: var(--accent);
   text-decoration: none;
-  border-bottom: 1px solid rgba(167, 139, 250, 0.35);
+  border-bottom: 1px solid var(--accent);
 }
 
 .notes-obsidian .prose-chat a:hover {
-  border-bottom-color: #a78bfa;
+  border-bottom-color: var(--accent);
 }
 
 .notes-obsidian .prose-chat a.wiki-link {
-  color: #a78bfa;
+  color: var(--accent);
   text-decoration: none;
   border-bottom: none;
   padding: 0;
@@ -1057,23 +938,23 @@ code {
 .notes-obsidian .prose-chat a.wiki-link-missing {
   color: var(--obs-muted);
   text-decoration: none;
-  border-bottom: 1px dashed #555555;
+  border-bottom: 1px dashed var(--line);
 }
 
 .notes-obsidian .prose-chat a.wiki-link-missing:hover {
-  color: #a78bfa;
-  border-bottom-color: #a78bfa;
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 .notes-obsidian .prose-chat strong {
-  color: #ececec;
+  color: var(--ink);
   font-weight: 650;
 }
 
 .notes-obsidian .prose-chat blockquote {
-  border-left: 3px solid #4a4a4a;
+  border-left: 3px solid var(--line);
   padding-left: 1em;
-  color: #b3b3b3;
+  color: var(--muted);
   font-style: normal;
 }
 
@@ -1084,8 +965,8 @@ code {
 .notes-obsidian .prose-chat code:not(pre code) {
   font-family: var(--font-mono);
   font-size: 0.875em;
-  background: #2a2a2a;
-  color: #e4e4e4;
+  background: var(--well);
+  color: var(--ink);
   border: 0;
   border-radius: 4px;
   padding: 0.15em 0.35em;
@@ -1093,12 +974,12 @@ code {
 
 .notes-obsidian .prose-chat table th,
 .notes-obsidian .prose-chat table td {
-  border-color: #3a3a3a;
+  border-color: var(--line);
 }
 
 .notes-obsidian .prose-chat table th {
-  background: #262626;
-  color: #e8e8e8;
+  background: var(--well);
+  color: var(--ink);
 }
 
 .notes-obsidian .prose-chat input[type='checkbox'] {

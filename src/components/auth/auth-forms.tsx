@@ -165,7 +165,7 @@ function PasswordForm({ mode }: { mode: 'sign-in' | 'sign-up' }) {
       <button
         type="submit"
         disabled={busy}
-        className="mt-1 flex h-12 items-center justify-center rounded-full bg-ink text-[0.9375rem] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+        className="mt-1 flex h-12 items-center justify-center bg-action text-[0.9375rem] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {busy ? 'Please wait…' : isSignUp ? 'Create account' : 'Sign in'}
       </button>
@@ -246,7 +246,7 @@ export function ForgotPasswordForm() {
         <button
           type="submit"
           disabled={busy}
-          className="flex h-12 items-center justify-center rounded-full bg-ink text-[0.9375rem] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+          className="flex h-12 items-center justify-center bg-action text-[0.9375rem] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {busy ? 'Sending…' : 'Send reset link'}
         </button>
@@ -382,7 +382,7 @@ export function ResetPasswordForm() {
           <button
             type="submit"
             disabled={busy || ready !== true}
-            className="flex h-12 items-center justify-center rounded-full bg-ink text-[0.9375rem] font-medium text-paper transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-12 items-center justify-center bg-action text-[0.9375rem] font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {busy ? 'Saving…' : 'Save new password'}
           </button>

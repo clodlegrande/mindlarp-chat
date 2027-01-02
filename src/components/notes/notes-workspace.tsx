@@ -269,7 +269,7 @@ export function NotesWorkspace({
         className={cn(
           'flex h-7 w-full cursor-pointer items-center gap-2 rounded-[0.25rem] pr-2 text-left text-[0.8125rem] transition-colors',
           active
-            ? 'bg-[#333333] text-white'
+            ? 'bg-obs-accent-soft text-obs-accent'
             : 'text-obs-text/85 hover:bg-obs-hover hover:text-obs-text',
         )}
       >
@@ -504,7 +504,7 @@ export function NotesWorkspace({
       </aside>
 
       <section className="relative flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex h-[2.375rem] shrink-0 items-center gap-0 border-b border-obs-border bg-[#181818] pr-2">
+        <div className="flex h-[2.375rem] shrink-0 items-center gap-0 border-b border-obs-border bg-obs-panel pr-2">
           {selectedNote ? (
             <div className="flex h-full min-w-0 max-w-[13.75rem] items-center border-r border-obs-border-light">
               <button
@@ -514,7 +514,7 @@ export function NotesWorkspace({
                   'flex h-full min-w-0 cursor-pointer items-center gap-1.5 px-3 text-[0.78125rem] transition-colors',
                   view === 'editor'
                     ? 'bg-obs-bg text-obs-text'
-                    : 'text-obs-muted hover:bg-[#222222] hover:text-obs-text',
+                    : 'text-obs-muted hover:bg-obs-hover hover:text-obs-text',
                 )}
               >
                 <FileText
@@ -547,7 +547,7 @@ export function NotesWorkspace({
                   'flex h-full min-w-0 cursor-pointer items-center gap-1.5 pr-1 pl-3 text-[0.78125rem] transition-colors',
                   view === 'graph'
                     ? 'text-obs-text'
-                    : 'text-obs-muted hover:bg-[#222222] hover:text-obs-text',
+                    : 'text-obs-muted hover:bg-obs-hover hover:text-obs-text',
                 )}
               >
                 <Network
@@ -639,7 +639,7 @@ export function NotesWorkspace({
                   type="button"
                   onClick={() => void handleCreate()}
                   disabled={creating}
-                  className="mt-1 flex h-8 cursor-pointer items-center gap-1.5 rounded-[0.3125rem] bg-obs-accent px-3 text-[0.78125rem] font-medium text-[#14121c] transition-colors hover:bg-obs-accent/90 disabled:opacity-50"
+                  className="mt-1 flex h-8 cursor-pointer items-center gap-1.5 rounded-[0.3125rem] bg-action px-3 text-[0.78125rem] font-medium text-white transition-colors hover:bg-action/90 disabled:opacity-50"
                 >
                   <Plus size={15.4} /> New note
                 </button>

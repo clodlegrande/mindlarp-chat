@@ -8,8 +8,8 @@ type Variant = 'primary' | 'accent' | 'outline' | 'ghost' | 'danger';
 type Size = 'sm' | 'md' | 'icon' | 'icon-sm';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-ink text-paper hover:opacity-85 border border-transparent',
-  accent: 'bg-accent text-white hover:opacity-90 border border-transparent',
+  primary: 'bg-action text-white hover:opacity-85 border border-transparent',
+  accent: 'bg-action text-white hover:opacity-90 border border-transparent',
   outline: 'bg-transparent text-ink border border-line hover:bg-well',
   ghost: 'bg-transparent text-ink border border-transparent hover:bg-well',
   danger: 'bg-danger text-white hover:opacity-90 border border-transparent',
@@ -36,7 +36,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       ref={ref}
       type={type}
       className={cn(
-        'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full font-medium transition-[opacity,background-color,color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45',
+        'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm font-medium transition-[opacity,background-color,color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45',
         VARIANTS[variant],
         SIZES[size],
         className,

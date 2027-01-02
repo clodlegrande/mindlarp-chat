@@ -138,7 +138,7 @@ export function ChatView({
 
   useEffect(() => {
     const element = scrollRef.current;
-    if (element && stickToBottom.current) {
+    if (messages.length && element && stickToBottom.current) {
       element.scrollTop = element.scrollHeight;
     }
   }, [messages, status]);
@@ -320,7 +320,7 @@ export function ChatView({
           <button
             type="button"
             onClick={() => openUpgrade('Raise your weekly quota up to 2,500 requests/week.')}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 bg-action px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
           >
             <Sparkles size={13.2} />
             Upgrade now
@@ -372,7 +372,7 @@ export function ChatView({
           <button
             type="button"
             onClick={() => openUpgrade()}
-            className="hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3.5 text-xs font-medium text-accent transition-colors hover:bg-accent/15 sm:mx-auto sm:inline-flex"
+            className="hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 border border-accent/30 bg-accent/10 px-3.5 text-xs font-medium text-accent transition-colors hover:bg-accent/15 sm:mx-auto sm:inline-flex"
           >
             <Sparkles size={13.2} className="shrink-0" />
             <span>Get Pro · 250/wk</span>
@@ -409,7 +409,7 @@ export function ChatView({
               type="button"
               onClick={() => openUpgrade()}
               className={cn(
-                'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-accent/30 bg-accent/10 px-3 text-xs font-medium text-accent transition-colors hover:bg-accent/15',
+                'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 border border-accent/30 bg-accent/10 px-3 text-xs font-medium text-accent transition-colors hover:bg-accent/15',
                 messages.length === 0 && 'sm:hidden',
               )}
             >
@@ -443,28 +443,32 @@ export function ChatView({
             stickToBottom.current =
               element.scrollHeight - element.scrollTop - element.clientHeight < 80;
           }}
-          className="relative min-h-0 flex-1 overflow-y-auto pt-13 sm:pt-14"
+          className="relative flex min-h-0 flex-1 flex-col overflow-y-auto pt-13 sm:pt-14"
         >
           {errorBanner}
-          <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col items-center justify-center px-3.5 py-6 sm:px-6 sm:py-10">
-            <h2 className="word-in text-center text-2xl font-semibold tracking-tight text-balance text-ink sm:text-4xl">
+          <div aria-hidden className="sky-band welcome-sky shrink-0" />
+          <div className="mx-auto flex w-full max-w-3xl grow flex-col items-center justify-center px-3.5 py-6 sm:px-6 sm:py-10">
+            <h2 className="word-in welcome-title text-center text-balance text-ink">
               {"What's on your mind today?".split(' ').map((word, index, words) => (
-                <span key={index}>
+                <span
+                  key={index}
+                  className={index === words.length - 1 ? 'text-accent' : undefined}
+                >
                   {word}
                   {index < words.length - 1 ? String.fromCharCode(160) : ''}
                 </span>
               ))}
             </h2>
             <div className="mt-6 w-full max-w-2xl text-left sm:mt-8">{composerBlock}</div>
-            <div className="stagger mt-4 grid w-full max-w-2xl grid-cols-1 gap-2 sm:mt-6 sm:grid-cols-2 sm:gap-2.5">
+            <div className="stagger mt-4 grid w-full max-w-2xl grid-cols-1 border-t border-line sm:mt-6 sm:grid-cols-2 sm:gap-x-5">
               {SUGGESTIONS.map((suggestion) => (
                 <button
                   key={suggestion.prompt}
                   type="button"
                   onClick={() => handleSend(suggestion.prompt, [])}
-                  className="glass lift group flex cursor-pointer items-center gap-3 rounded-2xl px-3.5 py-2.5 text-left transition-colors hover:border-ink/15 hover:bg-ink/[0.04] sm:px-4 sm:py-3"
+                  className="group flex min-w-0 cursor-pointer items-center gap-3 border-b border-line px-1 py-2.5 text-left transition-colors hover:bg-accent-soft sm:py-3"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-line/70 bg-surface/80 text-muted transition-colors group-hover:border-accent/30 group-hover:bg-accent/10 group-hover:text-accent sm:h-9 sm:w-9">
+                  <span className="flex w-7 shrink-0 justify-center text-accent">
                     <suggestion.icon size={16.5} />
                   </span>
                   <span className="min-w-0 flex-1">

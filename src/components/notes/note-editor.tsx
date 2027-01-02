@@ -257,7 +257,7 @@ export function NoteEditor({
             className={cn(
               'flex h-7 cursor-pointer items-center gap-1.5 rounded-[0.25rem] px-2 text-[0.75rem] font-medium transition-colors disabled:cursor-default',
               dirty && !saving
-                ? 'bg-obs-accent text-[#14121c] hover:bg-obs-accent/90'
+                ? 'bg-action text-white hover:bg-action/90'
                 : 'text-obs-faint opacity-70',
             )}
           >
@@ -303,7 +303,7 @@ export function NoteEditor({
             maxLength={200}
             placeholder="Untitled note"
             aria-label="Note title"
-            className="w-full bg-transparent text-[1.8rem] font-bold leading-[1.25] tracking-[-0.02em] text-[#e8e8e8] placeholder:text-obs-faint focus:outline-none"
+            className="w-full bg-transparent text-[1.8rem] font-bold leading-[1.25] tracking-[-0.02em] text-obs-text placeholder:text-obs-faint focus:outline-none"
           />
 
           <div className="mt-3 flex flex-wrap items-center gap-2">

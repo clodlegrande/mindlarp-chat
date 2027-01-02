@@ -7,7 +7,7 @@ import type { NoteGraphEdge, NoteGraphNode } from '@/lib/types';
 const WIDTH = 900;
 const HEIGHT = 620;
 const PALETTE = [
-  '#8b7cf6',
+  'var(--obs-accent)',
   '#7aa2f7',
   '#7dcfff',
   '#9ece6a',
@@ -253,7 +253,7 @@ export function NoteGraph({
     <div
       className="relative h-full w-full overflow-hidden"
       style={{
-        background: 'radial-gradient(circle at 50% 45%, #232323 0%, var(--obs-bg) 72%)',
+        background: 'radial-gradient(circle at 50% 45%, var(--obs-panel) 0%, var(--obs-bg) 72%)',
       }}
     >
       <svg
@@ -318,7 +318,7 @@ export function NoteGraph({
                 <circle
                   r={radius}
                   fill={folderColor(node.folder, folders)}
-                  stroke={selected ? '#ffffff' : 'var(--obs-bg)'}
+                  stroke={selected ? 'var(--obs-text)' : 'var(--obs-bg)'}
                   strokeWidth={selected ? 2.4 : 1.4}
                   opacity={active ? 1 : 0.9}
                 />
@@ -326,7 +326,7 @@ export function NoteGraph({
                   <text
                     y={radius + 13}
                     textAnchor="middle"
-                    fill={selected || active ? '#ffffff' : '#c9c9c9'}
+                    fill={selected || active ? 'var(--obs-text)' : 'var(--obs-muted)'}
                     fontSize={10.5}
                     fontWeight={selected || active ? 600 : 400}
                     style={{

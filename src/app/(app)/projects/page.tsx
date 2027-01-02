@@ -61,7 +61,7 @@ export default async function ProjectsPage() {
                 <Link
                   key={project.id}
                   href={`/projects/${project.id}`}
-                  className="surface-card lift group rounded-2xl p-5 transition-colors hover:bg-well/60"
+                  className="surface-card group rounded-2xl p-5 transition-colors hover:bg-well/60"
                 >
                   <span
                     className={cn(

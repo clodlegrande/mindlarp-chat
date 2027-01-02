@@ -48,7 +48,8 @@ export function MessageItem({
 
       <div
         className={cn(
-          isUser && 'glass max-w-[88%] rounded-3xl px-4 py-2.5 sm:max-w-[80%] sm:px-5',
+          isUser &&
+            'max-w-[88%] border-l-2 border-accent bg-accent-soft px-4 py-2.5 sm:max-w-[80%] sm:px-5',
           !isUser && 'min-w-0',
         )}
       >

@@ -1,12 +1,21 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
-import { GeistMono } from 'geist/font/mono';
+import localFont from 'next/font/local';
 import { GeistSans } from 'geist/font/sans';
 
 import { ThemeProvider } from '@/components/theme-provider';
 import { CookieConsent } from '@/components/cookie-consent';
 
 import './globals.css';
+
+const mono = localFont({
+  src: [
+    { path: './fonts/JetBrainsMono-Regular.woff2', weight: '400' },
+    { path: './fonts/JetBrainsMono-Medium.woff2', weight: '500' },
+  ],
+  variable: '--jetbrains',
+  preload: false,
+});
 
 export const metadata: Metadata = {
   title: {
@@ -22,7 +31,7 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#212121' },
+    { media: '(prefers-color-scheme: dark)', color: '#0a1020' },
   ],
 };
 
@@ -41,11 +50,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={`${GeistSans.variable} ${mono.variable}`} suppressHydrationWarning>
       <head>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: themeInit }} />
       </head>
-      <body className={`${GeistSans.variable} ${GeistMono.variable}`}>
+      <body>
         <ThemeProvider>{children}</ThemeProvider>
         <CookieConsent />
       </body>

@@ -99,7 +99,7 @@ export function UpgradeDialog({
                   type="submit"
                   className={cn(
                     'flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[0.8125rem] font-medium transition-opacity hover:opacity-90',
-                    plan.popular ? 'bg-accent text-white' : 'bg-ink text-paper',
+                    plan.popular ? 'bg-action text-white' : 'bg-ink text-paper',
                   )}
                 >
                   <Zap size={14.3} />

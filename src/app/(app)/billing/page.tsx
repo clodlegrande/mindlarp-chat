@@ -290,7 +290,7 @@ export default async function BillingPage({
                       type="submit"
                       className={cn(
                         'flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-sm font-medium transition-opacity hover:opacity-90',
-                        plan.popular ? 'bg-accent text-white' : 'bg-ink text-paper',
+                        plan.popular ? 'bg-action text-white' : 'bg-ink text-paper',
                       )}
                     >
                       <Zap size={15.4} />

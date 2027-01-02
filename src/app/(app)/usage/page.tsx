@@ -66,7 +66,7 @@ export default async function UsagePage() {
               {!quota.subscription.active && (
                 <Link
                   href="/billing"
-                  className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
+                  className="inline-flex items-center gap-1 rounded-sm bg-action px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
                 >
                   <Sparkles size={12.1} />
                   Upgrade

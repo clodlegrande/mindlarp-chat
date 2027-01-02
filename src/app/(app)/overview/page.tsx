@@ -174,7 +174,7 @@ export default async function OverviewPage() {
             </div>
             <Link
               href="/billing"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:text-[0.8125rem]"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-sm bg-action px-4 text-xs font-medium text-white transition-opacity hover:opacity-90 sm:text-[0.8125rem]"
             >
               Compare plans
               <ArrowUpRight size={15.4} />
@@ -187,7 +187,7 @@ export default async function OverviewPage() {
             <Link
               key={item.href}
               href={item.href}
-              className="surface-card lift group flex items-start gap-3.5 rounded-2xl p-5 transition-colors hover:bg-well/60"
+              className="surface-card group flex items-start gap-3.5 rounded-2xl p-5 transition-colors hover:bg-well/60"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line/80 bg-well text-muted transition-colors group-hover:border-accent/30 group-hover:bg-accent/10 group-hover:text-accent">
                 <item.icon size={19.8} />

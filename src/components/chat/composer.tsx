@@ -91,7 +91,7 @@ export function Composer({
   const canSend = Boolean(text.trim() || files.length > 0);
 
   return (
-    <div className="chat-composer glass rounded-[1.5rem] transition-[border-color,box-shadow] focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/10 sm:rounded-[1.75rem]">
+    <div className="chat-composer glass transition-[border-color,box-shadow] focus-within:border-accent/40 focus-within:ring-2 focus-within:ring-accent/10">
       {(files.length > 0 || context) && (
         <div className="flex flex-wrap gap-1.5 px-3.5 pt-3 sm:px-4">
           {context}
@@ -181,7 +181,7 @@ export function Composer({
               aria-label="Stop generating"
               title="Stop generating"
               onClick={onStop}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-ink text-paper shadow-xs transition-opacity hover:opacity-85"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center bg-action text-white transition-opacity hover:opacity-85"
             >
               <Square size={13.2} fill="currentColor" />
             </button>
@@ -192,7 +192,7 @@ export function Composer({
               title="Send message"
               disabled={!canSend}
               onClick={submit}
-              className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-ink text-paper shadow-xs transition-[opacity,transform,background-color] hover:opacity-90 disabled:scale-95 disabled:cursor-default disabled:bg-ink/15 disabled:text-muted disabled:shadow-none"
+              className="flex h-9 w-9 cursor-pointer items-center justify-center bg-action text-white transition-[opacity,transform,background-color] hover:opacity-90 disabled:scale-95 disabled:cursor-default disabled:bg-ink/15 disabled:text-muted disabled:shadow-none"
             >
               <ArrowUp size={17.6} />
             </button>

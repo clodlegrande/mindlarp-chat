@@ -24,7 +24,7 @@ export function ModePicker({
     <div
       role="radiogroup"
       aria-label="Conversation mode"
-      className="glass flex h-9 items-center gap-0.5 rounded-full p-1"
+      className="glass flex h-9 items-center gap-0.5 rounded-sm p-1"
     >
       {MODES.map((entry) => {
         const Icon = MODE_ICONS[entry.value];
@@ -38,10 +38,8 @@ export function ModePicker({
             title={entry.description}
             onClick={() => onChange(entry.value)}
             className={cn(
-              'flex h-7 cursor-pointer items-center gap-1 rounded-full px-2 text-xs font-medium transition-all sm:gap-1.5 sm:px-2.5',
-              active
-                ? 'bg-raised text-ink shadow-2xs ring-1 ring-line/80'
-                : 'text-muted hover:text-ink',
+              'flex h-7 cursor-pointer items-center gap-1 rounded-sm px-2 text-xs font-medium transition-all sm:gap-1.5 sm:px-2.5',
+              active ? 'bg-accent-soft text-accent' : 'text-muted hover:text-ink',
             )}
           >
             <Icon size={14.3} className={cn(active && entry.value !== 'chat' && 'text-accent')} />

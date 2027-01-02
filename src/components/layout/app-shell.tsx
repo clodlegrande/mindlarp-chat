@@ -1,5 +1,7 @@
 'use client';
 
+import { Wordmark } from '@/components/wordmark';
+
 import {
   ArrowUpRight,
   BarChart3,
@@ -153,22 +155,6 @@ export function AppShell({
       window.removeEventListener('resize', updateViewportHeight);
       document.documentElement.style.removeProperty('--app-viewport-height');
     };
-  }, []);
-
-  // The specular highlight on glass surfaces follows the pointer, like liquid
-  // glass catching light. One delegated listener keeps this cheap.
-  useEffect(() => {
-    function onPointerMove(event: PointerEvent) {
-      const target = (event.target as Element | null)?.closest?.(
-        '.glass, .glass-strong',
-      ) as HTMLElement | null;
-      if (!target) return;
-      const rect = target.getBoundingClientRect();
-      target.style.setProperty('--glass-x', `${event.clientX - rect.left}px`);
-      target.style.setProperty('--glass-y', `${event.clientY - rect.top}px`);
-    }
-    document.addEventListener('pointermove', onPointerMove, { passive: true });
-    return () => document.removeEventListener('pointermove', onPointerMove);
   }, []);
 
   const nav: SidebarNavItem[] = (
@@ -352,7 +338,7 @@ export function AppShell({
           onClick={onNavigate}
           className="rounded-lg px-1.5 py-1 text-[0.9375rem] font-semibold tracking-tight text-ink transition-colors hover:bg-well/70"
         >
-          MindLarp Chat
+          <Wordmark />
         </Link>
         <div className="flex items-center gap-0.5">
           <button
@@ -434,7 +420,7 @@ export function AppShell({
                 onNavigate?.();
                 openUpgrade();
               }}
-              className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center rounded-xl bg-accent text-xs font-medium text-white transition-opacity hover:opacity-90"
+              className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center rounded-xl bg-action text-xs font-medium text-white transition-opacity hover:opacity-90"
             >
               View plans
             </button>
@@ -539,7 +525,7 @@ export function AppShell({
                 <Menu size={19.8} />
               </button>
               <Link href="/" className="text-sm font-semibold tracking-tight">
-                MindLarp Chat
+                <Wordmark />
               </Link>
               <div className="ml-auto flex items-center gap-1">
                 {!quota.active && pathname !== '/billing' && (
