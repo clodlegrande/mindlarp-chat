@@ -1,5 +1,6 @@
 'use client';
 
+import { ProfileAvatar } from '@/components/profile-avatar';
 import { Wordmark } from '@/components/wordmark';
 
 import {
@@ -93,6 +94,7 @@ const CHAT_PATH_RE = /^\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export function AppShell({
   userEmail,
   userName,
+  photo = null,
   conversations,
   projects,
   isAdmin = false,
@@ -101,6 +103,7 @@ export function AppShell({
 }: {
   userEmail: string;
   userName: string;
+  photo?: string | null;
   conversations: Conversation[];
   projects: Project[];
   isAdmin?: boolean;
@@ -246,7 +249,7 @@ export function AppShell({
     [mounted, sidebarCollapsed, quota, openUpgrade],
   );
 
-  const initial = (userName || userEmail || '?').slice(0, 1);
+  const avatar = <ProfileAvatar name={userName || userEmail} photo={photo} />;
   const renderAccountMenu = (close: () => void, onNavigate?: () => void) => {
     const handleFollow = () => {
       close();
@@ -258,6 +261,7 @@ export function AppShell({
     return (
       <div className="flex flex-col">
         <div className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+          {avatar}
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium text-ink">{userName || 'Account'}</p>
             <p className="truncate text-[0.71875rem] text-muted">{userEmail}</p>
@@ -455,9 +459,7 @@ export function AppShell({
                 open && 'bg-well',
               )}
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-well text-xs font-semibold uppercase text-ink">
-                {initial}
-              </span>
+              {avatar}
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   <span className="truncate text-sm font-medium">{userName || 'Account'}</span>

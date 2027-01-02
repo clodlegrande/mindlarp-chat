@@ -151,7 +151,7 @@ export async function updateSettings(patch: SettingsPatch): Promise<ActionResult
       .from('settings')
       .upsert({ user_id: user.id, ...clean });
     if (error) throw new Error(error.message);
-    revalidatePath('/settings', 'layout');
+    revalidatePath(clean.display_name !== undefined ? '/' : '/settings', 'layout');
     return { ok: true };
   } catch (error) {
     return failure(error);

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 
 import { SaveBar, useSettingsSave } from '@/components/settings/settings-form';
-import { Field, Input, Select } from '@/components/ui/field';
+import { Field, Select } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
 import { MODES } from '@/lib/modes';
 import { BUILTIN_SKILLS } from '@/lib/skills';
@@ -21,7 +21,6 @@ const LANGUAGES = [
 ];
 
 export function GeneralForm({ settings }: { settings: ChatSettings }) {
-  const [displayName, setDisplayName] = useState(settings.display_name);
   const [language, setLanguage] = useState(settings.response_language);
   const [sendOnEnter, setSendOnEnter] = useState(settings.send_on_enter);
   const [mode, setMode] = useState<ChatMode>(settings.mode);
@@ -33,18 +32,9 @@ export function GeneralForm({ settings }: { settings: ChatSettings }) {
       <div>
         <h2 className="text-sm font-semibold">Chat defaults</h2>
         <p className="mt-1 text-[0.8125rem] text-muted">
-          Personalize your display name, language and default behavior for new chats.
+          Personalize your language and default behavior for new chats.
         </p>
       </div>
-      <Field label="Display name" htmlFor="display-name">
-        <Input
-          id="display-name"
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          maxLength={80}
-        />
-      </Field>
-
       <Field
         label="Response language"
         htmlFor="response-language"
@@ -122,7 +112,6 @@ export function GeneralForm({ settings }: { settings: ChatSettings }) {
         error={error}
         onSave={() =>
           void save({
-            display_name: displayName,
             response_language: language,
             send_on_enter: sendOnEnter,
             mode,
