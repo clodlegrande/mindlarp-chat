@@ -82,9 +82,6 @@ const NAV = [
   { href: '/projects', label: 'Projects', icon: FolderKanban },
   { href: '/notes', label: 'Notes', icon: NotebookPen },
   { href: '/skills', label: 'Skills', icon: Wand2 },
-  { href: '/usage', label: 'Usage', icon: BarChart3 },
-  { href: '/billing', label: 'Billing', icon: CreditCard },
-  { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
 const SIDEBAR_WIDTH = 284;
@@ -289,6 +286,10 @@ export function AppShell({
           <Settings size={16.5} className="shrink-0 text-muted" />
           <span className="truncate">Settings</span>
         </Link>
+        <Link href="/usage" onClick={handleFollow} className={itemClass}>
+          <BarChart3 size={16.5} className="shrink-0 text-muted" />
+          <span>Usage</span>
+        </Link>
         <Link href="/billing" onClick={handleFollow} className={itemClass}>
           <CreditCard size={16.5} className="shrink-0 text-muted" />
           <span className="truncate">Plan & billing</span>
@@ -412,22 +413,31 @@ export function AppShell({
       {pathname !== '/billing' && (
         <div className="px-2.5 pb-2">
           <div className="surface-card plan-summary p-3">
-            <Link href="/usage" onClick={onNavigate} className="block">
-              <p className="mb-2 text-xs font-medium">{quota.planName} · Token usage</p>
+            <div className="mb-2 flex items-center justify-between text-xs font-medium">
+              <Link href="/usage" onClick={onNavigate} className="hover:text-accent">
+                Token usage
+              </Link>
+              {!quota.active && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onNavigate?.();
+                    openUpgrade();
+                  }}
+                  className="cursor-pointer text-accent hover:underline"
+                >
+                  View plans ↗
+                </button>
+              )}
+            </div>
+            <Link
+              href="/usage"
+              aria-label="View token usage"
+              onClick={onNavigate}
+              className="block"
+            >
               <QuotaMeters meters={quota.meters} compact />
             </Link>
-            {!quota.active && (
-              <button
-                type="button"
-                onClick={() => {
-                  onNavigate?.();
-                  openUpgrade();
-                }}
-                className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center rounded-xl bg-action text-xs font-medium text-white transition-opacity hover:opacity-90"
-              >
-                View plans
-              </button>
-            )}
           </div>
         </div>
       )}

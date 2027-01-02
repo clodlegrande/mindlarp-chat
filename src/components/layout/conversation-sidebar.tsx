@@ -3,12 +3,11 @@
 import {
   CheckSquare,
   MoreHorizontal,
-  MessageSquare,
+  Plus,
   Pencil,
   Pin,
   PinOff,
   Search,
-  SquarePen,
   Trash2,
   X,
 } from 'lucide-react';
@@ -193,15 +192,42 @@ export function ConversationSidebar({
             type="button"
             onClick={handleNewChat}
             disabled={creating || selectMode}
-            className="new-conversation flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 bg-action px-2.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#10569f] disabled:opacity-50"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 bg-action px-2.5 py-2 text-sm font-medium text-white transition-colors hover:bg-[#10569f] disabled:opacity-50"
           >
             {creating ? (
               <Spinner className="border-ink/30 border-t-ink" />
             ) : (
-              <SquarePen size={17.6} className="shrink-0" />
+              <Plus size={18} className="shrink-0" />
             )}
             New chat
           </button>
+        </div>
+        <div className="flex items-center gap-1">
+          <div className="relative min-w-0 flex-1">
+            <Search size={15.4} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search chats"
+              aria-label="Search chats"
+              className="h-9 rounded-none border-line bg-paper pl-9 pr-8 text-sm focus:border-line"
+            />
+            {!search && (
+              <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-[.65rem] text-muted lg:block">
+                {mounted && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}
+              </kbd>
+            )}
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear search"
+                className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted hover:text-ink"
+              >
+                <X size={14.3} />
+              </button>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
@@ -215,31 +241,6 @@ export function ConversationSidebar({
           >
             <CheckSquare size={17.6} />
           </button>
-        </div>
-        <div className="relative">
-          <Search size={15.4} className="absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Search chats"
-            aria-label="Search chats"
-            className="h-9 rounded-xl border-transparent bg-well pl-9 pr-8 text-sm focus:border-line"
-          />
-          {!search && (
-            <kbd className="pointer-events-none absolute top-1/2 right-2 hidden -translate-y-1/2 text-[.65rem] text-muted lg:block">
-              {mounted && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}
-            </kbd>
-          )}
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Clear search"
-              className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer rounded-full p-0.5 text-muted hover:text-ink"
-            >
-              <X size={14.3} />
-            </button>
-          )}
         </div>
         {selectMode && (
           <div className="flex items-center justify-between px-2 pt-1 text-xs">
@@ -258,7 +259,6 @@ export function ConversationSidebar({
 
       {nav.length > 0 && (
         <nav className="workspace-links" aria-label="Workspace">
-          <h3 className="label col-span-2">Workspace</h3>
           {nav.map((item) => (
             <Link
               key={item.href}
@@ -330,16 +330,16 @@ export function ConversationSidebar({
                     ) : (
                       <>
                         <Link
+                          aria-current={active ? 'page' : undefined}
                           href={`/${conversation.id}`}
                           onClick={onNavigate}
                           className={cn(
                             'flex items-center gap-2 rounded-xl px-2.5 py-2 pr-8 text-sm transition-colors',
                             active
-                              ? 'bg-well font-medium text-ink'
+                              ? 'bg-accent-soft font-medium text-accent shadow-[inset_2px_0_var(--accent)]'
                               : 'text-ink/90 hover:bg-well/70 hover:text-ink',
                           )}
                         >
-                          {!project && <MessageSquare size={14} className="shrink-0 text-muted" />}
                           {project && (
                             <span
                               className={cn('shrink-0', colorClasses(project.color).text)}

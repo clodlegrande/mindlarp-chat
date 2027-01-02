@@ -1114,8 +1114,8 @@ code {
   grid-template-columns: 1fr 1fr;
   padding: 0.6rem 0;
 }
-.workspace-links .label {
-  display: none;
+.workspace-links a:last-child:nth-child(odd) {
+  grid-column: span 2;
 }
 .workspace-links a {
   font-size: 0.82rem;
@@ -1129,14 +1129,8 @@ code {
   border-radius: 0;
   padding: 0.8rem 0.5rem 0.25rem;
 }
-.studio-sidebar .plan-summary button {
-  background: none;
-  color: var(--accent);
-  text-align: left;
-  height: auto;
-}
-.studio-sidebar .plan-summary button:hover {
-  text-decoration: underline;
+.studio-sidebar .plan-summary [role='progressbar'] {
+  height: 3px;
 }
 .assistant-signature {
   display: flex;
