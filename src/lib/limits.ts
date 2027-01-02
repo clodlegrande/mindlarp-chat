@@ -32,7 +32,6 @@ export const MAX_ADMIN_USERS = 2_000;
 export const MAX_ADMIN_AUDIT_ROWS = 100;
 
 export const MAX_HISTORY_MESSAGES = 200;
-export const MAX_PROMPT_HISTORY_CHARS = 400_000;
 export const MAX_CHAT_BODY_BYTES = 32 * 1024 * 1024;
 export const MAX_WEBHOOK_BODY_BYTES = 64 * 1024;
 export const MAX_ATTACHMENT_TOTAL_BYTES = 20 * 1024 * 1024;

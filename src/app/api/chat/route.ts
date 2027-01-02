@@ -1,4 +1,4 @@
-import { estimateTokens, instructionTokens } from '@/lib/ai/token-budget';
+import { estimateTokens, instructionTokens, fitPromptHistory } from '@/lib/ai/token-budget';
 import { quotaMeter } from '@/lib/quota';
 import { randomUUID } from 'node:crypto';
 import {
@@ -28,14 +28,9 @@ import {
   validateUserMessageInput,
 } from '@/lib/chat-store';
 import { PayloadTooLargeError, readJsonBody } from '@/lib/http';
+import { MAX_CHAT_BODY_BYTES, MAX_ENABLED_SKILLS, MAX_PROJECT_FILES_PER_USER } from '@/lib/limits';
 import {
-  MAX_CHAT_BODY_BYTES,
-  MAX_ENABLED_SKILLS,
-  MAX_HISTORY_MESSAGES,
-  MAX_PROJECT_FILES_PER_USER,
-  MAX_PROMPT_HISTORY_CHARS,
-} from '@/lib/limits';
-import {
+  CONTEXT_WINDOW,
   CODE_MODEL,
   DEFAULT_MODEL,
   GATEWAY_PROVIDER,
@@ -57,25 +52,6 @@ interface ChatRequestBody {
   trigger?: 'submit-message' | 'regenerate-message';
   messageId?: string;
   noteIds?: unknown;
-}
-
-function trimPromptHistory(messages: ChatUIMessage[]): ChatUIMessage[] {
-  const kept: ChatUIMessage[] = [];
-  let chars = 0;
-  for (let index = messages.length - 1; index >= 0; index -= 1) {
-    if (kept.length >= MAX_HISTORY_MESSAGES) break;
-    const message = messages[index];
-    let size = 0;
-    try {
-      size = JSON.stringify(message.parts ?? []).length;
-    } catch {
-      size = MAX_PROMPT_HISTORY_CHARS + 1;
-    }
-    if (kept.length > 0 && chars + size > MAX_PROMPT_HISTORY_CHARS) break;
-    kept.push(message);
-    chars += size;
-  }
-  return kept.reverse();
 }
 
 export async function POST(request: Request) {
@@ -270,9 +246,21 @@ export async function POST(request: Request) {
   });
 
   const instructions = instructionTokens(system, tools);
-  const preview = trimPromptHistory(incomingMessage ? [...previous, incomingMessage] : previous);
-  const inputTokens =
-    instructions + estimateTokens(preview.map(({ role, parts }) => ({ role, parts })));
+  const { messageCount, inputTokens } = fitPromptHistory(
+    incomingMessage ? [...previous, incomingMessage] : previous,
+    instructions,
+    Number(settings.max_tokens),
+  );
+  if (inputTokens >= CONTEXT_WINDOW) {
+    return Response.json(
+      {
+        code: 'context_too_large',
+        error:
+          'The prompt exceeds the 1M token context window. Shorten it to leave room for a response.',
+      },
+      { status: 413 },
+    );
+  }
   // Reserve before writing anything, and release on any failure before streaming.
   const quota = await reserveRequest({
     user,
@@ -365,7 +353,7 @@ export async function POST(request: Request) {
       throw new ChatInputError('Expected a user message.');
     }
 
-    uiMessages = trimPromptHistory(uiMessages);
+    uiMessages = uiMessages.slice(-messageCount);
 
     const validated = await validateUIMessages({
       messages: uiMessages,
@@ -391,11 +379,18 @@ export async function POST(request: Request) {
       tools,
       stopWhen: stepCountIs(maxModelSteps(quota.subscription, mode)),
       temperature: Math.min(Math.max(Number(settings.temperature) || 0, 0), 2),
-      maxOutputTokens: Math.min(outputLimit, quota.budget - inputTokens),
+      maxOutputTokens: Math.min(
+        outputLimit,
+        quota.budget - inputTokens,
+        CONTEXT_WINDOW - inputTokens,
+      ),
       prepareStep: ({ messages, steps }) => {
         const spent = steps.reduce((sum, step) => sum + (step.usage.totalTokens ?? 0), 0);
         const prompt = steps.length ? instructions + estimateTokens(messages) : inputTokens;
-        const available = quota.budget - Math.max(spent, estimatedInput + estimatedOutput) - prompt;
+        const available = Math.min(
+          CONTEXT_WINDOW - prompt,
+          quota.budget - Math.max(spent, estimatedInput + estimatedOutput) - prompt,
+        );
         if (available < 1) {
           // Preserve usage for completed steps even if a large tool result
           // leaves no room for another model call.

@@ -38,7 +38,7 @@ export default async function IntegrationPage() {
     },
     {
       title: 'Shared model gateway',
-      body: 'Every chat uses the MindLarp OpenAI-compatible gateway (api.mindlarp.com/v1) with one server-side key. Models: larp-1 (256K context) and larp-1-coder (512K context), matching mindlarp.com/models. No per-user API keys.',
+      body: 'Every chat uses the MindLarp OpenAI-compatible gateway (api.mindlarp.com/v1) with one server-side key. Models: larp-1 (1M context) and larp-1-coder (1M context), matching mindlarp.com/models. No per-user API keys.',
       badge: 'active',
     },
     {

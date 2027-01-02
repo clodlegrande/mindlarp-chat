@@ -65,7 +65,10 @@ export function ModelPicker({
                   </span>
                   {model.contextWindow && (
                     <span className="block text-[0.6875rem] text-muted">
-                      {Math.round(model.contextWindow / 1000)}K context window
+                      {new Intl.NumberFormat('en-US', { notation: 'compact' }).format(
+                        model.contextWindow,
+                      )}{' '}
+                      context window
                     </span>
                   )}
                 </span>

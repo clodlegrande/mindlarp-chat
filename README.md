@@ -35,8 +35,8 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   - Coding agent → **code files** with download / preview
 - **One model gateway** — every user chats through the MindLarp
   OpenAI-compatible gateway (`api.mindlarp.com/v1`) with a single server-side
-  key (`MINDLARP_API_KEY`). Models: `larp-1` (256K context) and `larp-1-coder`
-  (512K context), matching [mindlarp.com/models](https://mindlarp.com/models).
+  key (`MINDLARP_API_KEY`). Models: `larp-1` (1M context) and `larp-1-coder`
+  (1M context), matching [mindlarp.com/models](https://mindlarp.com/models).
   No per-user API keys.
 - **Subscriptions & payments** — the plan is read from the canonical MindLarp
   billing record (shared Supabase, linked by verified email) and sets the

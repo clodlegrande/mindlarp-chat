@@ -7,9 +7,11 @@ import type { CatalogModel } from './types';
  */
 export const GATEWAY_PROVIDER = 'mindlarp';
 
+export const CONTEXT_WINDOW = 1_000_000;
+
 export const GATEWAY_MODELS: CatalogModel[] = [
-  { id: 'larp-1', label: 'Larp 1', contextWindow: 256_000 },
-  { id: 'larp-1-coder', label: 'Larp 1 Coder', contextWindow: 512_000 },
+  { id: 'larp-1', label: 'Larp 1', contextWindow: CONTEXT_WINDOW },
+  { id: 'larp-1-coder', label: 'Larp 1 Coder', contextWindow: CONTEXT_WINDOW },
 ];
 
 export const DEFAULT_MODEL = 'larp-1';
