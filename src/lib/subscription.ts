@@ -2,9 +2,9 @@ import 'server-only';
 
 import type { User } from '@supabase/supabase-js';
 
-import { countApiUsageThisWeek, resolveCanonicalAccount, type BillingRecord } from '@/lib/account';
+import { resolveCanonicalAccount, type BillingRecord } from '@/lib/account';
 import { MAX_OUTPUT_TOKENS } from '@/lib/limits';
-import { CODE_MODEL } from '@/lib/models';
+import { quotaMeter, type QuotaMeters } from '@/lib/quota';
 import { createAdminClient } from '@/lib/supabase/admin';
 import type { ChatMode } from '@/lib/types';
 
@@ -15,28 +15,27 @@ interface PlanDef {
 }
 
 export const DEFAULT_WEEKLY_LIMITS = {
-  free: 20,
-  freeCoding: 5,
-  pro: 250,
-  plus: 1000,
-  studio: 2500,
+  free: 200_000,
+  pro: 3_000_000,
+  plus: 12_000_000,
+  studio: 25_000_000,
 } as const;
 
 const PLANS: Record<string, PlanDef> = {
   pro: {
     name: 'Pro',
     weeklyLimit: DEFAULT_WEEKLY_LIMITS.pro,
-    limitEnv: 'INFERENCE_WEEKLY_REQUEST_LIMIT_PRO',
+    limitEnv: 'INFERENCE_WEEKLY_TOKEN_LIMIT_PRO',
   },
   plus: {
     name: 'Plus',
     weeklyLimit: DEFAULT_WEEKLY_LIMITS.plus,
-    limitEnv: 'INFERENCE_WEEKLY_REQUEST_LIMIT_PLUS',
+    limitEnv: 'INFERENCE_WEEKLY_TOKEN_LIMIT_PLUS',
   },
   studio: {
     name: 'Studio',
     weeklyLimit: DEFAULT_WEEKLY_LIMITS.studio,
-    limitEnv: 'INFERENCE_WEEKLY_REQUEST_LIMIT_STUDIO',
+    limitEnv: 'INFERENCE_WEEKLY_TOKEN_LIMIT_STUDIO',
   },
 };
 
@@ -44,20 +43,20 @@ const FREE_PLAN_NAME = 'Free';
 
 function envPositiveInt(name: string, fallback: number): number {
   const parsed = Number(process.env[name] || fallback);
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+  return Number.isSafeInteger(parsed) && parsed > 0 && parsed <= 2147483647 ? parsed : fallback;
 }
 
 /**
- * Every plan is bounded on a rolling 7-day window. Free gets a strict total
+ * Every plan is bounded on a UTC calendar week. Free gets a strict total
  * weekly allowance plus a smaller sub-cap on coding/agent runs; paid plans use
  * their full weekly quota across any mode without a separate coding sub-cap.
  */
 export function freeWeeklyLimit(): number {
-  return envPositiveInt('INFERENCE_WEEKLY_REQUEST_LIMIT_FREE', DEFAULT_WEEKLY_LIMITS.free);
+  return envPositiveInt('INFERENCE_WEEKLY_TOKEN_LIMIT_FREE', DEFAULT_WEEKLY_LIMITS.free);
 }
 
 export function freeCodingWeeklyLimit(): number {
-  return envPositiveInt('INFERENCE_WEEKLY_CODING_LIMIT_FREE', DEFAULT_WEEKLY_LIMITS.freeCoding);
+  return Math.max(1, Math.floor(freeWeeklyLimit() * 0.3));
 }
 
 function planWeeklyLimit(plan: PlanDef): number {
@@ -68,8 +67,8 @@ export interface Subscription {
   active: boolean;
   planId: string | null;
   planName: string;
-  /** Rolling 7-day total request ceiling. */
-  weeklyLimit: number | null;
+  /** Token budget since Monday 00:00 UTC. */
+  weeklyLimit: number;
   /** null = no separate weekly coding/agent sub-cap (paid plans). */
   codingWeeklyLimit: number | null;
   currentPeriodEnd: string | null;
@@ -92,7 +91,7 @@ function isOverdue(billing: BillingRecord, now = Date.now()): boolean {
 }
 
 /** Subscription is read from the canonical account in the shared database. */
-export async function loadSubscription(user: User | undefined): Promise<Subscription> {
+async function subscriptionFor(billing: BillingRecord): Promise<Subscription> {
   const free: Subscription = {
     active: false,
     planId: null,
@@ -102,87 +101,43 @@ export async function loadSubscription(user: User | undefined): Promise<Subscrip
     currentPeriodEnd: null,
     cancelAtPeriodEnd: false,
   };
-  if (!user?.email) return free;
-
-  try {
-    const account = await resolveCanonicalAccount(user);
-    const billing = account.billing ?? {};
-    if (isOverdue(billing)) {
-      // Auto-cancel overdue plans (including admin-granted ones) even when
-      // the hourly pg_cron sweep is unavailable. Best effort: access is
-      // already denied by the isSubscriptionActive check below.
-      await createAdminClient()
-        .schema('mindlarp')
-        .rpc('expire_overdue_subscriptions')
-        .then(() => {});
-    }
-    if (!isSubscriptionActive(billing)) return free;
-    const planId = billing.planId || billing.priceId || null;
-    const plan = planId ? PLANS[planId] : undefined;
-    // Unknown/legacy plan ids fail closed to Free — never grant paid limits.
-    if (!plan) return free;
-    return {
-      active: true,
-      planId,
-      planName: plan.name,
-      weeklyLimit: planWeeklyLimit(plan),
-      codingWeeklyLimit: null,
-      currentPeriodEnd: billing.currentPeriodEnd ?? null,
-      cancelAtPeriodEnd: Boolean(billing.cancelAtPeriodEnd),
-    };
-  } catch {
-    // An unreachable or unlinked account must not upgrade anyone: fall back to
-    // the most restrictive plan.
-    return free;
+  if (isOverdue(billing)) {
+    // Auto-cancel overdue plans (including admin-granted ones) even when
+    // the hourly pg_cron sweep is unavailable. Best effort: access is
+    // already denied by the isSubscriptionActive check below.
+    await createAdminClient()
+      .schema('mindlarp')
+      .rpc('expire_overdue_subscriptions')
+      .then(() => {});
   }
+  if (!isSubscriptionActive(billing)) return free;
+  const planId = billing.planId || billing.priceId || null;
+  const plan = planId ? PLANS[planId] : undefined;
+  // Unknown/legacy plan ids fail closed to Free — never grant paid limits.
+  if (!plan) return free;
+  return {
+    active: true,
+    planId,
+    planName: plan.name,
+    weeklyLimit: planWeeklyLimit(plan),
+    codingWeeklyLimit: null,
+    currentPeriodEnd: billing.currentPeriodEnd ?? null,
+    cancelAtPeriodEnd: Boolean(billing.cancelAtPeriodEnd),
+  };
 }
 
-function rollingWeekStartIso(now = Date.now()): string {
-  return new Date(now - 7 * 86_400_000).toISOString();
+export function fiveHourLimit(weeklyLimit: number) {
+  return Math.max(1, Math.floor(weeklyLimit / 10));
 }
 
-/**
- * API usage recorded against the canonical account in the rolling 7-day window.
- * Throws when the account cannot be resolved or read — quota enforcement must
- * not read an outage as zero.
- */
-async function countApiRequestsThisWeek(user: User): Promise<number> {
-  const account = await resolveCanonicalAccount(user);
-  return countApiUsageThisWeek(account.id);
-}
-
-/**
- * Combined API and chat requests used in the rolling 7-day window, for display.
- * Tolerates an unreachable account; enforcement goes through reserveRequest().
- */
-export async function countRequestsThisWeek(user: User): Promise<number> {
-  const admin = createAdminClient();
-  const [chatUsage, apiCount] = await Promise.all([
-    admin
-      .schema('chat')
-      .from('usage_events')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .neq('status', 'error')
-      .gte('created_at', rollingWeekStartIso()),
-    countApiRequestsThisWeek(user).catch(() => 0),
-  ]);
-  if (chatUsage.error) throw new Error(chatUsage.error.message);
-  return (chatUsage.count ?? 0) + apiCount;
-}
-
-/** Coding/agent requests (coding or agent mode, or the coding model) in the rolling week. */
-export async function countCodingRequestsThisWeek(user: User): Promise<number> {
-  const { count, error } = await createAdminClient()
-    .schema('chat')
-    .from('usage_events')
-    .select('id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-    .neq('status', 'error')
-    .or(`mode.eq.coding,mode.eq.agent,model.eq.${CODE_MODEL}`)
-    .gte('created_at', rollingWeekStartIso());
-  if (error) throw new Error(error.message);
-  return count ?? 0;
+function windowParams(userId: string, accountId: string, plan: Subscription) {
+  return {
+    p_user_id: userId,
+    p_account_id: accountId,
+    p_week_limit: plan.weeklyLimit,
+    p_five_hour_limit: fiveHourLimit(plan.weeklyLimit),
+    p_coding_limit: plan.codingWeeklyLimit,
+  };
 }
 
 /** Per-request model-step ceiling. Free gets smaller agent loops. */
@@ -205,35 +160,38 @@ export function effectiveMaxOutputTokens(subscription: Subscription, requested: 
 }
 
 export interface QuotaStatus {
-  allowed: boolean;
-  used: number;
-  /** Rolling 7-day request ceiling (null only if a plan explicitly has no cap). */
-  limit: number | null;
-  remaining: number | null;
-  codingUsed: number;
-  codingLimit: number | null;
-  codingRemaining: number | null;
+  meters: QuotaMeters | null;
   subscription: Subscription;
 }
 
 export async function getQuotaStatus(user: User): Promise<QuotaStatus> {
-  const [subscription, used, codingUsed] = await Promise.all([
-    loadSubscription(user),
-    countRequestsThisWeek(user),
-    countCodingRequestsThisWeek(user).catch(() => 0),
-  ]);
-  const limit = subscription.weeklyLimit;
-  const codingLimit = subscription.codingWeeklyLimit;
-  return {
-    allowed: (limit === null || used < limit) && (codingLimit === null || codingUsed < codingLimit),
-    used,
-    limit,
-    remaining: limit === null ? null : Math.max(0, limit - used),
-    codingUsed,
-    codingLimit,
-    codingRemaining: codingLimit === null ? null : Math.max(0, codingLimit - codingUsed),
-    subscription,
-  };
+  let subscription = await subscriptionFor({});
+  try {
+    const account = await resolveCanonicalAccount(user);
+    subscription = await subscriptionFor(account.billing ?? {});
+    const { data, error } = await createAdminClient()
+      .schema('chat')
+      .rpc('quota_windows', { p_user_id: user.id, p_account_id: account.id });
+    if (error || !data) throw new Error(error?.message ?? 'Missing usage snapshot');
+    return {
+      subscription,
+      meters: {
+        week: quotaMeter(data.week, subscription.weeklyLimit, data.weekNext),
+        fiveHour: quotaMeter(
+          data.fiveHour,
+          fiveHourLimit(subscription.weeklyLimit),
+          data.fiveHourNext,
+        ),
+        coding:
+          subscription.codingWeeklyLimit === null
+            ? null
+            : quotaMeter(data.coding, subscription.codingWeeklyLimit, data.weekNext),
+      },
+    };
+  } catch (error) {
+    console.error('[quota] snapshot unavailable', error);
+    return { subscription, meters: null };
+  }
 }
 
 export interface ReserveRequestInput {
@@ -243,96 +201,93 @@ export interface ReserveRequestInput {
   model: string;
   mode: ChatMode;
   skills: string[];
+  inputTokens: number;
+  outputTokens: number;
+  hasTools: boolean;
 }
 
 export type ReserveRequestResult =
-  | { ok: true; usageId: number; used: number; limit: number | null; subscription: Subscription }
+  | {
+      ok: true;
+      budget: number;
+      usageId: number;
+      used: number;
+      limit: number | null;
+      subscription: Subscription;
+    }
   | {
       ok: false;
       reason: 'quota_exceeded';
       used: number;
       limit: number;
-      window: 'day' | 'week';
+      window: '5h' | 'week';
+      retryAt: string | null;
+      oversized: boolean;
       cap: 'total' | 'coding';
       subscription: Subscription;
     }
   | { ok: false; reason: 'unavailable'; message: string };
 
-/**
- * Atomically claim one request against the rolling weekly quota. The row is
- * written before the model stream starts, so parallel requests cannot all pass
- * a stale count and a crashed or timed-out stream is still billed.
- */
+// Both counts and the pending row are handled under one per-user Postgres lock.
 export async function reserveRequest(input: ReserveRequestInput): Promise<ReserveRequestResult> {
-  const subscription = await loadSubscription(input.user);
-
-  let apiCount: number;
+  const unavailable = {
+    ok: false,
+    reason: 'unavailable',
+    message: 'Request limits are temporarily unavailable. Please try again shortly.',
+  } as const;
   try {
-    apiCount = await countApiRequestsThisWeek(input.user);
-  } catch {
+    const account = await resolveCanonicalAccount(input.user);
+    const subscription = await subscriptionFor(account.billing ?? {});
+    const { data, error } = await createAdminClient()
+      .schema('chat')
+      .rpc('reserve_usage_windows', {
+        ...windowParams(input.user.id, account.id, subscription),
+        p_conversation_id: input.conversationId,
+        p_provider: input.provider,
+        p_model: input.model,
+        p_mode: input.mode,
+        p_skills: input.skills,
+        p_input_tokens: input.inputTokens,
+        p_output_tokens: effectiveMaxOutputTokens(subscription, input.outputTokens),
+        p_steps: input.hasTools ? maxModelSteps(subscription, input.mode) : 1,
+      });
+    if (error || !data || !Number.isInteger(data.used))
+      throw new Error(error?.message ?? 'Invalid quota response');
+    if (data.id === null) {
+      if (
+        (!data.oversized && !Number.isFinite(Date.parse(data.retryAt))) ||
+        !['week', '5h'].includes(data.window)
+      )
+        return unavailable;
+      return {
+        ok: false,
+        reason: 'quota_exceeded',
+        used: data.used,
+        limit: data.limit,
+        window: data.window,
+        cap: data.cap,
+        retryAt: data.retryAt,
+        oversized: data.oversized,
+        subscription,
+      };
+    }
+    if (
+      !Number.isSafeInteger(data.budget) ||
+      data.budget <= input.inputTokens ||
+      !Number.isSafeInteger(data.id) ||
+      data.id <= 0
+    )
+      return unavailable;
     return {
-      ok: false,
-      reason: 'unavailable',
-      message:
-        'The MindLarp account service is unreachable, so your weekly quota cannot be verified. Please try again shortly.',
-    };
-  }
-
-  // The Free coding sub-cap applies to coding and agent modes and to the coding
-  // model in any mode. All requests are also bounded by the weekly plan limit.
-  const isCoding = input.mode === 'coding' || input.mode === 'agent' || input.model === CODE_MODEL;
-  const codingWeeklyLimit = isCoding ? subscription.codingWeeklyLimit : null;
-
-  const admin = createAdminClient();
-  const { data, error } = await admin.schema('chat').rpc('reserve_usage', {
-    p_user_id: input.user.id,
-    p_daily_limit: subscription.weeklyLimit,
-    p_external_used: apiCount,
-    p_conversation_id: input.conversationId,
-    p_provider: input.provider,
-    p_model: input.model,
-    p_mode: input.mode,
-    p_agent_mode: input.mode !== 'chat',
-    p_skills: input.skills,
-    p_coding_weekly_limit: codingWeeklyLimit,
-  });
-
-  if (error) {
-    console.error('[quota] reserve_usage failed:', error.message);
-    return {
-      ok: false,
-      reason: 'unavailable',
-      message: 'Request quota is temporarily unavailable. Please try again shortly.',
-    };
-  }
-
-  const result = data as {
-    id: number | null;
-    used: number;
-    limit: number | null;
-    window?: 'day' | 'week';
-    cap?: 'total' | 'coding';
-  } | null;
-  if (!result || result.id === null) {
-    const hitCodingCap =
-      result?.cap === 'coding' ||
-      (!result?.cap && codingWeeklyLimit !== null && result?.limit === codingWeeklyLimit);
-    return {
-      ok: false,
-      reason: 'quota_exceeded',
-      used: result?.used ?? 0,
-      limit: result?.limit ?? codingWeeklyLimit ?? subscription.weeklyLimit ?? 0,
-      window: result?.window ?? 'week',
-      cap: hitCodingCap ? 'coding' : 'total',
+      ok: true,
+      budget: data.budget,
+      usageId: data.id,
+      used: data.used,
+      limit: subscription.weeklyLimit,
       subscription,
     };
+  } catch (error) {
+    console.error('[quota] reservation unavailable', error);
+    return unavailable;
   }
-
-  return {
-    ok: true,
-    usageId: result.id,
-    used: result.used,
-    limit: subscription.weeklyLimit,
-    subscription,
-  };
 }

@@ -16,6 +16,7 @@ export interface ModelTarget {
 export function resolveLanguageModel(target: ModelTarget): LanguageModel {
   return createOpenAICompatible({
     name: 'mindlarp',
+    includeUsage: true,
     baseURL: target.baseUrl,
     apiKey: target.apiKey,
   })(target.model);

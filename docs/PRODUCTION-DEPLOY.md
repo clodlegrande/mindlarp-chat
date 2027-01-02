@@ -47,12 +47,10 @@ Server-only:
 - `ROLLYPAY_SIGNING_SECRET` — RollyPay webhook HMAC secret
 - `ROLLYPAY_TEST_MODE` — optional; `"true"` creates sandbox payments outside
   production (ignored when `VERCEL_ENV=production`)
-- `INFERENCE_WEEKLY_REQUEST_LIMIT_PRO/PLUS/STUDIO` — optional paid-plan weekly overrides
-  (defaults: Pro 250, Plus 1000, Studio 2500)
-- `INFERENCE_WEEKLY_REQUEST_LIMIT_FREE` — optional; Free weekly request limit
-  (default 20)
-- `INFERENCE_WEEKLY_CODING_LIMIT_FREE` — optional; Free-plan coding/agent sub-cap
-  per rolling week (default 5)
+- `INFERENCE_WEEKLY_TOKEN_LIMIT_FREE`, `INFERENCE_WEEKLY_TOKEN_LIMIT_PRO`,
+  `INFERENCE_WEEKLY_TOKEN_LIMIT_PLUS`, `INFERENCE_WEEKLY_TOKEN_LIMIT_STUDIO`
+  override the weekly token budgets (200K, 3M, 12M and 25M). Update plan copy
+  in both apps if changing them. The former request-count variables are ignored.
 - `INFERENCE_MAX_OUTPUT_TOKENS` — optional server-side output-token ceiling
   (default 8192)
 - `RESEND_API_KEY` / `ADMIN_NOTIFY_FROM` — optional; enable best-effort email
@@ -121,6 +119,9 @@ quota window in `chat.reserve_usage()`.
 `chat.sync_note_links()` RPC used by note autosaves.
 `20270101000005_checkout_idempotency.sql` adds `mindlarp.begin_checkout()`
 (advisory-locked, reuse/throttle/lazy-expiry checkout creation).
+Apply `20270102000000_quota_windows.sql` before the new app. It supersedes
+the rolling request quota with UTC weekly and rolling five-hour token limits.
+The old RPC stays available to the previous release during rollout.
 **Never run `seed.sql` against production.**
 
 ### Service accounts

@@ -1,3 +1,4 @@
+import { QuotaMeters } from '@/components/billing/quota-meters';
 import {
   ArrowUpRight,
   BarChart3,
@@ -14,7 +15,6 @@ import { redirect } from 'next/navigation';
 import { Badge } from '@/components/ui/misc';
 import { getQuotaStatus } from '@/lib/subscription';
 import { createClient } from '@/lib/supabase/server';
-import { formatNumber } from '@/lib/utils';
 
 export const metadata: Metadata = { title: 'Workspace overview' };
 
@@ -53,13 +53,6 @@ export default async function OverviewPage() {
   if (!user) redirect('/sign-in');
   const quota = await getQuotaStatus(user);
 
-  const dailyPct =
-    quota.limit !== null ? Math.min((quota.used / (quota.limit || 1)) * 100, 100) : 0;
-  const codingPct =
-    quota.codingLimit !== null
-      ? Math.min((quota.codingUsed / (quota.codingLimit || 1)) * 100, 100)
-      : 0;
-
   return (
     <div className="workspace-ambient h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:py-10 md:px-6">
@@ -93,7 +86,7 @@ export default async function OverviewPage() {
               <p className="mt-1.5 text-xs text-muted">
                 {quota.subscription.active
                   ? 'Shared across all MindLarp services.'
-                  : 'Upgrade anytime for 250–2,500 requests/week & full Agent access.'}
+                  : 'Upgrade for larger weekly and 5-hour budgets.'}
               </p>
             </div>
             <Link
@@ -106,57 +99,8 @@ export default async function OverviewPage() {
           </div>
 
           <div className="surface-card flex flex-col justify-between rounded-2xl p-5 sm:p-6">
-            <div>
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <p className="label">Requests this week</p>
-                {quota.limit !== null && (
-                  <span className="text-xs text-muted tabular-nums">
-                    {formatNumber(quota.remaining ?? 0)} left
-                  </span>
-                )}
-              </div>
-              <p className="text-3xl font-semibold tracking-tight tabular-nums">
-                {formatNumber(quota.used)}
-                {quota.limit !== null && (
-                  <span className="text-lg font-normal text-muted">
-                    {' '}
-                    / {formatNumber(quota.limit)}
-                  </span>
-                )}
-              </p>
-            </div>
-
-            <div className="mt-4 flex flex-col gap-2.5">
-              {quota.limit !== null ? (
-                <div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
-                    <div
-                      className="h-full rounded-full bg-accent transition-[width]"
-                      style={{ width: `${Math.max(dailyPct, quota.used > 0 ? 4 : 0)}%` }}
-                    />
-                  </div>
-                </div>
-              ) : (
-                <p className="text-xs text-muted">No weekly limit</p>
-              )}
-
-              {quota.codingLimit !== null && (
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-[0.6875rem] text-muted">
-                    <span>Coding & agent sub-cap</span>
-                    <span className="tabular-nums">
-                      {quota.codingUsed} / {quota.codingLimit}
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
-                    <div
-                      className="h-full rounded-full bg-ink/70 transition-[width]"
-                      style={{ width: `${Math.max(codingPct, quota.codingUsed > 0 ? 4 : 0)}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
+            <p className="label mb-4">Token usage</p>
+            <QuotaMeters meters={quota.meters} />
           </div>
         </section>
 
@@ -168,8 +112,7 @@ export default async function OverviewPage() {
                 Unlock Pro, Plus or Studio — from $19 / month
               </p>
               <p className="mt-1 text-xs leading-relaxed text-muted sm:text-[0.8125rem]">
-                Get 250–2,500 requests/week, 2× longer 8,192-token answers, 24-step Coding loops and
-                no 5-run Agent cap.
+                Get more tokens, longer answers and full access to your budget in Agent and Coding.
               </p>
             </div>
             <Link

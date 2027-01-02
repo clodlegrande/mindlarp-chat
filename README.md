@@ -40,9 +40,9 @@ Supabase (Auth, Postgres, Storage) · Vercel AI SDK 7 · deployed on Vercel.
   No per-user API keys.
 - **Subscriptions & payments** — the plan is read from the canonical MindLarp
   billing record (shared Supabase, linked by verified email) and sets the
-  rolling 7-day request limits: **Free — 20 requests/week (up to 5 coding/agent
-  requests/week)** · **Pro — 250/week** · **Plus — 1,000/week** · **Studio —
-  2,500/week**. Checkout and webhook verification both run directly in this app
+  token budgets reset Monday at 00:00 UTC. Free 200K, Pro 3M, Plus 12M and
+  Studio 25M. The rolling 5-hour cap is 10% of the weekly budget. Free
+  Agent/Coding also uses a 30% weekly sub-cap. Checkout and webhook verification both run directly in this app
   (`/billing` → RollyPay API + `POST /api/webhooks/rollypay`); a plan activates
   only after a verified payment callback. Checkout creation is idempotent and
   throttled in `mindlarp.begin_checkout`: a live pending order for the same
@@ -231,9 +231,14 @@ docs/SYNC.md           site / chat integration guide
   reserved inside a per-user Postgres advisory lock before the stream opens, so
   parallel requests cannot overshoot the limit and a client-aborted stream is
   still counted, whereas upstream gateway errors (`status = 'error'`) are
-  excluded from quota counts. Every plan has a rolling 7-day limit (Free
-  20/week by default, with a 5/week sub-cap on coding/agent runs; Pro 250/week;
-  Plus 1,000/week; Studio 2,500/week). An unreadable canonical account fails
+  excluded from quota counts. Apply `20270102000000_quota_windows.sql` before
+  deploying the chat. Both windows count input plus output. The shared API
+  producer must write actual `mindlarp.usage_events.total_tokens` once per API
+  call. Old API events with no counts contribute zero. The gateway is a separate
+  service and must enforce admission there for independent API calls. Chat
+  reserves estimated prompt and output capacity under a user lock, then settles
+  using streamed usage. Without gateway counts it estimates via o200k_base,
+  allowing 1,024 tokens per media part. An unreadable canonical account fails
   closed (503). Request bodies, message text, attachments, history, project
   files and output tokens are bounded server-side, and model ids are checked
   against the catalog allow-list.

@@ -1,3 +1,5 @@
+import { estimateTokens, instructionTokens } from '@/lib/ai/token-budget';
+import { quotaMeter } from '@/lib/quota';
 import { randomUUID } from 'node:crypto';
 import {
   convertToModelMessages,
@@ -233,6 +235,44 @@ export async function POST(request: Request) {
       { status: 409 },
     );
   }
+  const previous = context?.messages ?? (await loadMessages(conversation.id));
+  const selectedNoteIds = context?.noteIds ?? requestedNoteIds;
+  let selectedNotes: Pick<Note, 'title' | 'content'>[] = [];
+  if (selectedNoteIds.length > 0) {
+    const { data: noteRows, error: noteError } = await supabase
+      .schema('chat')
+      .from('notes')
+      .select('id,title,content')
+      .eq('user_id', user.id)
+      .in('id', selectedNoteIds)
+      .limit(selectedNoteIds.length);
+    if (noteError) return Response.json({ error: 'Could not load notes.' }, { status: 503 });
+    const notesById = new Map(
+      ((noteRows ?? []) as { id: string; title: string; content: string }[]).map((note) => [
+        note.id,
+        note,
+      ]),
+    );
+    selectedNotes = selectedNoteIds
+      .map((id) => notesById.get(id))
+      .filter((note): note is { id: string; title: string; content: string } => Boolean(note))
+      .map((note) => ({ title: note.title, content: note.content }));
+  }
+
+  const system = buildSystemPrompt({
+    settings,
+    project,
+    projectFiles,
+    enabledSkillKeys: builtinKeys,
+    customSkills,
+    notes: selectedNotes,
+    mode,
+  });
+
+  const instructions = instructionTokens(system, tools);
+  const preview = trimPromptHistory(incomingMessage ? [...previous, incomingMessage] : previous);
+  const inputTokens =
+    instructions + estimateTokens(preview.map(({ role, parts }) => ({ role, parts })));
   // Reserve before writing anything, and release on any failure before streaming.
   const quota = await reserveRequest({
     user,
@@ -241,26 +281,54 @@ export async function POST(request: Request) {
     model: modelId,
     mode,
     skills: conversationSkills,
+    inputTokens,
+    outputTokens: Number(settings.max_tokens),
+    hasTools: Object.keys(tools).length > 0,
   });
   if (!quota.ok) {
     if (quota.reason === 'unavailable') {
       return Response.json({ error: quota.message }, { status: 503 });
     }
-    const error =
+    const label =
       quota.cap === 'coding'
-        ? `Weekly Agent & Coding limit reached (${quota.limit} runs/week on the ${quota.subscription.planName} plan). Upgrade on the billing page for 250–2,500 requests/week with no coding cap.`
-        : `Weekly limit reached (${quota.limit} requests/week on the ${quota.subscription.planName} plan). Upgrade on the billing page to raise your weekly quota.`;
+        ? 'Weekly Agent & Coding'
+        : quota.window === '5h'
+          ? '5-hour'
+          : 'Weekly';
+    if (quota.oversized || !quota.retryAt) {
+      return Response.json(
+        {
+          code: 'context_too_large',
+          error:
+            'This conversation exceeds the ' +
+            label +
+            ' token budget. Shorten the prompt or start a new chat.',
+        },
+        { status: 413 },
+      );
+    }
+    const seconds = Math.max(1, Math.ceil((Date.parse(quota.retryAt) - Date.now()) / 1000));
+    const percent = quotaMeter(quota.used, quota.limit, quota.retryAt).percent;
+    const error =
+      label +
+      ' limit reached for this prompt (' +
+      percent +
+      '% used). Shorten the context or check again after ' +
+      new Date(quota.retryAt).toUTCString() +
+      '.';
     return Response.json(
       {
         error,
         code: 'quota_exceeded',
+        percent,
+        retryAt: quota.retryAt,
         limit: quota.limit,
         used: quota.used,
         window: quota.window,
         cap: quota.cap,
         plan: quota.subscription.planName,
       },
-      { status: 429 },
+      { status: 429, headers: { 'Retry-After': String(seconds) } },
     );
   }
 
@@ -273,20 +341,18 @@ export async function POST(request: Request) {
     }).catch((error) => console.error('[chat] quota release failed', error));
 
   let uiMessages: ChatUIMessage[];
-  let selectedNoteIds: string[] = [];
+
   try {
     if (context) {
       uiMessages = context.messages;
-      selectedNoteIds = context.noteIds;
     } else if (incomingMessage) {
-      const previous = await loadMessages(conversation.id);
       const stored = await persistUserMessage(
         conversation.id,
         user.id,
         incomingMessage,
         requestedNoteIds,
       );
-      selectedNoteIds = requestedNoteIds;
+
       uiMessages = [...previous, stored];
 
       const text = stored.parts
@@ -306,42 +372,14 @@ export async function POST(request: Request) {
       tools: validationTools,
     }).catch(() => uiMessages);
 
-    let selectedNotes: Pick<Note, 'title' | 'content'>[] = [];
-    if (selectedNoteIds.length > 0) {
-      const { data: noteRows, error: noteError } = await supabase
-        .schema('chat')
-        .from('notes')
-        .select('id,title,content')
-        .eq('user_id', user.id)
-        .in('id', selectedNoteIds)
-        .limit(selectedNoteIds.length);
-      if (noteError) throw new Error(noteError.message);
-      const notesById = new Map(
-        ((noteRows ?? []) as { id: string; title: string; content: string }[]).map((note) => [
-          note.id,
-          note,
-        ]),
-      );
-      selectedNotes = selectedNoteIds
-        .map((id) => notesById.get(id))
-        .filter((note): note is { id: string; title: string; content: string } => Boolean(note))
-        .map((note) => ({ title: note.title, content: note.content }));
-    }
-
-    const system = buildSystemPrompt({
-      settings,
-      project,
-      projectFiles,
-      enabledSkillKeys: builtinKeys,
-      customSkills,
-      notes: selectedNotes,
-      mode,
-    });
-
     const modelMessages = await convertToModelMessages(validated);
 
     const startedAt = Date.now();
 
+    const outputLimit = effectiveMaxOutputTokens(quota.subscription, Number(settings.max_tokens));
+    let estimatedInput = 0;
+    let estimatedOutput = 0;
+    let budgetStopped = false;
     const result = streamText({
       model: resolveLanguageModel({
         model: modelId,
@@ -353,7 +391,23 @@ export async function POST(request: Request) {
       tools,
       stopWhen: stepCountIs(maxModelSteps(quota.subscription, mode)),
       temperature: Math.min(Math.max(Number(settings.temperature) || 0, 0), 2),
-      maxOutputTokens: effectiveMaxOutputTokens(quota.subscription, Number(settings.max_tokens)),
+      maxOutputTokens: Math.min(outputLimit, quota.budget - inputTokens),
+      prepareStep: ({ messages, steps }) => {
+        const spent = steps.reduce((sum, step) => sum + (step.usage.totalTokens ?? 0), 0);
+        const prompt = steps.length ? instructions + estimateTokens(messages) : inputTokens;
+        const available = quota.budget - Math.max(spent, estimatedInput + estimatedOutput) - prompt;
+        if (available < 1) {
+          // Preserve usage for completed steps even if a large tool result
+          // leaves no room for another model call.
+          budgetStopped = true;
+          throw new Error('Token budget reached during tool execution.');
+        }
+        estimatedInput += prompt;
+        return { maxOutputTokens: Math.min(outputLimit, available) };
+      },
+      onStepEnd: ({ content }) => {
+        estimatedOutput += estimateTokens(content);
+      },
       topP: Math.min(Math.max(Number(settings.top_p) || 1, 0), 1),
       abortSignal: request.signal,
       experimental_download: attachmentDownload(),
@@ -367,22 +421,27 @@ export async function POST(request: Request) {
         sendReasoning: true,
         onError: (error) => {
           console.error('[chat] model stream failed:', error);
-          return 'The model request failed.';
+          return budgetStopped
+            ? 'Token limit reached during tool execution.'
+            : 'The model request failed.';
         },
         onEnd: async ({ responseMessage, isAborted, isCancelled, outcome }) => {
           const usage = await Promise.resolve(result.totalUsage).catch(() => undefined);
-          const promptTokens = usage?.inputTokens ?? 0;
-          const completionTokens = usage?.outputTokens ?? 0;
+          const promptTokens = usage?.inputTokens ?? (estimatedInput || inputTokens);
+          const completionTokens =
+            usage?.outputTokens ?? Math.max(estimatedOutput, estimateTokens(responseMessage.parts));
           const stopped = isAborted || isCancelled || request.signal.aborted;
           // Recoverable tool errors also call onError. Use the final SDK outcome.
           const failed =
             outcome.status === 'failed' ||
             (!stopped && (outcome.status !== 'completed' || !responseMessage.parts.length));
-          let status: 'complete' | 'error' | 'stopped' = failed
-            ? 'error'
-            : stopped
-              ? 'stopped'
-              : 'complete';
+          let status: 'complete' | 'error' | 'stopped' = budgetStopped
+            ? 'stopped'
+            : failed
+              ? 'error'
+              : stopped
+                ? 'stopped'
+                : 'complete';
           const latencyMs = Date.now() - startedAt;
 
           try {

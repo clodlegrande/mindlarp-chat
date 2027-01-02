@@ -9,12 +9,7 @@ import type { Conversation, Project } from '@/lib/types';
 const FALLBACK_QUOTA: ShellQuotaSummary = {
   active: false,
   planName: 'Free',
-  used: 0,
-  limit: 20,
-  remaining: 20,
-  codingUsed: 0,
-  codingLimit: 5,
-  codingRemaining: 5,
+  meters: null,
 };
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
@@ -47,12 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     ? {
         active: quotaResult.subscription.active,
         planName: quotaResult.subscription.planName,
-        used: quotaResult.used,
-        limit: quotaResult.limit,
-        remaining: quotaResult.remaining,
-        codingUsed: quotaResult.codingUsed,
-        codingLimit: quotaResult.codingLimit,
-        codingRemaining: quotaResult.codingRemaining,
+        meters: quotaResult.meters,
       }
     : FALLBACK_QUOTA;
 

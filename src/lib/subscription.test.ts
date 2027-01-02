@@ -1,3 +1,4 @@
+import { quotaMeter } from './quota';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -5,6 +6,7 @@ import {
   effectiveMaxOutputTokens,
   freeCodingWeeklyLimit,
   freeWeeklyLimit,
+  fiveHourLimit,
   maxModelSteps,
   type Subscription,
 } from './subscription';
@@ -14,7 +16,7 @@ const free: Subscription = {
   planId: null,
   planName: 'Free',
   weeklyLimit: DEFAULT_WEEKLY_LIMITS.free,
-  codingWeeklyLimit: DEFAULT_WEEKLY_LIMITS.freeCoding,
+  codingWeeklyLimit: 60_000,
   currentPeriodEnd: null,
   cancelAtPeriodEnd: false,
 };
@@ -30,16 +32,12 @@ const paid: Subscription = {
 };
 
 describe('subscription caps', () => {
-  it('uses tight weekly defaults for sustainable unit economics', () => {
-    expect(DEFAULT_WEEKLY_LIMITS).toEqual({
-      free: 20,
-      freeCoding: 5,
-      pro: 250,
-      plus: 1000,
-      studio: 2500,
-    });
-    expect(freeWeeklyLimit()).toBe(20);
-    expect(freeCodingWeeklyLimit()).toBe(5);
+  it('reserves 10% for each rolling window and 30% for free coding', () => {
+    expect(Object.values(DEFAULT_WEEKLY_LIMITS).map(fiveHourLimit)).toEqual([
+      20_000, 300_000, 1_200_000, 2_500_000,
+    ]);
+    expect(freeWeeklyLimit()).toBe(200_000);
+    expect(freeCodingWeeklyLimit()).toBe(60_000);
   });
 
   it('limits model steps per plan and mode', () => {
@@ -58,4 +56,10 @@ describe('subscription caps', () => {
     expect(effectiveMaxOutputTokens(paid, Number.NaN)).toBe(8192);
     expect(effectiveMaxOutputTokens(paid, -5)).toBe(1);
   });
+});
+
+it('does not round a remaining allowance up to a blocked window', () => {
+  expect(
+    [0, 1, 100000, 199999, 200000, 250000].map((v) => quotaMeter(v, 200000, null).percent),
+  ).toEqual([0, 0.1, 50, 99.9, 100, 100]);
 });

@@ -1,3 +1,4 @@
+import { QuotaMeters } from '@/components/billing/quota-meters';
 import { BarChart3, Sparkles, SquarePen } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -74,54 +75,11 @@ export default async function UsagePage() {
               )}
             </div>
           </div>
-          <p className="text-[0.8125rem] leading-relaxed text-muted">
-            This week: <span className="font-medium text-ink">{quota.used}</span>
-            {quota.limit !== null ? ` / ${quota.limit}` : ''} requests
-            {quota.remaining !== null ? ` · ${quota.remaining} remaining` : ''}.
-            {quota.codingLimit !== null && (
-              <>
-                {' '}
-                Coding/agent: <span className="font-medium text-ink">
-                  {quota.codingUsed}
-                </span> / {quota.codingLimit} sub-cap.
-              </>
-            )}{' '}
-            Your subscription is shared across MindLarp services.
+          <QuotaMeters meters={quota.meters} />
+          <p className="mt-4 text-xs text-muted">
+            Each 5-hour window allows 10% of your weekly token budget. Input and output count
+            equally. Usage becomes available again 5 hours after each request.
           </p>
-          {quota.limit !== null && (
-            <div className="mt-4">
-              <div className="mb-1 flex items-center justify-between text-[0.6875rem] text-muted">
-                <span>Weekly requests</span>
-                <span className="tabular-nums">
-                  {quota.used} / {quota.limit}
-                </span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
-                <div
-                  className="h-full rounded-full bg-accent"
-                  style={{ width: `${Math.min((quota.used / (quota.limit || 1)) * 100, 100)}%` }}
-                />
-              </div>
-            </div>
-          )}
-          {quota.codingLimit !== null && (
-            <div className="mt-3">
-              <div className="mb-1 flex items-center justify-between text-[0.6875rem] text-muted">
-                <span>Coding & agent sub-cap</span>
-                <span className="tabular-nums">
-                  {quota.codingUsed} / {quota.codingLimit}
-                </span>
-              </div>
-              <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
-                <div
-                  className="h-full rounded-full bg-ink/70"
-                  style={{
-                    width: `${Math.min((quota.codingUsed / (quota.codingLimit || 1)) * 100, 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
-          )}
         </section>
 
         {rows.length === 0 ? (

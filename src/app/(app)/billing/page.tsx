@@ -1,3 +1,4 @@
+import { QuotaMeters } from '@/components/billing/quota-meters';
 import { Check, RefreshCw, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -45,7 +46,7 @@ const ORDER_STATUS_LABELS: Record<string, string> = {
 
 const VALUE_PILLS = [
   'Up to 125× higher weekly quota',
-  'No 5-run Agent & Coding sub-cap',
+  'No separate Agent & Coding cap',
   '2× longer 8,192-token replies',
   'One subscription across MindLarp',
 ];
@@ -78,13 +79,6 @@ export default async function BillingPage({
   const planName =
     PRICING_PLANS.find((plan) => plan.id === openOrder?.plan_id)?.name ?? openOrder?.plan_id;
 
-  const dailyPct =
-    quota.limit !== null ? Math.min((quota.used / (quota.limit || 1)) * 100, 100) : 0;
-  const codingPct =
-    quota.codingLimit !== null
-      ? Math.min((quota.codingUsed / (quota.codingLimit || 1)) * 100, 100)
-      : 0;
-
   return (
     <div className="workspace-ambient h-full overflow-y-auto">
       <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:py-10 md:px-6">
@@ -95,7 +89,7 @@ export default async function BillingPage({
         <p className="mb-5 max-w-2xl text-sm text-muted sm:text-base">
           {subscription.active
             ? 'Your subscription is active across MindLarp Chat, API and connected services.'
-            : 'Remove the 5-run Agent & Coding cap, double your output token limit and unlock 250–2,500 requests/week across every MindLarp service.'}
+            : 'Increase your weekly and 5-hour token budgets and use the full allowance in Agent and Coding.'}
         </p>
 
         {!subscription.active && (
@@ -129,9 +123,8 @@ export default async function BillingPage({
                 </Badge>
               </div>
               <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-muted">
-                {subscription.active
-                  ? `Includes up to ${subscription.weeklyLimit?.toLocaleString('en-US') ?? 'unlimited'} requests per week, 8,192 output tokens and full Agent & Coding access.`
-                  : `Limited to ${subscription.weeklyLimit ?? 20} requests/week (${subscription.codingWeeklyLimit ?? 5} in Agent & Coding) and 4,096 output tokens per reply.`}
+                Input and output tokens count equally. You can use up to 10% of your weekly budget
+                in any rolling 5 hours. Each charge drops out of that window after 5 hours.
               </p>
             </div>
             <Link
@@ -142,40 +135,9 @@ export default async function BillingPage({
             </Link>
           </div>
 
-          {!subscription.active && (
-            <div className="mt-4 grid gap-3 border-t border-line/70 pt-4 sm:grid-cols-2">
-              <div>
-                <div className="mb-1 flex items-center justify-between text-xs text-muted">
-                  <span>Weekly requests used</span>
-                  <span className="font-medium text-ink tabular-nums">
-                    {quota.used} / {quota.limit ?? 20}
-                  </span>
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
-                  <div
-                    className="h-full rounded-full bg-accent"
-                    style={{ width: `${Math.max(dailyPct, quota.used > 0 ? 4 : 0)}%` }}
-                  />
-                </div>
-              </div>
-              {quota.codingLimit !== null && (
-                <div>
-                  <div className="mb-1 flex items-center justify-between text-xs text-muted">
-                    <span>Agent & Coding sub-cap</span>
-                    <span className="font-medium text-ink tabular-nums">
-                      {quota.codingUsed} / {quota.codingLimit}
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/10">
-                    <div
-                      className="h-full rounded-full bg-ink/70"
-                      style={{ width: `${Math.max(codingPct, quota.codingUsed > 0 ? 4 : 0)}%` }}
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
+          <div className="mt-4 border-t border-line pt-4">
+            <QuotaMeters meters={quota.meters} />
+          </div>
 
           {subscription.active && (
             <SubscriptionControls
@@ -275,7 +237,7 @@ export default async function BillingPage({
                     <p className="mt-2.5 text-xs leading-relaxed text-muted">{plan.tagline}</p>
 
                     <ul className="mt-4 flex flex-col gap-2 border-t border-line/70 pt-4 text-xs text-ink/90">
-                      {plan.features.map((feature) => (
+                      {[plan.quota, ...plan.features].map((feature) => (
                         <li key={feature} className="flex items-start gap-2">
                           <Check size={15.4} className="mt-0.5 shrink-0 text-accent" />
                           <span>{feature}</span>

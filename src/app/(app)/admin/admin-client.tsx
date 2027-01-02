@@ -158,10 +158,10 @@ function SubscriptionDialog({ user, onClose }: { user: ManagedUser | null; onClo
             value={plan}
             onChange={(event) => setPlan(event.target.value as ManagedPlan)}
           >
-            <option value="free">Free — 20 requests / week (5 coding/agent)</option>
-            <option value="pro">Pro — 250 / week</option>
-            <option value="plus">Plus — 1,000 / week</option>
-            <option value="studio">Studio — 2,500 / week</option>
+            <option value="free">Free — 200K tokens / week</option>
+            <option value="pro">Pro — 3M tokens / week</option>
+            <option value="plus">Plus — 12M tokens / week</option>
+            <option value="studio">Studio — 25M tokens / week</option>
           </Select>
         </Field>
         {plan !== 'free' && (

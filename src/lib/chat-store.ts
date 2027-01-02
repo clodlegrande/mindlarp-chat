@@ -501,6 +501,7 @@ export async function finishUsage(
     .update({
       prompt_tokens: event.promptTokens,
       completion_tokens: event.completionTokens,
+      reserved_tokens: 0,
       total_tokens: event.promptTokens + event.completionTokens,
       latency_ms: event.latencyMs,
       status: event.status,

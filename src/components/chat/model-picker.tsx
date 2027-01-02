@@ -78,7 +78,7 @@ export function ModelPicker({
                 type="button"
                 onClick={() => {
                   close();
-                  openUpgrade('Unlock 250–2,500 requests/week, 8K replies and 24-step Coding.');
+                  openUpgrade('Get more tokens, 8K replies and 24-step Coding.');
                 }}
                 className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-accent/25 bg-accent/10 px-2.5 py-2 text-left text-xs transition-colors hover:bg-accent/15"
               >
@@ -88,7 +88,7 @@ export function ModelPicker({
                     Unlock Pro limits
                   </span>
                   <span className="mt-0.5 block text-[0.6875rem] text-muted">
-                    250/wk · 8K replies · 24-step Coding
+                    More tokens · 8K replies · 24-step Coding
                   </span>
                 </span>
                 <span className="shrink-0 text-[0.6875rem] font-semibold text-accent">$19</span>

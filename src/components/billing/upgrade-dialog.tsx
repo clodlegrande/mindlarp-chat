@@ -1,5 +1,6 @@
 'use client';
 
+import { QuotaMeters } from '@/components/billing/quota-meters';
 import { ArrowUpRight, Check, ShieldCheck, Sparkles, Zap } from 'lucide-react';
 import Link from 'next/link';
 
@@ -12,12 +13,7 @@ import { cn } from '@/lib/utils';
 export interface ShellQuotaSummary {
   active: boolean;
   planName: string;
-  used: number;
-  limit: number | null;
-  remaining: number | null;
-  codingUsed: number;
-  codingLimit: number | null;
-  codingRemaining: number | null;
+  meters: import('@/lib/quota').QuotaMeters | null;
 }
 
 export function UpgradeDialog({
@@ -44,18 +40,16 @@ export function UpgradeDialog({
           <div className="min-w-0 flex-1">
             <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               <Sparkles size={16.5} className="shrink-0 text-accent" />
-              {reason || 'Free includes 20 requests/week (5 in Agent & Coding)'}
+              {reason || 'Increase your token budget'}
             </p>
             <p className="mt-0.5 text-xs leading-relaxed text-muted">
-              Remove the 5-run Agent & Coding cap, unlock 2× longer 8,192-token answers, 24-step
-              Coding loops and up to 2,500 requests/week across all MindLarp services.
+              Use up to 10% of your weekly tokens in any 5 hours. Paid plans remove the separate
+              Agent and Coding cap.
             </p>
           </div>
-          {!quota.active && quota.limit !== null && (
-            <span className="shrink-0 rounded-full border border-line bg-raised px-2.5 py-1 text-[0.6875rem] font-medium text-muted tabular-nums">
-              This week: {quota.used}/{quota.limit}
-            </span>
-          )}
+          <div className="min-w-[11rem]">
+            <QuotaMeters meters={quota.meters} compact />
+          </div>
         </div>
 
         <div className="grid gap-3 md:grid-cols-3">
@@ -84,7 +78,7 @@ export function UpgradeDialog({
                 <p className="mt-2 text-xs leading-snug text-muted">{plan.tagline}</p>
 
                 <ul className="mt-3.5 flex flex-col gap-1.5 border-t border-line/70 pt-3 text-xs text-ink/90">
-                  {plan.features.map((feature) => (
+                  {[plan.quota, ...plan.features].map((feature) => (
                     <li key={feature} className="flex items-start gap-2">
                       <Check size={14.3} className="mt-0.5 shrink-0 text-accent" />
                       <span>{feature}</span>

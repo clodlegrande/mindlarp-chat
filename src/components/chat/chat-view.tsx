@@ -305,13 +305,11 @@ export function ChatView({
               <button
                 type="button"
                 onClick={() =>
-                  openUpgrade(
-                    'Free allows 5 Agent/Coding runs per week. Unlock 250–2,500/wk & 2× deeper steps.',
-                  )
+                  openUpgrade('Use your entire token budget for Agent and Coding on paid plans.')
                 }
                 className="cursor-pointer font-medium text-accent hover:underline"
               >
-                5/wk on Free — unlock 250+/wk & 2× steps →
+                Compare Agent & Coding limits →
               </button>
             </>
           )}
@@ -332,7 +330,7 @@ export function ChatView({
         {isQuotaError && !quota.active && (
           <button
             type="button"
-            onClick={() => openUpgrade('Raise your weekly quota up to 2,500 requests/week.')}
+            onClick={() => openUpgrade('Increase your weekly and 5-hour token budgets.')}
             className="inline-flex shrink-0 cursor-pointer items-center gap-1 bg-action px-3 py-1 text-xs font-medium text-white transition-opacity hover:opacity-90"
           >
             <Sparkles size={13.2} />
@@ -388,7 +386,7 @@ export function ChatView({
             className="hidden h-8 shrink-0 cursor-pointer items-center gap-1.5 border border-accent/30 bg-accent/10 px-3.5 text-xs font-medium text-accent transition-colors hover:bg-accent/15 sm:mx-auto sm:inline-flex"
           >
             <Sparkles size={13.2} className="shrink-0" />
-            <span>Get Pro · 250/wk</span>
+            <span>Get Pro</span>
           </button>
         )}
         <div

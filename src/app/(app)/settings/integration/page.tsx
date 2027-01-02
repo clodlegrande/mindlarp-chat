@@ -43,7 +43,7 @@ export default async function IntegrationPage() {
     },
     {
       title: 'Subscription sync',
-      body: 'Your plan is read from the canonical MindLarp billing record by verified email. Weekly request limits follow the plan: Free 20/week (with a 5/week sub-cap on coding/agent runs), Pro 250/week, Plus 1,000/week, Studio 2,500/week. Buy or renew on the billing page.',
+      body: 'Your plan is read from the canonical MindLarp billing record by verified email. Weekly token budgets reset on Monday at 00:00 UTC. The rolling 5-hour limit is 10% of your weekly budget. Buy or renew on the billing page.',
       badge: 'active',
     },
     {

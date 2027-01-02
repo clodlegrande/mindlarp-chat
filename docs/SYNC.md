@@ -60,11 +60,10 @@ migrations (`20261204000000_billing_prerequisites.sql` through
 mindlarp-site on 2026-12-15 so the chat is self-contained; the site is a
 static marketing property with no checkout or webhook routes.
 
-Limits (rolling 7-day window): Free — 20 requests per week
-(`INFERENCE_WEEKLY_REQUEST_LIMIT_FREE`) with a 5/week sub-cap on coding/agent
-requests (`INFERENCE_WEEKLY_CODING_LIMIT_FREE`; agent mode and the coding model
-count too) · Pro 250/week · Plus 1000/week · Studio 2500/week, overridable with
-`INFERENCE_WEEKLY_REQUEST_LIMIT_PRO/PLUS/STUDIO`.
+Weekly input plus output tokens reset Monday at 00:00 UTC. Free gets 200K,
+Pro 3M, Plus 12M and Studio 25M. The rolling five-hour window allows 10% of
+the weekly allowance, even across Monday midnight. Free reserves at most
+30% of its weekly budget for Agent, Coding and the coding model combined.
 Output tokens are clamped server-side (`INFERENCE_MAX_OUTPUT_TOKENS`, default 8192).
 
 Subscriptions cancel automatically: users can schedule cancellation on
@@ -73,7 +72,7 @@ admin-granted — flips to `canceled` once the period ends
 (`mindlarp.expire_overdue_subscriptions()`, hourly pg_cron sweep plus lazy
 expiry whenever the chat reads an overdue record).
 
-`/api/chat` reserves a usage row through `chat.reserve_usage()` before the model
+`/api/chat` reserves a usage row through `chat.reserve_usage_windows()` before the model
 stream starts. The reservation runs inside a per-user advisory lock, so parallel
 requests cannot all pass the same stale count, and a stream that times out or
 crashes is still billed. If the canonical account cannot be read the request

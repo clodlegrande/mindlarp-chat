@@ -74,7 +74,7 @@ describe('chat response persistence', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.history.mockResolvedValue([]);
-    mocks.reserve.mockResolvedValue({ ok: true, usageId: 42, subscription: {} });
+    mocks.reserve.mockResolvedValue({ ok: true, usageId: 42, budget: 10000, subscription: {} });
     mocks.finish.mockResolvedValue(undefined);
     mocks.stream.mockImplementation(() => stream());
   });
@@ -136,7 +136,9 @@ describe('chat response persistence', () => {
     mocks.history.mockResolvedValue([user, answer]);
     mocks.reserve.mockResolvedValue({
       ok: false,
-      reason: 'limit',
+      reason: 'quota_exceeded',
+      window: 'week',
+      retryAt: new Date(Date.now() + 60000).toISOString(),
       limit: 20,
       used: 20,
       subscription: { planName: 'Free' },
@@ -153,6 +155,33 @@ describe('chat response persistence', () => {
     expect(mocks.finish).toHaveBeenCalledExactlyOnceWith(
       42,
       expect.objectContaining({ status: 'error' }),
+    );
+  });
+
+  it('returns the correct window, percentage and retry time for a short-window block', async () => {
+    const retryAt = new Date(Date.now() + 120000).toISOString();
+    mocks.reserve.mockResolvedValue({
+      ok: false,
+      reason: 'quota_exceeded',
+      window: '5h',
+      retryAt,
+      cap: 'total',
+      used: 19000,
+      limit: 20000,
+      subscription: { planName: 'Free' },
+    });
+    const result = await request();
+    expect(result.status).toBe(429);
+    expect(Number(result.headers.get('Retry-After'))).toBeGreaterThan(0);
+    expect(await result.json()).toMatchObject({ window: '5h', percent: 95, retryAt });
+    expect(mocks.stream).not.toHaveBeenCalled();
+  });
+  it('settles the gateway token counts instead of the estimate', async () => {
+    await (await request()).text();
+    expect(mocks.reserve.mock.calls[0][0].inputTokens).toBeGreaterThan(0);
+    expect(mocks.finish).toHaveBeenCalledWith(
+      42,
+      expect.objectContaining({ promptTokens: 10, completionTokens: 5 }),
     );
   });
 });

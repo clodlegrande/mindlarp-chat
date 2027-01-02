@@ -28,10 +28,11 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { QuotaMeters } from '@/components/billing/quota-meters';
 import { UpgradeDialog, type ShellQuotaSummary } from '@/components/billing/upgrade-dialog';
 import { ConversationSidebar, type SidebarNavItem } from '@/components/layout/conversation-sidebar';
 import { useMounted, useTheme } from '@/components/theme-provider';
@@ -44,12 +45,7 @@ import { cn } from '@/lib/utils';
 const DEFAULT_QUOTA: ShellQuotaSummary = {
   active: false,
   planName: 'Free',
-  used: 0,
-  limit: 20,
-  remaining: 20,
-  codingUsed: 0,
-  codingLimit: 5,
-  codingRemaining: 5,
+  meters: null,
 };
 
 type ShellContextValue = {
@@ -111,6 +107,21 @@ export function AppShell({
   quota?: ShellQuotaSummary;
   children: React.ReactNode;
 }) {
+  const router = useRouter();
+  // Refresh both the sidebar and the open page when a window releases tokens.
+  useEffect(() => {
+    if (!quota.meters) return;
+    const { week, fiveHour } = quota.meters;
+    const next = Math.min(
+      ...[week.nextAt, fiveHour.nextAt].filter((v): v is string => !!v).map(Date.parse),
+    );
+    if (!Number.isFinite(next)) return;
+    const timer = window.setTimeout(
+      () => router.refresh(),
+      Math.max(15000, next - Date.now() + 1000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [quota.meters, router]);
   const rawPathname = usePathname();
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
   const pathname =
@@ -217,9 +228,6 @@ export function AppShell({
   );
 
   const initial = (userName || userEmail || '?').slice(0, 1);
-  const dailyPct =
-    quota.limit !== null ? Math.min((quota.used / (quota.limit || 1)) * 100, 100) : 0;
-
   const renderAccountMenu = (close: () => void, onNavigate?: () => void) => {
     const handleFollow = () => {
       close();
@@ -382,48 +390,25 @@ export function AppShell({
         />
       </div>
 
-      {!quota.active && pathname !== '/billing' && (
+      {pathname !== '/billing' && (
         <div className="px-2.5 pb-2">
-          <div className="surface-card rounded-2xl border-accent/25 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                <Sparkles size={14.3} className="shrink-0 text-accent" />
-                Upgrade to Pro
-              </span>
-              <span className="text-[0.6875rem] font-medium text-accent">$19/mo</span>
-            </div>
-            <p className="mt-1 text-[0.71875rem] leading-snug text-muted">
-              250 requests/wk, 8K answers & no 5-run coding cap.
-            </p>
-            {quota.limit !== null && (
-              <div className="mt-2">
-                <div className="mb-1 flex items-center justify-between text-[0.65625rem] text-muted">
-                  <span>Free this week</span>
-                  <span className="tabular-nums">
-                    {quota.used} / {quota.limit}
-                  </span>
-                </div>
-                <div className="h-1 w-full overflow-hidden rounded-full bg-ink/10">
-                  <div
-                    className={cn(
-                      'h-full rounded-full transition-[width]',
-                      dailyPct >= 80 ? 'bg-danger' : 'bg-accent',
-                    )}
-                    style={{ width: `${Math.max(dailyPct, quota.used > 0 ? 4 : 0)}%` }}
-                  />
-                </div>
-              </div>
+          <div className="surface-card p-3">
+            <Link href="/usage" onClick={onNavigate} className="block">
+              <p className="mb-2 text-xs font-medium">{quota.planName} · Token usage</p>
+              <QuotaMeters meters={quota.meters} compact />
+            </Link>
+            {!quota.active && (
+              <button
+                type="button"
+                onClick={() => {
+                  onNavigate?.();
+                  openUpgrade();
+                }}
+                className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center rounded-xl bg-action text-xs font-medium text-white transition-opacity hover:opacity-90"
+              >
+                View plans
+              </button>
             )}
-            <button
-              type="button"
-              onClick={() => {
-                onNavigate?.();
-                openUpgrade();
-              }}
-              className="mt-2.5 flex h-8 w-full cursor-pointer items-center justify-center rounded-xl bg-action text-xs font-medium text-white transition-opacity hover:opacity-90"
-            >
-              View plans
-            </button>
           </div>
         </div>
       )}
